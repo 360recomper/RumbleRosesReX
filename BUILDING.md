@@ -53,6 +53,8 @@ addresses. For local play, use Setup to install the TU2 ZIP in the packaged game
 
 ## 3. Launcher and package
 
+Run packaging from a Visual Studio x64 developer prompt for its app-local C++ runtime.
+
 ```bat
 cd launcher
 dotnet publish -c Release -o publish
@@ -61,7 +63,9 @@ powershell -File build\package.ps1 -GameBuild ..\game-build -Tu2GameBuild ..\gam
 ```
 
 This creates `dist\RRXX-Recomp-<date>.zip` with both PC executables and shared runtime files. Game inputs stay local.
-For native-renderer releases, stage the shader tools and `pipelines_seed.bin` in the base build directory before packaging.
+For native-renderer releases, stage `rrxx_shader_cache.exe` and `XenosRecomp.exe` from
+`..\native\tools\build-shader-tools.bat` in the base build directory. The native build stages `rrxx_prelink.exe`,
+`pipelines_seed.bin` and the DXC DLLs there.
 
 ## Files this fork changes relative to upstream
 

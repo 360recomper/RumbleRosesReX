@@ -48,6 +48,7 @@ static class TitleUpdate
             }
 
             RequireGameClosed();
+            ct.ThrowIfCancellationRequested();
             Directory.Move(stage, Paths.Tu2Assets);
             progress.Report(("TU2 installed", 1));
         }

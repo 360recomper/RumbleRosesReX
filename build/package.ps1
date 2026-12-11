@@ -22,6 +22,31 @@ foreach ($dll in 'rexruntime.dll', 'rexgpu-xenos.dll') {
   if ($baseHash -ne $tu2Hash) { throw "Build both executables against the same SDK install ($dll differs)." }
 }
 
+$nativeFiles = 'rrxx_shader_cache.exe', 'XenosRecomp.exe', 'rrxx_prelink.exe', 'pipelines_seed.bin'
+# Use the same executable marker as the launcher.
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $baseExe).Path)).Contains('native: renderer on (')) {
+  foreach ($file in $nativeFiles + @('dxcompiler.dll', 'dxil.dll')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $GameBuild $file) -PathType Leaf)) {
+      throw "Native game build is missing $file. Stage the native shader tools before packaging."
+    }
+  }
+}
+
+# Prefer the active Visual Studio toolset, with the original Build Tools path as a fallback.
+$crtPath = if ($env:VCToolsRedistDir) {
+  Join-Path $env:VCToolsRedistDir 'x64\Microsoft.VC*.CRT'
+} else {
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT'
+}
+$crt = Get-ChildItem -Path $crtPath -Directory -ErrorAction SilentlyContinue |
+  Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $crt) { throw 'VC++ x64 redistributable not found. Run packaging from a Visual Studio x64 developer prompt.' }
+$runtimeFiles = foreach ($dll in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+  $source = Join-Path $crt.FullName $dll
+  if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "VC++ runtime file missing: $source" }
+  $source
+}
+
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 if (Test-Path $zip) { Remove-Item -Force $zip }
 New-Item -ItemType Directory -Force "$out\game", "$out\mods", "$out\saves" | Out-Null
@@ -32,16 +57,12 @@ Copy-Item (Join-Path $rel 'launcher\publish\RRXX Launcher.exe') $out
 # Game exe + its runtime DLLs. Refuse dev-build leftovers.
 Copy-Item -LiteralPath $baseExe, $tu2Exe -Destination "$out\game"
 Get-ChildItem $GameBuild -Filter *.dll | ForEach-Object { Copy-Item $_.FullName "$out\game" }
-foreach ($file in 'rrxx_shader_cache.exe', 'XenosRecomp.exe', 'rrxx_prelink.exe', 'pipelines_seed.bin') {
+foreach ($file in $nativeFiles) {
   $source = Join-Path $GameBuild $file
   if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination "$out\game" }
 }
 # App-local VC++ runtime (redistributable), so players don't need the VC++ installer.
-$crt = Get-ChildItem 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' |
-  Sort-Object Name -Descending | Select-Object -First 1
-foreach ($d in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-  Copy-Item (Join-Path $crt.FullName $d) "$out\game"
-}
+Copy-Item -LiteralPath $runtimeFiles -Destination "$out\game"
 $bad = Get-ChildItem "$out\game" | Where-Object { $_.Name -match 'rd\.dll$|Tracy' }
 if ($bad) { throw "dev DLLs in package: $($bad.Name -join ', ')" }
 
