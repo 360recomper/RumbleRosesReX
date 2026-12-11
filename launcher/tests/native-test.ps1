@@ -3,7 +3,7 @@
 # Ported from UFC-native launcher/tests/shader-cache-test.ps1. The fake rumble_roses_xx.exe logs its arguments and exits
 # with what fake-game.txt says (0 when started with --rrxx_renderer=emulated); rrxx_shader_cache.exe is the same fake
 # exe, doing what fake-tool.txt says. Covered: --play (= the Play button and the skip-launcher start, minus message boxes),
-# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, exit 3.
+# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, device failure.
 # Not covered: anything on screen (Settings dropdown, GPU list, the build dialog, message boxes), the ISO import step.
 param(
   [string]$Launcher,
@@ -160,7 +160,8 @@ foreach ($c in 1, 2, 3, 4, 5, 77) {
   Reset "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "exit $c`: game started on emulated, once: $(GameLog)"
-  Check ((Renderer) -match '"emulated"') "exit $c`: toml back on emulated"
+  $savedRenderer = if ($c -eq 3) { 'native' } else { 'emulated' }
+  Check ((Renderer) -match ('"' + $savedRenderer + '"')) "exit $c`: toml renderer is $savedRenderer"
   Check ((Log) -match "FAILED" -and (Log) -match "fake failure $c") "exit $c`: reason logged"
   Check (-not (Test-Path "$game\shader_cache.stamp")) "exit $c`: no stamp"
 }
@@ -189,15 +190,15 @@ Reset '0 nofiles'
 Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "game started on emulated"
 Check ((Log) -match 'finished, but') "reason logged"
 
-Write-Host "== exit 3 (native device failed) after a good build"
-Reset '0' '3'
+Write-Host "== native device failure after a good build"
+Reset '0' ([string]0x52520003)
 Check ((Run '--play') -eq 0) "launcher exit 0"
 Check ((GameLog) -eq '[] [--rrxx_renderer=emulated]') "ran native, then emulated: $(GameLog)"
 Check ((Renderer) -match '"native"') "toml untouched by that path (headless; the window asks Yes/No)"
-Check ((Log) -match 'exit code 3') "logged"
+Check ((Log) -match 'exit code 0x52520003') "logged"
 
 Write-Host "== other native exit codes: no restart"
-foreach ($c in 0, 1, -1073741819) {
+foreach ($c in 0, 1, 3, -1073741819) {
   Reset '0' "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[]') "exit $c`: game ran once: $(GameLog)"
