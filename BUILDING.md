@@ -38,19 +38,33 @@ folder), run `python ..\native\tools\rr_fetch_third_party.py`, and configure wit
 `-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON` (cmake/native_renderer.cmake finds `..\native`). Without it the
 game builds with the emulated renderer only.
 
+### Title Update 2 variant
+
+The TU2 build uses Media ID `1A6D4362` and the emulated renderer. Put a copy of the base disc's `default.xex` and
+the matching `default.xexp` from your TU2 package next to each other under `assets\tu2\`.
+ReXGlue applies the sibling patch during codegen. Build it with the same SDK install as the base game.
+
+```bat
+build\build-game-release.bat . ..\sdk-install ..\game-build-tu2 codegen tu2
+```
+
+The output is `..\game-build-tu2\rumble_roses_xx_tu2.exe`. `rumble_roses_xx_tu2_manifest.toml` holds the TU2 hook
+addresses. For local play, use Setup to install the TU2 ZIP in the packaged game folder.
+
 ## 3. Launcher and package
 
 ```bat
 cd launcher
 dotnet publish -c Release -o publish
 cd ..
-powershell -File build\package.ps1 -GameBuild ..\game-build
+powershell -File build\package.ps1 -GameBuild ..\game-build -Tu2GameBuild ..\game-build-tu2
 ```
 
-This creates `dist\RRXX-Recomp-<date>.zip`, the same layout as the GitHub release.
+This creates `dist\RRXX-Recomp-<date>.zip` with both PC executables and shared runtime files. Game inputs stay local.
+For native-renderer releases, stage the shader tools and `pipelines_seed.bin` in the base build directory before packaging.
 
 ## Files this fork changes relative to upstream
 
 `CMakeLists.txt`, `rumble_roses_xx_manifest.toml`, `src/rumble_roses_xx_app.h`, `src/rumble_roses_xx_flags.cpp`,
-`src/title_hooks.cpp`, `generated/rexglue.cmake`. New: `cmake/native_renderer.cmake`, `src/rrxx_native.cpp`, `launcher/`, `sdk-patch/`, `build/`, `licenses/`, `CREDITS.md`, `BUILDING.md`.
+`src/title_hooks.cpp`, `cmake/rexglue.cmake`. New: `cmake/native_renderer.cmake`, `src/rrxx_native.cpp`, `launcher/`, `sdk-patch/`, `build/`, `licenses/`, `CREDITS.md`, `BUILDING.md`.
 The old `patches/rexglue-sdk/0001-...patch` is replaced by `sdk-patch/`.
