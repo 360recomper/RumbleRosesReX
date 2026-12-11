@@ -57,7 +57,7 @@ public class ModPacksTab : ILauncherTab
         else if (installed.Count == 0 && status.Text.Length == 0) status.Text = "No mod packs installed.";
     }
 
-    static bool GameRunning() => System.Diagnostics.Process.GetProcessesByName("rumble_roses_xx").Length > 0;
+    static bool GameRunning() => Paths.GameProcessNames.Any(name => System.Diagnostics.Process.GetProcessesByName(name).Length > 0);
 
     async Task Run(Func<Action<string, double>, CancellationToken, List<string>> work)
     {

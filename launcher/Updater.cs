@@ -121,7 +121,7 @@ public static class Updater
     public static bool GameRunning()
     {
         var root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\";
-        foreach (var p in Process.GetProcessesByName("rumble_roses_xx"))
+        foreach (var p in Paths.GameProcessNames.SelectMany(name => Process.GetProcessesByName(name)))
         {
             try { if (p.MainModule?.FileName is { } f && !f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; }
             catch { }
