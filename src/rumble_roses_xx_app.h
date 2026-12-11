@@ -14,6 +14,9 @@
 #include <rex/rex_app.h>
 #include <rex/runtime.h>
 #include <rex/system/gpu_plugin.h>
+#include <rex/system/kernel_state.h>
+#include <rex/system/user_module.h>
+#include <rex/system/xex_module.h>
 
 #include <rex/input/input_system.h>
 #include <rex/logging.h>
@@ -241,12 +244,36 @@ class RumbleRosesXxApp : public rex::ReXApp {
                 block ? "muted" : "on", block ? "ignored" : "active");
   }
   void OnLoadXexImage(std::string& xex_image) override {
+#ifdef RRXX_TU2
+    xex_image = "game:\\tu2\\default.xex";
+#endif
     std::string tail = xex_image;
     if (tail.rfind("game:\\", 0) == 0) {
       tail.erase(0, 6);
     }
     std::replace(tail.begin(), tail.end(), '\\', '/');
     RRXX_CheckXexImage(game_data_root_ / tail);
+  }
+  void OnPostLoadXexImage() override {
+#ifdef RRXX_TU2
+    constexpr uint32_t version = 0x00000203;
+    constexpr auto variant = "TU2";
+#else
+    constexpr uint32_t version = 0x00000003;
+    constexpr auto variant = "base";
+#endif
+    auto module = runtime()->kernel_state()->GetExecutableModule();
+    const auto* info = module->xex_module()->opt_execution_info();
+    const uint32_t title = info ? uint32_t(info->title_id) : 0;
+    const uint32_t media = info ? uint32_t(info->media_id) : 0;
+    const uint32_t actual = info ? uint32_t(info->version_value) : 0;
+    if (title != 0x4B4E07D1 || media != 0x1A6D4362 || actual != version) {
+      REXLOG_ERROR("RRXX {} requires XEX 4B4E07D1/1A6D4362/{:08X}, loaded {:08X}/{:08X}/{:08X}",
+                   variant, version, title, media, actual);
+      rex::FlushLogging();
+      std::_Exit(EXIT_FAILURE);
+    }
+    REXLOG_INFO("RRXX game image: {}", variant);
   }
   // void OnPostSetup() override {}
   // Self-tests (RR-NR-7): rrxx_selftest_keys = "F4@75,F4@83" presses host keys (key binds such as the

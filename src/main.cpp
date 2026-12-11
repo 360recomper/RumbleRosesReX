@@ -1,6 +1,6 @@
 // rumble_roses_xx - ReXGlue Recompiled Project
 
-#include "generated/default/rumble_roses_xx_init.h"
+#include "rumble_roses_xx_init.h"
 
 #include "rumble_roses_xx_app.h"
 
