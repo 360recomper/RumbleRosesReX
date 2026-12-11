@@ -82,7 +82,8 @@ public class PlayTab : ILauncherTab
         UpdatePlayText();
     }
 
-    void UpdatePlayText() => play.Text = NativeRenderer.Selected ? "Play (Native renderer)" : "Play";
+    void UpdatePlayText() => play.Text = TitleUpdate.IsInstalled ? "Play (TU2)"
+        : NativeRenderer.Selected ? "Play (Native renderer)" : "Play";
 
     /// <summary>Asks GitHub for the latest release; shows the update row when it is newer. Quiet on errors unless asked.</summary>
     public async Task CheckForUpdates(bool manual)
@@ -206,6 +207,17 @@ public class PlayTab : ILauncherTab
         catch (Exception ex) { NativeRenderer.Log("could not add readback_resolve to the toml: " + ex.Message); }
         try
         {
+            if (TitleUpdate.IsInstalled)
+            {
+                if (!TitleUpdate.CanPlay)
+                {
+                    fail?.Invoke("TU2 is incomplete. Reinstall TU2 or remove it in Setup.");
+                    return false;
+                }
+                Started = NativeRenderer.LaunchEmulated(Paths.Tu2Exe);
+                StartedNative = false;
+                return true;
+            }
             if (NativeRenderer.Selected)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);

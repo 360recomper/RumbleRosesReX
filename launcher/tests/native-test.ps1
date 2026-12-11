@@ -47,6 +47,7 @@ static class Fake {
       return 0;
     }
     File.AppendAllText(Path.Combine(dir, "game-log.txt"), "[" + string.Join(" ", a) + "]\r\n");
+    File.AppendAllText(Path.Combine(dir, "game-exe-log.txt"), me + "\r\n");
     return a.Contains("--rrxx_renderer=emulated") ? 0 : int.Parse(File.ReadAllText(Path.Combine(dir, "fake-game.txt")).Trim());
   }
 }
@@ -63,7 +64,7 @@ $toml = "$game\RumbleRosesReX.toml"
 $fail = 0
 function Check($ok, $what) { if ($ok) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what"; $script:fail++ } }
 function Reset($tool, $gameCode = '0', $renderer = 'native') {
-  foreach ($n in 'shader_cache.bin', 'shader_cache_linked.bin', 'shader_cache.stamp', 'tool-log.txt', 'game-log.txt') {
+  foreach ($n in 'shader_cache.bin', 'shader_cache_linked.bin', 'shader_cache.stamp', 'tool-log.txt', 'game-log.txt', 'game-exe-log.txt') {
     if (Test-Path "$game\$n") { Remove-Item -Force "$game\$n" }
   }
   if (Test-Path "$play\launcher-native.log") { Remove-Item -Force "$play\launcher-native.log" }
@@ -227,6 +228,34 @@ Check (((Get-Content "$game\tool-log.txt" -Encoding UTF8) -join '') -eq "$game\a
 Check (Test-Path "$game\cache\shader_cache.stamp") "stamp beside it"
 Check ((GameLog) -eq '[]') "game started native"
 Remove-Item -Recurse -Force "$game\cache"
+
+Write-Host "== TU2 starts its emulated build and retains the native preference"
+$tu2Assets = "$game\assets\tu2"
+$tu2Exe = "$game\rumble_roses_xx_tu2.exe"
+New-Item -ItemType Directory $tu2Assets | Out-Null
+Copy-Item -LiteralPath "$game\assets\default.xex" -Destination $tu2Assets
+Set-Content -LiteralPath "$tu2Assets\default.xexp" 'fake patch'
+Copy-Item -LiteralPath $fake -Destination $tu2Exe
+Reset '0'
+Check ((Run '--play') -eq 0) "TU2 launcher exit 0"
+Check ((Get-Content -LiteralPath "$game\game-exe-log.txt" -Raw).Trim() -eq 'rumble_roses_xx_tu2.exe') "TU2 executable started"
+Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "TU2 used the emulated renderer"
+Check ((ToolRuns) -eq 0) "TU2 skipped native shader preparation"
+Check ((Renderer) -match '"native"') "TU2 kept the saved native renderer preference"
+
+Write-Host "== incomplete TU2 leaves Play blocked"
+Remove-Item -LiteralPath $tu2Exe
+Reset '0'
+Check ((Run '--play') -eq 1) "incomplete TU2 launcher exit 1"
+Check ((GameLog) -eq '') "incomplete TU2 starts neither executable"
+
+Write-Host "== removing TU2 restores base Play"
+Remove-Item -LiteralPath "$tu2Assets\default.xex", "$tu2Assets\default.xexp"
+Remove-Item -LiteralPath $tu2Assets
+Reset '0'
+Check ((Run '--play') -eq 0) "base launcher exit 0"
+Check ((Get-Content -LiteralPath "$game\game-exe-log.txt" -Raw).Trim() -eq 'rumble_roses_xx.exe') "base executable started"
+Check ((ToolRuns) -eq 1 -and (GameLog) -eq '[]') "base renderer used the saved native preference"
 
 Write-Host "== emulated-only build (no marker), toml says native: plain start, no tool, toml not rewritten"
 $bytes = [IO.File]::ReadAllBytes($fake)
