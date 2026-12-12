@@ -2,6 +2,11 @@
 
 #include "generated/default/rumble_roses_xx_init.h"
 
+#include "free_camera.h"
+
+#include <bit>
+#include <numbers>
+#include <rex/input/input.h>
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -2711,4 +2716,190 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
   REXLOG_INFO("selftest: start #{} {} act {} att {:08X} (act {} var {}) foe {:08X} (act {} var {}){}", ++count, kind, act,
               att, GuestU32(att + 184), GuestU32(att + 188), foe, GuestU32(foe + 184), GuestU32(foe + 188),
               REXCVAR_GET(selftest_foe_down) ? " foe downed first" : "");
+}
+
+namespace {
+namespace fc = rrxx::freecam;
+using CameraClock = std::chrono::steady_clock;
+constexpr uint32_t kDirector = 0x82A8B0A4;
+constexpr float kStandingHeight = 17.f;  // Match skeleton from feet to crown in guest units.
+std::atomic_bool cameraFocused{true}, cameraLostFocus{false};
+
+// The scheduler owns this state. Other threads querying XInput use the stock wrapper.
+struct CameraFrame {
+  fc::Session session;
+  uint32_t director{}, room{}, owner{}, savedAddress{};
+  std::array<uint8_t, sizeof(fc::Matrix)> saved{};
+  bool seen{}, ready{}, polled{}, redraw{};
+  uint32_t managerType{};
+  bool LockerRoom() const { return managerType == 0x820094FC; }
+  CameraClock::time_point time{};
+  float elapsed{};
+
+  void End() {
+    session.EndScene();
+    ready = false;
+  }
+};
+thread_local CameraFrame frame;
+
+fc::Pad CameraPad(const rex::input::X_INPUT_GAMEPAD& p) {
+  using namespace rex::input;
+  auto down = [&](uint16_t mask) { return (p.buttons & mask) != 0; };
+  return {down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
+          down(X_INPUT_GAMEPAD_LEFT_SHOULDER), down(X_INPUT_GAMEPAD_RIGHT_SHOULDER),
+          down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN), down(X_INPUT_GAMEPAD_DPAD_RIGHT),
+          p.thumb_lx / 32768.f, p.thumb_ly / 32768.f, p.thumb_rx / 32768.f, p.thumb_ry / 32768.f,
+          p.left_trigger / 255.f, p.right_trigger / 255.f};
+}
+}  // namespace
+
+void RRXX_FreeCamFocus(bool focused) {
+  if (!focused) cameraLostFocus = true;
+  cameraFocused = focused;
+}
+
+void RRXX_FreeCamFrame(PPCRegister& r3) {
+  if (!XexMatches()) return;
+  const auto now = CameraClock::now();
+  frame.elapsed = std::chrono::duration<float>(now - frame.time).count();
+  frame.time = now;
+  const auto owner = GuestU32(r3.u32 + 56);
+  const auto type = IsLikelyGuestPointer(owner) ? GuestU32(owner) : 0;
+  const bool focused = cameraFocused.load();
+  if (!frame.seen || frame.managerType != type || frame.owner != owner || frame.director != GuestU32(kDirector) ||
+      cameraLostFocus.exchange(false) || !focused) {
+    frame.End();
+    frame.elapsed = 0;
+  } else {
+    frame.ready = true;
+  }
+  frame.session.SetFocused(focused);
+  frame.owner = owner;
+  frame.managerType = type;
+  frame.seen = frame.polled = false;
+}
+
+bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
+  if (r3.u32 || !IsLikelyGuestPointer(r4.u32) || !XexMatches() ||
+      (!frame.ready && !frame.session.Releasing())) return false;
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamPad");
+  if (!ctx) return false;
+  auto* base = GuestBase();
+  auto* state = reinterpret_cast<rex::input::X_INPUT_STATE*>(base + r4.u32);
+  ctx->r5.u64 = r4.u64;
+  r4.u64 = 0;
+  __imp__XamInputGetState(*ctx, base);
+  if (r3.u32) {
+    frame.End();
+    return true;
+  }
+
+  auto& gamepad = state->gamepad;
+  auto& session = frame.session;
+  const auto pad = CameraPad(gamepad);
+  if (frame.ready) {
+    frame.polled = true;
+    session.Poll(pad, std::chrono::duration_cast<std::chrono::milliseconds>(
+                         frame.time.time_since_epoch()).count());
+  }
+  const bool held = gamepad.buttons || pad.lt > .05f || pad.rt > .05f ||
+                    std::hypot(pad.lx, pad.ly) > .15f || std::hypot(pad.rx, pad.ry) > .15f;
+  using namespace rex::input;
+  if (session.BlockGameplay(held)) {
+    // Keep the shutter, UI and motion buttons in Photo Shoot.
+    constexpr uint16_t photoButtons = X_INPUT_GAMEPAD_A | X_INPUT_GAMEPAD_B |
+                                      X_INPUT_GAMEPAD_X | X_INPUT_GAMEPAD_Y;
+    const bool photo = session.Active() && !session.Frozen() && frame.director && frame.LockerRoom();
+    const uint16_t buttons = gamepad.buttons;
+    gamepad = {};
+    if (photo) gamepad.buttons = buttons & photoButtons;
+  } else if (frame.ready) {
+    gamepad.buttons = uint16_t(gamepad.buttons) & ~(X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB);
+  }
+  return true;
+}
+
+bool RRXX_FreeCamFreeze(PPCRegister& r3, PPCRegister& r29) {
+  if (!frame.ready || !XexMatches()) return false;
+  if (!frame.polled || (!frame.director && !frame.room) || frame.owner != GuestU32(r29.u32 + 56) || frame.director != GuestU32(kDirector)) {
+    frame.End();
+    return false;
+  }
+  if (frame.session.AllowTick()) return false;
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamFreeze");
+  if (!ctx) {
+    frame.End();
+    return false;
+  }
+  // Redraw the last stock view. Render callback 821A06D0 waits on YureMgr even
+  // when simulation is skipped, so retain its normal group 7 wakeup.
+  auto saved = *ctx;
+  if (frame.director) {
+    ctx->r3.u64 = frame.director;
+    sub_821D3D00(*ctx, GuestBase());
+  } else {
+    frame.redraw = true;
+    ctx->r3.u64 = frame.room;
+    sub_82127F60(*ctx, GuestBase());
+    frame.redraw = false;
+  }
+  sub_821A07C8(*ctx, GuestBase());
+  *ctx = saved;
+  return true;
+}
+
+void RRXX_FreeCamView(PPCRegister& r11, PPCRegister& r30) {
+  const auto address = r11.u32;
+  if (!XexMatches() || !IsLikelyGuestPointer(address) || !IsLikelyGuestPointer(r30.u32) ||
+      r30.u32 != GuestU32(kDirector) || GuestU32(r30.u32 + 24)) return;
+  if (frame.director != r30.u32) frame.End();
+  frame.room = 0;
+  frame.director = r30.u32;
+  frame.seen = true;
+  if (!frame.session.Active() && !frame.session.Frozen()) return;
+
+  fc::Matrix matrix;
+  for (size_t i = 0; i < matrix.size(); ++i) matrix[i] = GuestF32(address + i * 4);
+  auto pose = fc::Decode(matrix);
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight)) return;
+  auto* data = GuestBase() + address;
+  std::memcpy(frame.saved.data(), data, frame.saved.size());
+  frame.savedAddress = address;
+  matrix = fc::Encode(pose);
+  for (size_t i = 0; i < matrix.size(); ++i) StoreBE32(data + i * 4, std::bit_cast<uint32_t>(matrix[i]));
+}
+
+void RRXX_FreeCamRestore(PPCRegister&) {
+  if (!frame.savedAddress) return;
+  std::memcpy(GuestBase() + frame.savedAddress, frame.saved.data(), frame.saved.size());
+  frame.savedAddress = 0;
+}
+
+bool RRXX_FreeCamRoomRedraw(PPCRegister& r31) {
+  return frame.redraw && frame.room == r31.u32;
+}
+
+void RRXX_FreeCamRoomView(PPCRegister& r3, PPCRegister& r31) {
+  if (!XexMatches() || GuestU32(kDirector) || !frame.LockerRoom() ||
+      !IsLikelyGuestPointer(r31.u32)) return;
+  if (frame.room != r31.u32 || frame.director) frame.End();
+  frame.director = 0;
+  frame.room = r31.u32;
+  frame.seen = true;
+  if (!frame.session.Active()) return;
+
+  // This view lives only until the function copies it into the render camera.
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamRoomView");
+  if (!ctx) return;
+  const auto address = ctx->r1.u32 + 0x50;
+  constexpr float degree = std::numbers::pi_v<float> / 180;
+  fc::Matrix matrix;
+  for (int i = 0; i < 16; ++i) matrix[i] = GuestF32(address + i * 4);
+  matrix[16] = float(ctx->f1.f64) / degree;
+  auto pose = fc::Decode(matrix);
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight)) return;
+  matrix = fc::Encode(pose);
+  for (int i = 0; i < 16; ++i) StoreBE32(GuestBase() + address + i * 4, std::bit_cast<uint32_t>(matrix[i]));
+  ctx->f1.f64 = pose.verticalFovDeg * degree;
 }

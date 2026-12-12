@@ -39,4 +39,28 @@ class Camera {
  private:
   Pose pose_{};
 };
+
+// Row-vector world-to-view matrix followed by the vertical field of view.
+using Matrix = std::array<float, 17>;
+Pose Decode(const Matrix& m);
+Matrix Encode(const Pose& pose);
+
+class Session {
+ public:
+  void SetFocused(bool focused);
+  void EndScene();
+  void Poll(const Pad& pad, uint64_t nowMs);
+  bool Active() const { return controls_.Active(); }
+  bool Frozen() const { return controls_.Frozen(); }
+  bool AllowTick();
+  bool Releasing() const { return releasing_; }
+  bool BlockGameplay(bool held);
+  bool OverrideView(Pose& stock, float elapsedSeconds, float sceneScale);
+
+ private:
+  Controls controls_;
+  Camera camera_;
+  Pad pad_{};
+  bool focused_{true}, capture_{}, move_{}, releasing_{};
+};
 }  // namespace rrxx::freecam

@@ -96,7 +96,102 @@ void TestCamera() {
          view.verticalFovDeg == 45);
 }
 
+void TestOwnership() {
+  Session s;
+  const Pad chord{.l3 = true, .r3 = true};
+  s.Poll(chord, 0);
+  assert(s.Active());
+  s.SetFocused(false);
+  s.Poll({}, 1);
+  s.SetFocused(true);
+  s.Poll(chord, 2);
+  assert(!s.Active());
+  s.Poll({}, 3);
+  s.Poll(chord, 4);
+  s.Poll({}, 5);
+  s.Poll({.l3 = true}, 6);
+  s.Poll({.ly = 1}, 7);
+  assert(s.Active() && !s.AllowTick());
+  Pose view = stock;
+  assert(s.OverrideView(view, .05f, 1) && view.eye == stock.eye);
+  assert(!s.AllowTick());
+  assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
+  view = stock;
+  assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
+  s.Poll({.right = true}, 8);
+  assert(s.AllowTick());
+  s.Poll(chord, 9);
+  assert(!s.Active() && !s.AllowTick());
+  s.EndScene();
+  s.Poll(chord, 10);
+  assert(!s.Active() && s.AllowTick());
+}
+
+void TestRelease() {
+  Session s;
+  s.Poll({.l3 = true, .r3 = true}, 0);
+  assert(s.BlockGameplay(true));
+  s.SetFocused(false);
+  assert(s.BlockGameplay(false));
+  s.SetFocused(true);
+  s.Poll({.lx = .8f}, 10);
+  assert(s.BlockGameplay(true));
+  s.Poll({}, 20);
+  assert(!s.BlockGameplay(false));
+  s.Poll({.l3 = true}, 30);
+  s.Poll({}, 40);
+  assert(s.BlockGameplay(false));
+  s.Poll({.l3 = true}, 50);
+  s.Poll({.rt = 1}, 60);
+  assert(!s.Frozen() && s.BlockGameplay(true));
+  assert(!s.BlockGameplay(false));
+}
+
+void TestSceneLoss() {
+  Session s;
+  s.Poll({.l3 = true, .r3 = true}, 1);
+  s.Poll({}, 2);
+  Pose bad = stock;
+  bad.up = bad.forward;
+  assert(!s.OverrideView(bad, .03f, 17) && !s.Active());
+  s.Poll({}, 3);
+  s.Poll({.l3 = true}, 4);
+  s.Poll({}, 5);
+  assert(!s.AllowTick());
+  s.EndScene();
+  assert(s.AllowTick());
+}
+
+void TestViewMatrix() {
+  // Match view with origin offset. Guest Y points down, Z points forward.
+  Matrix m{1,0,0,0, 0,1,0,0, 0,0,1,0, -10,20,30,1, 45};
+  Pose pose = Decode(m);
+  assert((pose.eye == Vec3{10,20,30}));
+  assert(pose.forward == stock.forward && pose.up == stock.up && Encode(pose) == m);
+  Matrix match{.707107f,.0862f,-.7018f,0, 0,.9925f,.1219f,0, .707107f,-.0862f,.7018f,0,
+               29.3306f,24.2847f,51.9021f,1, 38.74f};
+  auto roundTrip = Encode(Decode(match));
+  for (int i=0;i<17;i++) assert(std::abs(roundTrip[i]-match[i]) < .02f);
+  Camera camera;
+  const Pose original = Decode(match);
+  camera.Reset(original);
+  for (int i = 0; i < 180; ++i) {
+    camera.Move({.rx = .9f, .ry = .25f}, 1.f / 60, 17);
+    Pose rendered = Decode(Encode(camera.View()));
+    for (int j = 0; j < 3; ++j) assert(Near(rendered.eye[j], original.eye[j]));
+  }
+  const auto before = camera.View();
+  camera.Move({.ly = 1}, 1.f / 60, 17);
+  for (int i = 0; i < 3; ++i) {
+    assert(Near(camera.View().eye[i] - before.eye[i], before.forward[i] * 17 / 60));
+  }
+}
+
 int main() {
+  TestRelease();
+  TestOwnership();
+  TestSceneLoss();
+  TestViewMatrix();
   TestCamera();
   TestChord();
   TestStepping();

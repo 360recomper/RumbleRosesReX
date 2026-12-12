@@ -106,4 +106,71 @@ void Camera::Move(const Pad& pad, float elapsedSeconds, float sceneScale) {
   for (int i = 0; i < 3; ++i) eye[i] += velocity[i] * distance;
   if (pad.up != pad.down) fov = std::clamp(fov + (pad.up ? -30 : 30) * dt, 15.f, 100.f);
 }
+
+// Convert the game's Y-down, Z-forward basis and invert the view translation.
+Pose Decode(const Matrix& m) {
+  auto offset = [&](int i) { return m[i]*m[12] + m[i+1]*m[13] + m[i+2]*m[14]; };
+  return {{-offset(0), offset(4), offset(8)}, {m[2], -m[6], -m[10]}, {-m[1], m[5], m[9]}, m[16]};
+}
+
+Matrix Encode(const Pose& pose) {
+  const auto& [eye, f, u, fov] = pose;
+  const auto r = Cross(f, u);
+  auto dot = [&](const Vec3& v) { return eye[0]*v[0] + eye[1]*v[1] + eye[2]*v[2]; };
+  return {r[0], -u[0], f[0], 0, -r[1], u[1], -f[1], 0, -r[2], u[2], -f[2], 0,
+          -dot(r), dot(u), -dot(f), 1, fov};
+}
+
+void Session::SetFocused(bool focused) {
+  if (!focused) EndScene();
+  focused_ = focused;
+}
+
+void Session::EndScene() {
+  if (Active() || Frozen()) releasing_ = true;
+  controls_.Clear();
+  pad_ = {};
+  capture_ = move_ = false;
+}
+
+void Session::Poll(const Pad& pad, uint64_t nowMs) {
+  if (!focused_) return;
+  const bool wasActive = Active();
+  const bool owned = wasActive || Frozen();
+  pad_ = pad;
+  controls_.Poll(pad, nowMs);
+  if (owned && !Active() && !Frozen()) releasing_ = true;
+  if ((!wasActive && Active()) || controls_.TakeReset()) capture_ = true;
+}
+
+bool Session::BlockGameplay(bool held) {
+  if (Active() || Frozen()) return true;
+  // A focus-blocked sample is synthetic. Wait for a real neutral sample.
+  if (focused_ && !held) releasing_ = false;
+  return releasing_;
+}
+
+bool Session::AllowTick() {
+  move_ = true;
+  return controls_.AllowTick();
+}
+
+bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale) {
+  if (!(std::isfinite(Length(stock.eye)) && std::abs(Length(stock.forward) - 1) < .01f &&
+        std::abs(Length(stock.up) - 1) < .01f && Length(Cross(stock.forward, stock.up)) > .999f &&
+        stock.verticalFovDeg > 0 && stock.verticalFovDeg < 180)) {
+    EndScene();
+    return false;
+  }
+  if (!Active()) return false;
+  if (capture_) {
+    camera_.Reset(stock);
+    capture_ = false;
+  } else if (move_) {
+    camera_.Move(pad_, elapsedSeconds, sceneScale);
+  }
+  move_ = false;
+  stock = camera_.View();
+  return true;
+}
 }  // namespace rrxx::freecam
