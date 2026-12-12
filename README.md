@@ -18,7 +18,7 @@ It runs the original game code natively. It is not an emulator.
 - Working DLC costumes (they appear under Others > Locker Room)
 - **Mods folder:** drop in replacement files without touching your game files
 - **Custom costume slots:** add community costumes as *new* costumes instead of replacing official ones
-- Optional cheats: unlock everything, infinite money (off by default)
+- Optional cheats for unlocks, money and each team (off by default)
 
 ## Install
 
@@ -44,10 +44,25 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
 | Background blur | Off makes the arena sharp; on matches the original |
 | Anisotropic filtering | Texture sharpness at angles |
-| Unlock all | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
+| Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
+
+### Cheats
+
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+
+| Team cheat | What it does |
+|---|---|
+| Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
+| Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
+| Prevent humiliation | Keeps the H-gauge empty. If both teams use it, neither can win a Pure Humiliation Match. |
+| Instant humiliation | Fills the opponent’s H-gauge on the first move that would raise it. |
+| Infinite submission endurance | Stops the submission timer from running out. Mash buttons to escape as usual. |
+| Instant submission escape | Escapes at the first hold check, with the normal release animation. |
+
+If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
 
 ## Mods
 
