@@ -48,6 +48,19 @@ REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
                     "for human players")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_infinite_health, false, "Game",
+                    "Player 1 team: restore body parts and health")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_health, false, "Game",
+                    "Player 2 team: restore body parts and health")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p1_infinite_finishing_moves, false, "Game",
+                    "Player 1 team: keep four finishing moves available")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_finishing_moves, false, "Game",
+                    "Player 2 team: keep four finishing moves available")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(debug_event_menu, false, "Debug",
                     "Experimental. Open the leftover developer event menu instead of\n"
                     "playing a story cutscene (Play Event Movie / Edit Event Cast & Stage)")

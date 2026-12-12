@@ -37,6 +37,7 @@ constexpr uint32_t kMinimumGuestPointer = 0x10000;
 
 // Upper bound leaves room for the small field offsets the hooks add (no wrap past 4 GiB).
 constexpr uint32_t kMaximumGuestPointer = 0xFFFF0000;
+constexpr uint32_t kWrestlers = 0x82720D8C;
 
 bool IsLikelyGuestPointer(uint32_t address) {
   return address >= kMinimumGuestPointer && address < kMaximumGuestPointer;
@@ -2019,7 +2020,6 @@ void RRXX_MatchCamMinDist(PPCRegister& r31) {
   if (!REXCVAR_GET(log_moves)) {
     return;
   }
-  constexpr uint32_t kWrestlers = 0x82720D8C;
   static std::mutex mutex;
   static std::string last;
   std::string scales;
@@ -2417,6 +2417,10 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 // infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
 // partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
 REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, p1_infinite_health);
+REXCVAR_DECLARE(bool, p2_infinite_health);
+REXCVAR_DECLARE(bool, p1_infinite_finishing_moves);
+REXCVAR_DECLARE(bool, p2_infinite_finishing_moves);
 // R7-BETH-GS-HOLD-f: per-frame pair log. char+84+4i = model matrix of joint i of the 33-name list at 0x82495138
 // (root, koshi, mune, ..), +48 = world translation. "PAIRN" names the joints once; "PAIR" = one line per wrestler.
 REXCVAR_DECLARE(int32_t, log_pair_act);
@@ -2473,6 +2477,57 @@ void LogPair(uint32_t att) {
 }
 }  // namespace
 
+namespace {
+
+// The match table includes both active wrestlers and tag partners. +680 is the
+// team used by the damage routine (sub_821AD3D8), independent of pad ownership.
+int CheatSide(uint32_t wrestler) {
+  if (!IsLikelyGuestPointer(wrestler)) {
+    return -1;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    if (GuestU32(kWrestlers + 4 * i) == wrestler) {
+      const uint32_t team = GuestU32(wrestler + 680);
+      return team < 2 ? static_cast<int>(team) : -1;
+    }
+  }
+  return -1;
+}
+
+void RefillHealth(uint32_t wrestler) {
+  const uint32_t component = FindComponent(wrestler + 464, 0x434850);  // CHP
+  const uint32_t hp = component ? GuestU32(component + 20) : 0;
+  if (IsLikelyGuestPointer(hp) && GuestU32(hp + 116) == wrestler) {
+    // sub_821AD0C8 initializes four body parts and overall HP from five BE shorts.
+    uint8_t* data = GuestBase() + hp;
+    std::memcpy(data + 28, data + 38, 10);
+  }
+}
+
+void ApplyTeamCheats() {
+  const bool health[] = {REXCVAR_GET(p1_infinite_health), REXCVAR_GET(p2_infinite_health)};
+  const bool moves[] = {REXCVAR_GET(p1_infinite_finishing_moves), REXCVAR_GET(p2_infinite_finishing_moves)};
+  if (!(health[0] || health[1] || moves[0] || moves[1]) || !XexMatches()) {
+    return;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    const uint32_t wrestler = GuestU32(kWrestlers + 4 * i);
+    const int side = CheatSide(wrestler);
+    if (side < 0) {
+      continue;
+    }
+    if (health[side]) {
+      RefillHealth(wrestler);
+    }
+    if (moves[side]) {
+      StoreBE32(GuestBase() + wrestler + 748, 4);
+      StoreBE32(GuestBase() + wrestler + 760, 4);
+    }
+  }
+}
+
+}  // namespace
+
 void RRXX_SelfTestAct(PPCRegister& r3) {
   const uint32_t att = GuestU32(r3.u32 + 20);
   LogPair(att);
@@ -2483,6 +2538,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
   if (!att || !(GuestU32(att + 408) & 0x80000000u)) {
     return;
   }
+  ApplyTeamCheats();
   if (REXCVAR_GET(infinite_special) && IsLikelyGuestPointer(att)) {
     if (int32_t(GuestU32(att + 748)) < 4) {
       StoreBE32(GuestBase() + att + 748, 4);
