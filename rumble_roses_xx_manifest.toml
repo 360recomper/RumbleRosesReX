@@ -691,6 +691,11 @@ address = 0x821493C0  # Test LT after RT, before participant restrictions
 name = "RRXX_SwapEntrances"
 registers = ["r3"]
 
+[[entrypoint.midasm_hook]]
+address = 0x821493AC  # Test RT before LT
+name = "RRXX_FantasiaEntrance"
+registers = ["r3"]
+
 # POST-REL-PROPS-2P: entrance step object asks for queue entry r4 of manager r3 (bl sub_821A0FA0): remember it.
 [[entrypoint.midasm_hook]]
 address = 0x821D0578  # bl 0x821a0fa0

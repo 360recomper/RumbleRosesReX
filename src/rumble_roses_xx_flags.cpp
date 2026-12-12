@@ -51,6 +51,10 @@ REXCVAR_DEFINE_BOOL(swap_entrances, false, "Game",
                     "Request swapped entrances as if holding LT at the VS screen")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(fantasia_entrance, false, "Game",
+                    "Request the Fantasia entrance in Queen's Match as if holding RT")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
                     "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
                     "for human players")
