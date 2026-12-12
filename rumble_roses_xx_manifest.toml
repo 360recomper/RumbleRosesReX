@@ -669,6 +669,12 @@ registers = ["r3", "r12", "r31"]
 after_instruction = true
 return_on_true = true
 
+# H-gauge gain before stfs f0,0(r31). The caller at 0x821AE2AC keeps the attacker in r29.
+[[entrypoint.midasm_hook]]
+address = 0x821CD234
+name = "RRXX_HumiliationGain"
+registers = ["r31", "r29", "f12", "f0", "f13"]
+
 # Submission check, r3 = hold state before the timer and escape checks.
 [[entrypoint.midasm_hook]]
 address = 0x821C4880

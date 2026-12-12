@@ -48,10 +48,12 @@ bool IsLikelyGuestPointer(uint32_t address) {
 // fixed to the base XEX. A different default.xex (title update) keeps the game running but turns
 // off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
 constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
-std::atomic_bool g_xex_matches{true};
+enum class XexStatus { Unknown, Base, Mismatch };
+std::atomic<XexStatus> g_xex_status{XexStatus::Unknown};
 
-bool XexMatches() {
-  return g_xex_matches.load(std::memory_order_relaxed);
+bool XexMatches(bool allow_unknown = true) {
+  const auto status = g_xex_status.load(std::memory_order_relaxed);
+  return status == XexStatus::Base || (allow_unknown && status == XexStatus::Unknown);
 }
 
 }  // namespace
@@ -59,7 +61,8 @@ bool XexMatches() {
 void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
   std::ifstream in(xex_host, std::ios::binary);
   if (!in) {
-    REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
+    g_xex_status = XexStatus::Unknown;
+    REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", xex_host.string());
     return;
   }
   uint64_t hash = 0xCBF29CE484222325ull;
@@ -70,10 +73,11 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
     }
   }
   if (hash == kBaseXexFnv1a) {
+    g_xex_status = XexStatus::Base;
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
-  g_xex_matches = false;
+  g_xex_status = XexStatus::Mismatch;
   REXLOG_ERROR("XEX check: default.xex hash {:016X} is not the base XEX ({:016X}, title update?): "
                "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
 }
@@ -2418,6 +2422,10 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 // infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
 // partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
 REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, p1_prevent_humiliation);
+REXCVAR_DECLARE(bool, p2_prevent_humiliation);
+REXCVAR_DECLARE(bool, p1_instant_humiliation);
+REXCVAR_DECLARE(bool, p2_instant_humiliation);
 REXCVAR_DECLARE(bool, p1_infinite_submission_endurance);
 REXCVAR_DECLARE(bool, p2_infinite_submission_endurance);
 REXCVAR_DECLARE(bool, p1_instant_submission_escape);
@@ -2483,14 +2491,18 @@ void LogPair(uint32_t att) {
 
 // The match table includes both active wrestlers and tag partners. +680 is the
 // team used by the damage routine (sub_821AD3D8), independent of pad ownership.
-int CheatSide(uint32_t wrestler) {
+int WrestlerTeam(uint32_t wrestler) {
   if (!IsLikelyGuestPointer(wrestler)) {
     return -1;
   }
+  const uint32_t team = GuestU32(wrestler + 680);
+  return team < 2 ? static_cast<int>(team) : -1;
+}
+
+int CheatSide(uint32_t wrestler) {
   for (unsigned i = 0; i < 8; ++i) {
     if (GuestU32(kWrestlers + 4 * i) == wrestler) {
-      const uint32_t team = GuestU32(wrestler + 680);
-      return team < 2 ? static_cast<int>(team) : -1;
+      return WrestlerTeam(wrestler);
     }
   }
   return -1;
@@ -2509,12 +2521,13 @@ void RefillHealth(uint32_t wrestler) {
 void ApplyTeamCheats() {
   const bool health[] = {REXCVAR_GET(p1_infinite_health), REXCVAR_GET(p2_infinite_health)};
   const bool moves[] = {REXCVAR_GET(p1_infinite_finishing_moves), REXCVAR_GET(p2_infinite_finishing_moves)};
-  if (!(health[0] || health[1] || moves[0] || moves[1]) || !XexMatches()) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  if (!(health[0] || health[1] || moves[0] || moves[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
     return;
   }
   for (unsigned i = 0; i < 8; ++i) {
     const uint32_t wrestler = GuestU32(kWrestlers + 4 * i);
-    const int side = CheatSide(wrestler);
+    const int side = WrestlerTeam(wrestler);
     if (side < 0) {
       continue;
     }
@@ -2525,16 +2538,40 @@ void ApplyTeamCheats() {
       StoreBE32(GuestBase() + wrestler + 748, 4);
       StoreBE32(GuestBase() + wrestler + 760, 4);
     }
+    if (prevent[side]) {
+      // H-gauge, vulnerability timer and pending trigger.
+      std::memset(GuestBase() + wrestler + 972, 0, 12);
+    }
   }
 }
 
 }  // namespace
 
+void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, PPCRegister& f0, PPCRegister& f13) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  const bool instant[] = {REXCVAR_GET(p1_instant_humiliation), REXCVAR_GET(p2_instant_humiliation)};
+  if (!(prevent[0] || prevent[1] || instant[0] || instant[1]) || !XexMatches(false) || !IsLikelyGuestPointer(r31.u32)) {
+    return;
+  }
+  const int target = CheatSide(r31.u32 - 972);
+  if (target < 0) {
+    return;
+  }
+  if (prevent[target]) {
+    f0.f64 = 0.0;
+    return;
+  }
+  const int source = CheatSide(r29.u32);
+  if (source >= 0 && source != target && instant[source] && f0.f64 > f12.f64) {
+    f0.f64 = f13.f64;  // Game cap. Leave the vulnerability check and timing to the game.
+  }
+}
+
 void RRXX_SubmissionCheats(PPCRegister& r3) {
   const bool escape[] = {REXCVAR_GET(p1_instant_submission_escape), REXCVAR_GET(p2_instant_submission_escape)};
   const bool endure[] = {REXCVAR_GET(p1_infinite_submission_endurance), REXCVAR_GET(p2_infinite_submission_endurance)};
   const uint32_t hold = r3.u32;
-  if (!(escape[0] || escape[1] || endure[0] || endure[1]) || !XexMatches() || !IsLikelyGuestPointer(hold)) {
+  if (!(escape[0] || escape[1] || endure[0] || endure[1]) || !XexMatches(false) || !IsLikelyGuestPointer(hold)) {
     return;
   }
   const uint32_t attacker = GuestU32(hold + 108);
