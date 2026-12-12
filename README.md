@@ -36,6 +36,24 @@ hold **Shift** while starting, or double-click **Launcher Settings.bat** (create
 
 An Xbox controller is recommended. Press **F4** at any time for quick settings and Quit.
 
+### Free camera
+
+Click both sticks together to take control of a live 3D view in a match, Locker Room or Photo Shoot. Movies and loading screens have no controllable camera. The match keeps running until you freeze it. Player one's controller drives the camera while the wrestler stays idle.
+
+| Controller | Action |
+|---|---|
+| L3 + R3 | Toggle free camera and keep the current freeze state |
+| L3 | Freeze or resume gameplay, with either camera |
+| R3 | Reset to the game's current shot while flying |
+| Left stick | Fly forward, backward or sideways |
+| Right stick | Turn in place and look up or down |
+| LT / RT | Descend / ascend |
+| LB / RB | Hold for slow / fast movement |
+| D-pad Up / Down | Narrow / widen the field of view |
+| D-pad Right | While frozen, tap to advance one game tick or hold to repeat |
+
+Release the sticks and buttons when switching back to normal play. In Locker Room → Photo Shoot, resume with L3 before using A to take a photo. Switch the camera off to navigate menus. Losing focus or disconnecting the controller releases the camera and freeze.
+
 ## Settings
 
 | Setting | What it does |
