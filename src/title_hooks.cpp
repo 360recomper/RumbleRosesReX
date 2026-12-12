@@ -2151,44 +2151,38 @@ static uint32_t LoadBE16(const uint8_t* p) {
   return (uint32_t(p[0]) << 8) | p[1];
 }
 
-REXCVAR_DECLARE(bool, skip_entrances);
-REXCVAR_DECLARE(bool, swap_entrances);
-REXCVAR_DECLARE(bool, fantasia_entrance);
-REXCVAR_DECLARE(bool, select_non_non);
-REXCVAR_DECLARE(bool, select_sebastian);
-
 // sub_8216DFB0 returns the match state. Its first word is zero for offline play.
 static bool OfflineMatch() {
   return XexMatches() && LoadBE32(GuestBase() + 0x828302A8) == 0;
 }
 
 void RRXX_SkipEntrances(PPCRegister& r8) {
-  if (REXCVAR_GET(skip_entrances) && OfflineMatch()) {
+  if (REXCVAR_QUERY(bool, skip_entrances) && OfflineMatch()) {
     r8.u64 = 0;
   }
 }
 
 void RRXX_SwapEntrances(PPCRegister& r3) {
-  if (REXCVAR_GET(swap_entrances) && OfflineMatch()) {
+  if (REXCVAR_QUERY(bool, swap_entrances) && OfflineMatch()) {
     r3.u64 = 1;
   }
 }
 
 // sub_820E9C50 reads the match type. The stage byte can still refer to the previous match at VS.
 void RRXX_FantasiaEntrance(PPCRegister& r3) {
-  if (REXCVAR_GET(fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
+  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
     r3.u64 = 1;
   }
 }
 
 void RRXX_SelectNonNon(PPCRegister& r29) {
-  if (REXCVAR_GET(select_non_non) && OfflineMatch()) {
+  if (REXCVAR_QUERY(bool, select_non_non) && OfflineMatch()) {
     r29.u64 = 1;
   }
 }
 
 void RRXX_SelectSebastian(PPCRegister& r29) {
-  if (REXCVAR_GET(select_sebastian) && OfflineMatch()) {
+  if (REXCVAR_QUERY(bool, select_sebastian) && OfflineMatch()) {
     r29.u64 = 1;
   }
 }
