@@ -22,10 +22,10 @@ public class SetupTab : ILauncherTab
         isoBtn = Ui.Primary(Ui.Btn("Choose game ISO...", async (_, _) => await RunIso()));
         col.Controls.Add(isoBtn);
         col.Controls.Add(Ui.Head("Game update (optional)"));
-        col.Controls.Add(Ui.Text("Choose the Xbox 360 Title Update 2 ZIP. Setup picks the update for your disc. "
+        col.Controls.Add(Ui.Text("Choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup checks subfolders for the matching update. "
             + "With the Digital Camera from the Shop, pause a match and press Back, then A to save a photo."));
         col.Controls.Add(tu2Status);
-        tu2Btn = Ui.Btn("Choose update ZIP...", async (_, _) => await RunTu2());
+        tu2Btn = Ui.Btn("Choose update folder...", async (_, _) => await RunTu2());
         removeTu2Btn = Ui.Btn("Remove update", async (_, _) => await Run((_, ct) =>
         {
             ct.ThrowIfCancellationRequested();
@@ -108,12 +108,12 @@ public class SetupTab : ILauncherTab
 
     Task RunTu2()
     {
-        using var dlg = new OpenFileDialog { Title = "Rumble Roses XX game update", Filter = "ZIP archive (*.zip)|*.zip" };
+        using var dlg = new FolderBrowserDialog { Description = "Folder with your Xbox 360 game update files" };
         if (dlg.ShowDialog() != DialogResult.OK) return Task.CompletedTask;
-        var zip = dlg.FileName;
+        var folder = dlg.SelectedPath;
         return Run((p, ct) =>
         {
-            TitleUpdate.Install(zip, p, ct);
+            TitleUpdate.Install(folder, p, ct);
             return "Choose Play to start the updated game.";
         });
     }

@@ -6,7 +6,6 @@ namespace RRXXLauncher;
 static class TitleUpdate
 {
     const string MediaId = "1A6D4362";
-    const string PackageName = "TU_15KS1UH_000000C000000.00000000000G3";
     const int PackageSize = 376832;
     const string PackageHash = "A0CA0320202D0263D94C889F8F8D30F07AA2C04672EDBD520C77FBF046050B31";
     const string PatchHash = "e95b624196e630e81505062aef595e4686e759b0855bd19d869787a39fb8083e";
@@ -17,7 +16,7 @@ static class TitleUpdate
     public static bool CanPlay => Paths.IsInstalled && File.Exists(Paths.Tu2Exe) &&
         File.Exists(Path.Combine(Paths.Tu2Assets, Xex)) && File.Exists(Path.Combine(Paths.Tu2Assets, Patch));
 
-    public static void Install(string zipPath, IProgress<(string, double)> progress, CancellationToken ct)
+    public static void Install(string folder, IProgress<(string, double)> progress, CancellationToken ct)
     {
         if (!Paths.IsInstalled) throw new InvalidOperationException("Install the game files first.");
         if (!File.Exists(Paths.Tu2Exe)) throw new InvalidOperationException("Install a Recomp release that supports Title Update 2.");
@@ -27,9 +26,9 @@ static class TitleUpdate
         Directory.CreateDirectory(stage);
         try
         {
-            progress.Report(("Checking the game update ZIP...", 0));
+            progress.Report(("Looking for the game update...", 0));
             string package = Path.Combine(stage, "update.stfs");
-            CopyMatchingPackage(zipPath, package, ct);
+            CopyMatchingPackage(folder, package, ct);
             using (var stfs = new Stfs(package))
             {
                 if (stfs.ContentType != 0x000B0000 || stfs.Extract(stage) != 1)
@@ -65,24 +64,56 @@ static class TitleUpdate
         CleanStage(stage);
     }
 
-    static void CopyMatchingPackage(string zipPath, string destination, CancellationToken ct)
+    static void CopyMatchingPackage(string folder, string destination, CancellationToken ct)
     {
-        using var archive = ZipFile.OpenRead(zipPath);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
         byte[] bytes = new byte[PackageSize];
-        bool found = false;
-        foreach (var entry in archive.Entries)
+        foreach (string path in Directory.EnumerateFiles(folder, "*", options))
         {
             ct.ThrowIfCancellationRequested();
-            if (entry.Length != PackageSize || !entry.Name.Equals(PackageName, StringComparison.OrdinalIgnoreCase)) continue;
-            using var source = entry.Open();
-            source.ReadExactly(bytes);
-            if (source.ReadByte() != -1 || Convert.ToHexString(SHA256.HashData(bytes)) != PackageHash) continue;
-            if (found) throw new InvalidDataException("The ZIP contains more than one copy of the matching game update.");
+            if (!TryReadPackage(path, bytes, ct)) continue;
+            ct.ThrowIfCancellationRequested();
             File.WriteAllBytes(destination, bytes);
-            found = true;
+            return;
         }
-        if (!found) throw new InvalidDataException($"Choose a Title Update 2 ZIP containing the update for Media ID {MediaId}.");
+        throw new InvalidDataException($"No verified Title Update 2 package for Media ID {MediaId} was found in this folder.");
     }
+
+    static bool TryReadPackage(string path, byte[] bytes, CancellationToken ct)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (file.Length == PackageSize)
+            {
+                using var source = file.OpenRead();
+                if (IsMatchingPackage(source, bytes)) return true;
+            }
+
+            if (!file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) return false;
+            using var archive = ZipFile.OpenRead(path);
+            foreach (var entry in archive.Entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (entry.Length != PackageSize) continue;
+                try
+                {
+                    using var source = entry.Open();
+                    if (IsMatchingPackage(source, bytes)) return true;
+                }
+                catch (InvalidDataException) { /* other entries can still contain the update */ }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // An unreadable file or broken ZIP can sit next to the matching package.
+        }
+        return false;
+    }
+
+    static bool IsMatchingPackage(Stream source, byte[] bytes) =>
+        source.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false) == bytes.Length &&
+        source.ReadByte() == -1 && Convert.ToHexString(SHA256.HashData(bytes)) == PackageHash;
 
     static bool Matches(string directory)
     {
