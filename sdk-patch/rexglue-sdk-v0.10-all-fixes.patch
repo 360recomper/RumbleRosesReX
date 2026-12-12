@@ -3106,7 +3106,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..5c5c269 100644
+index 4ede107..5b2abb5 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3353,7 +3353,7 @@ index 4ede107..5c5c269 100644
 +      rex::cvar::SaveConfig(config_path_);
 +    };
 +    if (pad_mode_) {
-+      bool clicked = ImGui::Button((entry_label(cur_entry) + "  >##cyc").c_str(), ImVec2(value_width, 0));
++      bool clicked = ImGui::Button((entry_label(cur_entry) + "  >###cyc").c_str(), ImVec2(value_width, 0));
 +      int step = clicked ? 1 : 0;
 +      if (ImGui::IsItemFocused()) {
 +        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
