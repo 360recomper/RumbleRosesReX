@@ -696,6 +696,16 @@ address = 0x821493AC  # Test RT before LT
 name = "RRXX_FantasiaEntrance"
 registers = ["r3"]
 
+[[entrypoint.midasm_hook]]
+address = 0x8214F86C  # Test LT for Black Belt Demon before eligibility and ownership
+name = "RRXX_SelectNonNon"
+registers = ["r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214F828  # Test LT for Mistress before eligibility and ownership
+name = "RRXX_SelectSebastian"
+registers = ["r29"]
+
 # POST-REL-PROPS-2P: entrance step object asks for queue entry r4 of manager r3 (bl sub_821A0FA0): remember it.
 [[entrypoint.midasm_hook]]
 address = 0x821D0578  # bl 0x821a0fa0

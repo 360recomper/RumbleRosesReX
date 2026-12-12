@@ -55,6 +55,14 @@ REXCVAR_DEFINE_BOOL(fantasia_entrance, false, "Game",
                     "Request the Fantasia entrance in Queen's Match as if holding RT")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(select_non_non, false, "Game",
+                    "Select Non-Non when confirming Black Belt Demon in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(select_sebastian, false, "Game",
+                    "Select Sebastian when confirming Mistress in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
                     "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
                     "for human players")

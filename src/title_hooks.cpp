@@ -2154,6 +2154,8 @@ static uint32_t LoadBE16(const uint8_t* p) {
 REXCVAR_DECLARE(bool, skip_entrances);
 REXCVAR_DECLARE(bool, swap_entrances);
 REXCVAR_DECLARE(bool, fantasia_entrance);
+REXCVAR_DECLARE(bool, select_non_non);
+REXCVAR_DECLARE(bool, select_sebastian);
 
 // sub_8216DFB0 returns the match state. Its first word is zero for offline play.
 static bool OfflineMatch() {
@@ -2176,6 +2178,18 @@ void RRXX_SwapEntrances(PPCRegister& r3) {
 void RRXX_FantasiaEntrance(PPCRegister& r3) {
   if (REXCVAR_GET(fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
     r3.u64 = 1;
+  }
+}
+
+void RRXX_SelectNonNon(PPCRegister& r29) {
+  if (REXCVAR_GET(select_non_non) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
+void RRXX_SelectSebastian(PPCRegister& r29) {
+  if (REXCVAR_GET(select_sebastian) && OfflineMatch()) {
+    r29.u64 = 1;
   }
 }
 
