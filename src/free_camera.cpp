@@ -7,43 +7,49 @@
 
 namespace rrxx::freecam {
 void Controls::CancelInput() {
-  reset_ = step_ = l3_ = r3_ = false;
-  repeatAt_ = 0;
-  chord_ = right_ = true;  // Require release before rearming.
+  reset_ = step_ = photo_ = back_ = false;
+  repeatAt_ = cycle_ = 0;
+  // Require release before rearming after an overlay or focus change.
+  previous_ = {.back = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true, .right = true};
 }
 
 void Controls::Clear() {
-  active_ = frozen_ = false;
+  active_ = frozen_ = hidden_ = false;
   CancelInput();
 }
 
 void Controls::Poll(const Pad& pad, uint64_t nowMs) {
-  if (!chord_) {
-    if (pad.l3 && pad.r3) {
-      active_ = !active_;
-      reset_ = false;
-      chord_ = true;
-    } else {
-      if (l3_ && !pad.l3) {
-        frozen_ = !frozen_;
-        step_ = false;
-        repeatAt_ = 0;
-      }
-      if (active_ && r3_ && !pad.r3) reset_ = true;
-    }
+  if (pad.r3 && !previous_.r3) active_ = !active_;
+  if (pad.l3 && !previous_.l3) hidden_ = !hidden_;
+
+  // Wait for release so Back + Start still belongs to quick settings.
+  if (pad.back && !previous_.back) back_ = true;
+  if (!pad.back && back_) {
+    frozen_ = !frozen_;
+    step_ = back_ = false;
+    repeatAt_ = 0;
   }
-  if (!pad.l3 && !pad.r3) chord_ = false;
-  l3_ = pad.l3;
-  r3_ = pad.r3;
+  if (active_) {
+    if (pad.x && !previous_.x) reset_ = true;
+    if (pad.a && !previous_.a) photo_ = true;
+    if (pad.b && !previous_.b) cycle_ = 1;
+    if (pad.y && !previous_.y) cycle_ = -1;
+  } else {
+    reset_ = photo_ = false;
+    cycle_ = 0;
+  }
 
   if (!pad.right || !frozen_) {
     repeatAt_ = 0;
-  } else if (!right_ || (repeatAt_ && nowMs >= repeatAt_)) {
+  } else if (!previous_.right || (repeatAt_ && nowMs >= repeatAt_)) {
     step_ = true;
-    repeatAt_ = nowMs + (right_ ? 100 : 350);
+    repeatAt_ = nowMs + (previous_.right ? 100 : 350);
   }
-  right_ = pad.right;
+  previous_ = pad;
 }
+
+bool Controls::TakePhoto() { return std::exchange(photo_, false); }
+int Controls::TakeCycle() { return std::exchange(cycle_, 0); }
 
 bool Controls::AllowTick() {
   return !frozen_ || std::exchange(step_, false);
@@ -78,7 +84,7 @@ float Stick(float x, float y) {
 }
 }  // namespace
 
-void Camera::Move(const Pad& pad, float elapsedSeconds, float sceneScale) {
+void Camera::Move(const Pad& pad, float elapsedSeconds, float sceneScale, const Vec3* target) {
   const float dt = std::clamp(elapsedSeconds, 0.f, .05f);
   auto& [eye, forward, up, fov] = pose_;
   constexpr float degree = std::numbers::pi_v<float> / 180;
@@ -103,14 +109,36 @@ void Camera::Move(const Pad& pad, float elapsedSeconds, float sceneScale) {
 
   const float move = Stick(pad.lx, pad.ly);
   const Vec3 right = Cross(forward, up);
-  Vec3 velocity{};
-  for (int i = 0; i < 3; ++i) velocity[i] = move * (pad.lx * right[i] + pad.ly * forward[i]);
   auto trigger = [](float x) { return std::max(0.f, x - .05f) / .95f; };
-  velocity[1] += trigger(pad.rt) - trigger(pad.lt);
+  const float rise = trigger(pad.rt) - trigger(pad.lt);
   const float speed = pad.leftBumper == pad.rightBumper ? 1.f : pad.leftBumper ? .25f : 4.f;
-  const float distance = dt * sceneScale * speed / std::max(1.f, Length(velocity));
-  for (int i = 0; i < 3; ++i) eye[i] += velocity[i] * distance;
+  const float step = dt * sceneScale * speed;
+  if (target) {
+    distance_ = std::clamp(distance_ - pad.ly * move * step, .05f * sceneScale, 100 * sceneScale);
+    framing_ += pad.lx * move * step;
+    height_ += rise * step;
+    for (int i = 0; i < 3; ++i) eye[i] = (*target)[i] + framing_*right[i] - distance_*forward[i];
+    eye[1] += height_;
+  } else {
+    Vec3 velocity{};
+    for (int i = 0; i < 3; ++i) velocity[i] = move * (pad.lx * right[i] + pad.ly * forward[i]);
+    velocity[1] += rise;
+    const float distance = step / std::max(1.f, Length(velocity));
+    for (int i = 0; i < 3; ++i) eye[i] += velocity[i] * distance;
+  }
   if (pad.up != pad.down) fov = std::clamp(fov + (pad.up ? -30 : 30) * dt, 15.f, 100.f);
+}
+
+void Camera::AimAt(const Vec3& target) {
+  Vec3 delta;
+  for (int i = 0; i < 3; ++i) delta[i] = target[i] - pose_.eye[i];
+  distance_ = Length(delta);
+  framing_ = height_ = 0;
+  if (distance_ < .01f) return;
+  pose_.forward = Unit(delta);
+  Vec3 right = Unit(Cross(pose_.forward, {0, 1, 0}));
+  if (Length(right) == 0) right = {1, 0, 0};
+  pose_.up = Unit(Cross(right, pose_.forward));
 }
 
 // Convert the game's Y-down, Z-forward basis and invert the view translation.
@@ -130,6 +158,7 @@ Matrix Encode(const Pose& pose) {
 void Session::SuspendInput() {
   inputAvailable_ = false;
   controls_.CancelInput();
+  cycle_ = 0;
   pad_ = {};
   move_ = false;
 }
@@ -142,6 +171,8 @@ void Session::SetInputAvailable(bool available) {
 void Session::EndScene() {
   if (Active() || Frozen()) releasing_ = true;
   controls_.Clear();
+  target_ = -1;
+  cycle_ = 0;
   pad_ = {};
   capture_ = move_ = false;
 }
@@ -153,7 +184,12 @@ void Session::Poll(const Pad& pad, uint64_t nowMs) {
   pad_ = pad;
   controls_.Poll(pad, nowMs);
   if (owned && !Active() && !Frozen()) releasing_ = true;
-  if ((!wasActive && Active()) || controls_.TakeReset()) capture_ = true;
+  if (const int cycle = controls_.TakeCycle()) cycle_ = cycle;
+  if (controls_.TakeReset() || wasActive != Active()) {
+    capture_ = Active();
+    target_ = -1;
+    cycle_ = 0;
+  }
 }
 
 bool Session::BlockGameplay(bool held) {
@@ -168,7 +204,8 @@ bool Session::AllowTick() {
   return controls_.AllowTick();
 }
 
-bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode) {
+bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode,
+                           const Targets& targets) {
   if (!(std::isfinite(Length(stock.eye)) && std::abs(Length(stock.forward) - 1) < .01f &&
         std::abs(Length(stock.up) - 1) < .01f && Length(Cross(stock.forward, stock.up)) > .999f &&
         stock.verticalFovDeg > 0 && stock.verticalFovDeg < 180)) {
@@ -176,13 +213,26 @@ bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, 
     return false;
   }
   if (!Active()) return false;
-  if (capture_ || mode != mode_) {
-    mode_ = mode;
+  if (target_ >= 0 && !targets[target_]) target_ = -1;
+  if (capture_ || (mode != mode_ && target_ < 0)) {
     camera_.Reset(stock);
-    capture_ = false;
-  } else if (move_) {
-    camera_.Move(pad_, elapsedSeconds, sceneScale);
+    capture_ = move_ = false;
   }
+  mode_ = mode;
+  if (cycle_) {
+    const int count = int(targets.size());
+    int next = target_ < 0 ? (cycle_ > 0 ? count - 1 : 0) : target_;
+    for (int i = 0; i < count; ++i) {
+      next = (next + count + cycle_) % count;
+      if (!targets[next]) continue;
+      if (target_ < 0) camera_.AimAt(*targets[next]);
+      target_ = next;
+      break;
+    }
+    cycle_ = 0;
+  }
+  if (move_ || target_ >= 0)
+    camera_.Move(pad_, move_ ? elapsedSeconds : 0, sceneScale, target_ >= 0 ? &*targets[target_] : nullptr);
   move_ = false;
   stock = camera_.View();
   return true;

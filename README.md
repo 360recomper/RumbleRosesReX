@@ -38,21 +38,26 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 
 ### Free camera
 
-Click both sticks together to take control of a live 3D view in a match, Locker Room or Photo Shoot. Movies and loading screens have no controllable camera. The match keeps running until you freeze it. Player one's controller drives the camera while the wrestler stays idle.
+Click **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
 
 | Controller | Action |
 |---|---|
-| L3 + R3 | Toggle free camera and keep the current freeze state |
-| L3 | Freeze or resume gameplay, with either camera |
-| R3 | Reset to the game's current shot while flying |
-| Left stick | Fly forward, backward or sideways |
-| Right stick | Turn in place and look up or down |
-| LT / RT | Descend / ascend |
+| R3 | Toggle camera control without changing freeze |
+| Back | Freeze or resume gameplay, with either camera |
+| L3 | Hide or show the HUD |
+| A | Save a HUD-free photo to Game Snapshot, even while frozen |
+| B / Y | Orbit the next / previous wrestler |
+| X | Reset to the game's current shot and return to free flight |
+| Left stick | Fly in free flight. In orbit, move closer or farther and frame left or right |
+| Right stick | Look around in free flight or rotate around the selected wrestler |
+| LT / RT | Lower / raise the camera or orbit center |
 | LB / RB | Hold for slow / fast movement |
 | D-pad Up / Down | Narrow / widen the field of view |
 | D-pad Right | While frozen, tap to advance one game tick or hold to repeat |
 
-Release the sticks and buttons when switching back to normal play. In Locker Room → Photo Shoot, resume with L3 before using A to take a photo. Switch the camera off to navigate menus. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
+A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Use X to leave orbit or R3 to return to gameplay. Release held controls before resuming play.
+
+Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
 
 ## Settings
 

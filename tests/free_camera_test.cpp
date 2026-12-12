@@ -5,38 +5,10 @@
 
 using namespace rrxx::freecam;
 
-void TestChord() {
-  for (bool reverse : {false, true}) {
-    Controls c;
-    Pad first{.l3 = !reverse, .r3 = reverse};
-    Pad last{.l3 = reverse, .r3 = !reverse};
-    c.Poll(first, 0);
-    c.Poll({.l3 = true, .r3 = true}, 60);
-    c.Poll({.l3 = true, .r3 = true}, 100);
-    c.Poll(last, 120);
-    c.Poll({}, 150);
-    assert(c.Active() && !c.Frozen() && !c.TakeReset());
-    c.Poll({.r3 = true}, 160);
-    c.Poll({}, 180);
-    assert(c.TakeReset() && !c.TakeReset());
-    c.Poll({.l3 = true}, 200);
-    c.Poll({}, 230);
-    assert(c.Frozen() && !c.AllowTick());
-    c.Poll({.l3 = true, .r3 = true}, 270);
-    c.Poll({}, 290);
-    assert(!c.Active() && c.Frozen());
-    c.Clear();
-    c.Poll({.l3 = true, .r3 = true}, 300);
-    c.Poll(first, 400);
-    c.Poll({}, 500);
-    assert(!c.Active() && !c.Frozen() && c.AllowTick());
-  }
-}
-
 void TestStepping() {
   Controls c;
   const Pad step{.right = true};
-  c.Poll({.l3 = true, .right = true}, 0);
+  c.Poll({.back = true, .right = true}, 0);
   c.Poll(step, 100);
   assert(c.Frozen() && !c.AllowTick());
   c.Poll({}, 200);
@@ -55,10 +27,10 @@ void TestStepping() {
   c.Poll(step, 5060);
   c.Poll({}, 5070);
   assert(c.AllowTick() && !c.AllowTick());
-  c.Poll({.l3 = true, .right = true}, 5100);
+  c.Poll({.back = true, .right = true}, 5100);
   c.Poll({}, 5200);
   assert(c.AllowTick() && c.AllowTick() && !c.Frozen());
-  c.Poll({.l3 = true}, 5300);
+  c.Poll({.back = true}, 5300);
   c.Poll({}, 5400);
   assert(!c.AllowTick());
 }
@@ -96,20 +68,82 @@ void TestCamera() {
          view.verticalFovDeg == 45);
 }
 
+void TestButtons() {
+  Session s;
+  s.Poll({.a = true, .b = true}, 0);
+  assert(!s.Active() && !s.TakePhoto() && !s.WantsTargets());
+  s.Poll({}, 1);
+  s.Poll({.r3 = true}, 2);
+  s.Poll({.r3 = true}, 3);
+  assert(s.Active() && !s.Frozen());
+  s.Poll({.l3 = true}, 4);
+  s.Poll({.l3 = true}, 5);
+  assert(s.Hidden() && !s.Frozen());
+  s.Poll({.back = true}, 6);
+  s.Poll({.a = true}, 7);
+  assert(s.Frozen() && s.TakePhoto() && !s.TakePhoto());
+  s.Poll({.a = true}, 8);
+  assert(!s.TakePhoto() && !s.AllowTick());
+  s.Poll({.l3 = true, .r3 = true}, 9);
+  assert(!s.Active() && !s.Hidden() && s.Frozen());
+}
+
+void TestOrbit() {
+  Session s;
+  Targets t;
+  t[0] = Vec3{0, 0, -10};
+  t[3] = Vec3{3, 0, -10};
+  int time = 0;
+  auto run = [&](Pad p) {
+    s.Poll(p, time++);
+    s.AllowTick();
+    Pose view = stock;
+    assert(s.OverrideView(view, .05f, 1, 0, t));
+    return view;
+  };
+  run({.r3 = true});
+  auto first = run({.b = true});
+  auto turned = run({.b = true, .rx = 1});
+  assert(turned.eye != first.eye && turned.forward != first.forward);
+  (*t[0])[1] += 2;
+  auto moved = run({});
+  assert(Near(moved.eye[1], turned.eye[1] + 2));
+  auto next = run({.b = true});
+  assert(Near(next.eye[0], moved.eye[0] + 3) && next.forward == moved.forward);
+  assert(run({.y = true}).eye == moved.eye);
+  assert(run({.x = true}).eye == stock.eye && !s.WantsTargets());
+  auto prev = run({.y = true});
+  assert(prev.forward[0] > 0 && s.WantsTargets());
+  const auto up = run({.rt = 1});
+  assert(Near(up.eye[1], prev.eye[1] + .05f) && up.forward == prev.forward);
+  auto closer = run({.ly = 1});
+  for (int i = 0; i < 3; ++i) assert(Near(closer.eye[i], up.eye[i] + .05f * up.forward[i]));
+  auto side = run({.lx = 1});
+  assert(side.eye != closer.eye && side.forward == closer.forward);
+  s.Poll({.back = true}, time++);
+  run({});
+  assert(s.Frozen());
+  assert(run({.x = true}).eye == stock.eye && !s.WantsTargets() && s.Frozen());
+  run({.b = true});
+  t = {};
+  run({});
+  assert(!s.WantsTargets());
+}
+
 void TestOwnership() {
   Session s;
-  const Pad chord{.l3 = true, .r3 = true};
-  s.Poll(chord, 0);
+  const Pad toggle{.r3 = true};
+  s.Poll(toggle, 0);
   assert(s.Active());
   s.SetInputAvailable(false);
   s.Poll({}, 1);
   s.SetInputAvailable(true);
-  s.Poll(chord, 2);
+  s.Poll(toggle, 2);
   assert(!s.Active());
   s.Poll({}, 3);
-  s.Poll(chord, 4);
+  s.Poll(toggle, 4);
   s.Poll({}, 5);
-  s.Poll({.l3 = true}, 6);
+  s.Poll({.back = true}, 6);
   s.Poll({.ly = 1}, 7);
   assert(s.Active() && !s.AllowTick());
   Pose view = stock;
@@ -120,16 +154,16 @@ void TestOwnership() {
   assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
   s.Poll({.right = true}, 8);
   assert(s.AllowTick());
-  s.Poll(chord, 9);
+  s.Poll(toggle, 9);
   assert(!s.Active() && !s.AllowTick());
   s.EndScene();
-  s.Poll(chord, 10);
+  s.Poll(toggle, 10);
   assert(!s.Active() && s.AllowTick());
 }
 
 void TestRelease() {
   Session s;
-  s.Poll({.l3 = true, .r3 = true}, 0);
+  s.Poll({.r3 = true}, 0);
   assert(s.BlockGameplay(true));
   s.SetInputAvailable(false);
   assert(s.BlockGameplay(false));
@@ -138,10 +172,10 @@ void TestRelease() {
   assert(s.BlockGameplay(true));
   s.Poll({}, 20);
   assert(!s.BlockGameplay(false));
-  s.Poll({.l3 = true}, 30);
+  s.Poll({.back = true}, 30);
   s.Poll({}, 40);
   assert(s.BlockGameplay(false));
-  s.Poll({.l3 = true}, 50);
+  s.Poll({.back = true}, 50);
   s.Poll({.rt = 1}, 60);
   assert(!s.Frozen() && s.BlockGameplay(true));
   assert(!s.BlockGameplay(false));
@@ -149,13 +183,13 @@ void TestRelease() {
 
 void TestSceneLoss() {
   Session s;
-  s.Poll({.l3 = true, .r3 = true}, 1);
+  s.Poll({.r3 = true}, 1);
   s.Poll({}, 2);
   Pose bad = stock;
   bad.up = bad.forward;
   assert(!s.OverrideView(bad, .03f, 17) && !s.Active());
   s.Poll({}, 3);
-  s.Poll({.l3 = true}, 4);
+  s.Poll({.back = true}, 4);
   s.Poll({}, 5);
   assert(!s.AllowTick());
   s.EndScene();
@@ -188,13 +222,13 @@ void TestViewMatrix() {
 }
 
 void TestFocusChange() {
-  const Pad chord{.l3 = true, .r3 = true};
+  const Pad toggle{.r3 = true};
   for (bool active : {false, true}) {
     for (bool frozen : {false, true}) {
       Session s;
-      if (active) s.Poll(chord, 0);
+      if (active) s.Poll(toggle, 0);
       s.Poll({}, 1);
-      if (frozen) s.Poll({.l3 = true}, 2);
+      if (frozen) s.Poll({.back = true}, 2);
       s.Poll({.lx = 1}, 3);
       Pose view = stock;
       for (int i = 0; i < 2; ++i) {
@@ -203,25 +237,25 @@ void TestFocusChange() {
       }
       const auto eye = view.eye;
       if (active) assert(eye != stock.eye);
-      s.Poll({.l3 = true, .right = true, .lx = 1}, 4);
+      s.Poll({.back = true, .right = true, .lx = 1}, 4);
       s.SuspendInput();
       s.Poll({}, 5);
-      s.Poll(chord, 6);
+      s.Poll(toggle, 6);
       assert(s.Active() == active && s.Frozen() == frozen);
       assert(s.AllowTick() == !frozen);
       view = stock;
       assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
       s.SetInputAvailable(true);
-      s.Poll({.l3 = true, .right = true}, 1000);
+      s.Poll({.back = true, .right = true}, 1000);
       s.Poll({}, 1001);
       assert(s.Active() == active && s.Frozen() == frozen);
       assert(s.AllowTick() == !frozen);
       view = stock;
       assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
-      s.Poll({.l3 = true}, 1002);
+      s.Poll({.back = true}, 1002);
       s.Poll({}, 1003);
       assert(s.Frozen() != frozen);
-      s.Poll(chord, 1004);
+      s.Poll(toggle, 1004);
       assert(s.Active() != active);
     }
   }
@@ -229,14 +263,14 @@ void TestFocusChange() {
 
 void TestInputLoss() {
   Session s;
-  s.Poll({.l3 = true}, 0);
+  s.Poll({.back = true}, 0);
   s.SetInputAvailable(false);  // Overlay supplies a synthetic release.
   s.Poll({}, 1);
   s.SetInputAvailable(true);
-  s.Poll({.l3 = true}, 2);
+  s.Poll({.back = true}, 2);
   s.Poll({}, 3);
   assert(!s.Frozen());
-  s.Poll({.l3 = true}, 4);
+  s.Poll({.back = true}, 4);
   s.Poll({}, 5);
   assert(s.Frozen());
   s.SetInputAvailable(false);  // NOP driver still returns a successful read.
@@ -248,9 +282,9 @@ void TestInputLoss() {
 
 void TestCameraCut() {
   Session s;
-  s.Poll({.l3 = true, .r3 = true}, 0);
+  s.Poll({.r3 = true}, 0);
   s.Poll({}, 1);
-  s.Poll({.l3 = true}, 2);
+  s.Poll({.back = true}, 2);
   s.Poll({}, 3);
   Pose view = stock;
   assert(s.OverrideView(view, .01f, 1, 1));
@@ -270,6 +304,7 @@ int main() {
   TestSceneLoss();
   TestViewMatrix();
   TestCamera();
-  TestChord();
+  TestButtons();
+  TestOrbit();
   TestStepping();
 }

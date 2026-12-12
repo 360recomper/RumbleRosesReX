@@ -733,3 +733,9 @@ jump_address_on_true = 0x82127F84 # Rebuild without advancing camera animation.
 address = 0x82127FC8
 name = "RRXX_FreeCamRoomView"
 registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208D690 # Render group dispatcher. Match HUD draws in group 19.
+name = "RRXX_FreeCamDraw"
+registers = ["r3", "r4"]
+return_on_true = true

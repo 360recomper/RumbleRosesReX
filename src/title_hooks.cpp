@@ -5,8 +5,10 @@
 #include "free_camera.h"
 
 #include <bit>
+#include <charconv>
 #include <numbers>
 #include <rex/input/input_system.h>
+#include <rex/runtime.h>
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -2722,6 +2724,8 @@ namespace {
 namespace fc = rrxx::freecam;
 using CameraClock = std::chrono::steady_clock;
 constexpr uint32_t kDirector = 0x82A8B0A4;
+constexpr uint32_t kRoster = 0x82720D8C;
+constexpr uint32_t kMatchPause = 0x8271FC48;
 constexpr float kStandingHeight = 17.f;  // Match skeleton from feet to crown in guest units.
 std::atomic_bool cameraFocused{true}, cameraLostFocus{false};
 
@@ -2746,11 +2750,27 @@ thread_local CameraFrame frame;
 fc::Pad CameraPad(const rex::input::X_INPUT_GAMEPAD& p) {
   using namespace rex::input;
   auto down = [&](uint16_t mask) { return (p.buttons & mask) != 0; };
-  return {down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
+  return {down(X_INPUT_GAMEPAD_BACK), down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
+          down(X_INPUT_GAMEPAD_A), down(X_INPUT_GAMEPAD_B), down(X_INPUT_GAMEPAD_X), down(X_INPUT_GAMEPAD_Y),
           down(X_INPUT_GAMEPAD_LEFT_SHOULDER), down(X_INPUT_GAMEPAD_RIGHT_SHOULDER),
           down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN), down(X_INPUT_GAMEPAD_DPAD_RIGHT),
           p.thumb_lx / 32768.f, p.thumb_ly / 32768.f, p.thumb_rx / 32768.f, p.thumb_ry / 32768.f,
           p.left_trigger / 255.f, p.right_trigger / 255.f};
+}
+
+fc::Targets CameraTargets() {
+  fc::Targets targets{};
+  if (!frame.session.WantsTargets()) return targets;
+  for (size_t slot = 0; slot < targets.size(); ++slot) {
+    const uint32_t wrestler = GuestU32(kRoster + 4 * slot);
+    if (!IsLikelyGuestPointer(wrestler)) continue;
+    const uint32_t root = GuestU32(wrestler + 84);
+    if (!IsLikelyGuestPointer(root)) continue;
+    fc::Vec3 point{GuestF32(root + 48), -GuestF32(root + 52), -GuestF32(root + 56)};
+    if (std::ranges::all_of(point, [](float v) { return std::isfinite(v) && std::abs(v) < 100000.f; }))
+      targets[slot] = point;
+  }
+  return targets;
 }
 }  // namespace
 
@@ -2801,7 +2821,9 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   if (!available) return true;
 
   auto& gamepad = state->gamepad;
-  const auto pad = CameraPad(gamepad);
+  auto pad = CameraPad(gamepad);
+  const bool paused = GuestU32(kMatchPause) != 0 && !session.Active();
+  if (paused) pad.back = false;
   if (frame.ready) {
     frame.polled = true;
     session.Poll(pad, std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -2811,15 +2833,11 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
                     std::hypot(pad.lx, pad.ly) > .15f || std::hypot(pad.rx, pad.ry) > .15f;
   using namespace rex::input;
   if (session.BlockGameplay(held)) {
-    // Keep the shutter, UI and motion buttons in Photo Shoot.
-    constexpr uint16_t photoButtons = X_INPUT_GAMEPAD_A | X_INPUT_GAMEPAD_B |
-                                      X_INPUT_GAMEPAD_X | X_INPUT_GAMEPAD_Y;
-    const bool photo = session.Active() && !session.Frozen() && frame.director && frame.LockerRoom();
-    const uint16_t buttons = gamepad.buttons;
     gamepad = {};
-    if (photo) gamepad.buttons = buttons & photoButtons;
   } else if (frame.ready) {
-    gamepad.buttons = uint16_t(gamepad.buttons) & ~(X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB);
+    const uint16_t reserved = X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB |
+                              (paused ? 0 : X_INPUT_GAMEPAD_BACK);
+    gamepad.buttons = uint16_t(gamepad.buttons) & ~reserved;
   }
   return true;
 }
@@ -2871,7 +2889,7 @@ void RRXX_FreeCamView(PPCRegister& r11, PPCRegister& r30) {
   auto pose = fc::Decode(matrix);
   // A cut can select a new camera without changing the director.
   const auto mode = GuestU32(r30.u32 + 556);
-  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, mode)) return;
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, mode, CameraTargets())) return;
   auto* data = GuestBase() + address;
   std::memcpy(frame.saved.data(), data, frame.saved.size());
   frame.savedAddress = address;
@@ -2907,8 +2925,165 @@ void RRXX_FreeCamRoomView(PPCRegister& r3, PPCRegister& r31) {
   for (int i = 0; i < 16; ++i) matrix[i] = GuestF32(address + i * 4);
   matrix[16] = float(ctx->f1.f64) / degree;
   auto pose = fc::Decode(matrix);
-  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight)) return;
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, 0, CameraTargets())) return;
   matrix = fc::Encode(pose);
   for (int i = 0; i < 16; ++i) StoreBE32(GuestBase() + address + i * 4, std::bit_cast<uint32_t>(matrix[i]));
   ctx->f1.f64 = pose.verticalFovDeg * degree;
+}
+
+namespace {
+// Game Snapshot files contain a big-endian FILETIME, two character IDs,
+// participant count, two 260-byte name fields and the game's JPEG.
+using PhotoHeader = std::array<uint8_t, 540>;
+
+PhotoHeader PhotoInfo(PPCContext& ctx, uint8_t* base) {
+  PhotoHeader header{};
+  uint32_t count = 0;
+  sub_82130AA0(ctx, base);  // Photo Shoot selection, null during a match.
+  const uint32_t selection = ctx.r3.u32;
+  for (uint32_t i = 0; i < 2; ++i) {
+    const uint32_t wrestler = GuestU32(kRoster + 4 * i);
+    uint32_t id = 0x100;
+    if (IsLikelyGuestPointer(selection)) {
+      ctx.r3.u64 = GuestU32(selection + 4 + 4 * i);
+      sub_820E5B30(ctx, base);
+      id = ctx.r3.u32;
+    } else if (IsLikelyGuestPointer(wrestler)) {
+      // Match slots store a costume ID (character * 100 + costume).
+      id = LoadBE16(base + 0x828302A8 + 0x6A + 32 * i) / 100;
+      if (id >= 20) id = (id >= 30 && id <= 55) ? id - 30 : 100;
+    }
+    if (IsLikelyGuestPointer(wrestler)) {
+      ++count;
+      ctx.r3.u64 = wrestler + 464;
+      ctx.r4.u64 = 0x4350524F;  // CPRO
+      sub_820974A0(ctx, base);
+      const auto profile = ctx.r3.u32 ? GuestU32(ctx.r3.u32 + 20) : 0;
+      if (IsLikelyGuestPointer(profile)) {
+        const char* name = reinterpret_cast<const char*>(base + profile + 0x2B4 + 0x1E2);
+        std::memcpy(header.data() + 20 + 260 * i, name, strnlen(name, 0x294 - 0x1E2));
+      }
+    }
+    StoreBE32(header.data() + 8 + 4 * i, id);
+  }
+  StoreBE32(header.data() + 16, IsLikelyGuestPointer(selection) ? GuestU32(selection) : count);
+  return header;
+}
+
+bool SavePhoto(PhotoHeader& header, const uint8_t* jpeg, uint32_t length) {
+  namespace fs = std::filesystem;
+  using namespace std::chrono;
+  auto* kernel = rex::system::kernel_state();
+  const auto& root = kernel->emulator()->user_data_root();
+  if (root.empty() || !kernel->user_profile()) return false;
+  const auto folder = root / fmt::format("{:016X}", kernel->user_profile()->xuid()) /
+                      fmt::format("{:08X}", kernel->title_id()) / "00000001" / "TakeAPhoto";
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  if (ec) return false;
+  int number = 1;
+  for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+    const auto name = rex::path_to_utf8(it->path().filename());
+    if (name.size() != 32 || name.compare(14, 7, "_PHOTO_") || !name.ends_with(".photo")) continue;
+    int index = 0;
+    const auto parsed = std::from_chars(name.data() + 21, name.data() + 26, index);
+    if (parsed.ec == std::errc{} && parsed.ptr == name.data() + 26) number = std::max(number, index + 1);
+  }
+  if (ec || number > 99999) return false;
+  const auto now = system_clock::now();
+  const uint64_t ticks = duration_cast<duration<int64_t, std::ratio<1, 10000000>>>(now.time_since_epoch()).count()
+                         + 116444736000000000ULL;
+  StoreBE32(header.data(), uint32_t(ticks >> 32));
+  StoreBE32(header.data() + 4, uint32_t(ticks));
+  const auto day = floor<days>(now);
+  const year_month_day date{day};
+  const hh_mm_ss time{floor<seconds>(now - day)};
+  const auto file = folder / fmt::format("{:04}{:02}{:02}{:02}{:02}{:02}_PHOTO_{:05}.photo",
+      int(date.year()), unsigned(date.month()), unsigned(date.day()), time.hours().count(),
+      time.minutes().count(), time.seconds().count(), number);
+  std::ofstream out(file, std::ios::binary | std::ios::noreplace);
+  if (!out) return false;
+  out.write(reinterpret_cast<const char*>(header.data()), header.size());
+  out.write(reinterpret_cast<const char*>(jpeg), length);
+  out.close();
+  if (!out) {
+    fs::remove(file, ec);
+    return false;
+  }
+  REXLOG_INFO("Game Snapshot saved: {}", file.filename().string());
+  return true;
+}
+
+// Photo Shoot queues texture creation and resolve on the render thread.
+// Keep guest storage alive across frames, independently of simulation ticks.
+struct Shutter {
+  uint32_t scratch{};
+  int wait{};
+  PhotoHeader header{};
+
+  void Update(PPCContext& ctx, uint8_t* base) {
+    const auto surface = scratch;
+    const auto encoder = scratch + 64;
+    if (!wait) {
+      const auto device = GuestU32(0x82A81318);
+      if (!IsLikelyGuestPointer(device)) return;
+      header = PhotoInfo(ctx, base);
+      std::memset(base + scratch, 0, 256);
+      // Same texture descriptor as the game's sub_821D36C8.
+      ctx.r3.u64 = scratch + 128;
+      ctx.r4.u64 = GuestU32(device + 0xD8);
+      ctx.r5.u64 = GuestU32(device + 0xDC);
+      ctx.r6.u64 = 1;
+      ctx.r7.u64 = 0;
+      ctx.r8.u64 = 0x18280186;
+      ctx.r9.u64 = surface + 24;
+      sub_821EA7B8(ctx, base);
+      wait = 1;
+      return;
+    }
+    const auto texture = GuestU32(surface + 24);
+    if (!IsLikelyGuestPointer(texture)) return;
+    if (wait == 1) {
+      StoreBE32(base + surface + 28, 1);
+      ctx.r3.u64 = surface;
+      sub_821D3520(ctx, base);
+      wait = 2;
+      return;
+    }
+    // Allow the queued resolve to reach the renderer before JPEG readback.
+    if (++wait < 7) return;
+    StoreBE32(base + encoder + 48, surface);
+    ctx.r3.u64 = encoder;
+    sub_82154598(ctx, base);
+    const auto addr = GuestU32(encoder + 52);
+    const auto size = GuestU32(encoder + 56);
+    if (!IsLikelyGuestPointer(addr) || size < 4 || size > 4 * 1024 * 1024 || addr > UINT32_MAX - size ||
+        LoadBE16(base + addr) != 0xFFD8 || LoadBE16(base + addr + size - 2) != 0xFFD9 ||
+        !SavePhoto(header, base + addr, size))
+      REXLOG_ERROR("Game Snapshot capture failed");
+    ctx.r3.u64 = encoder;
+    sub_821544D0(ctx, base);
+    ctx.r3.u64 = GuestU32(0x82A81314);
+    ctx.r4.u64 = texture;
+    sub_82174AF0(ctx, base);
+    wait = 0;
+  }
+};
+}  // namespace
+
+bool RRXX_FreeCamDraw(PPCRegister& r3, PPCRegister& r4) {
+  if (r4.u32 != 19 || !XexMatches()) return false;
+  static thread_local Shutter shutter;
+  if (frame.session.TakePhoto() || shutter.wait) {
+    auto* ctx = ContextFromR3(r3, "RRXX_FreeCamDraw");
+    if (ctx) {
+      if (!shutter.scratch) shutter.scratch = rex::system::kernel_state()->memory()->SystemHeapAlloc(256);
+      if (shutter.scratch) {
+        auto saved = *ctx;
+        shutter.Update(*ctx, GuestBase());
+        *ctx = saved;
+      }
+    }
+  }
+  return frame.ready && frame.session.Hidden() && !GuestU32(kMatchPause);
 }
