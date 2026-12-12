@@ -9,6 +9,7 @@
 #include <rex/system/thread_state.h>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <atomic>
@@ -2417,6 +2418,10 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 // infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
 // partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
 REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, p1_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p2_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p1_instant_submission_escape);
+REXCVAR_DECLARE(bool, p2_instant_submission_escape);
 REXCVAR_DECLARE(bool, p1_infinite_health);
 REXCVAR_DECLARE(bool, p2_infinite_health);
 REXCVAR_DECLARE(bool, p1_infinite_finishing_moves);
@@ -2475,9 +2480,6 @@ void LogPair(uint32_t att) {
   LogPairChar("att", att, frame_no);
   LogPairChar("foe", foe, frame_no);
 }
-}  // namespace
-
-namespace {
 
 // The match table includes both active wrestlers and tag partners. +680 is the
 // team used by the damage routine (sub_821AD3D8), independent of pad ownership.
@@ -2527,6 +2529,29 @@ void ApplyTeamCheats() {
 }
 
 }  // namespace
+
+void RRXX_SubmissionCheats(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_instant_submission_escape), REXCVAR_GET(p2_instant_submission_escape)};
+  const bool endure[] = {REXCVAR_GET(p1_infinite_submission_endurance), REXCVAR_GET(p2_infinite_submission_endurance)};
+  const uint32_t hold = r3.u32;
+  if (!(escape[0] || escape[1] || endure[0] || endure[1]) || !XexMatches() || !IsLikelyGuestPointer(hold)) {
+    return;
+  }
+  const uint32_t attacker = GuestU32(hold + 108);
+  if (CheatSide(attacker) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(attacker + 76));
+  if (side < 0) {
+    return;
+  }
+  // Leave the game's escape and release branches intact.
+  if (escape[side]) {
+    StoreBE32(GuestBase() + hold + 136, 0);
+  } else if (endure[side] && GuestF32(hold + 144) < 30.0f) {
+    StoreBE32(GuestBase() + hold + 144, std::bit_cast<uint32_t>(30.0f));
+  }
+}
 
 void RRXX_SelfTestAct(PPCRegister& r3) {
   const uint32_t att = GuestU32(r3.u32 + 20);

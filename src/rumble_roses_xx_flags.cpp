@@ -61,6 +61,19 @@ REXCVAR_DEFINE_BOOL(p2_infinite_finishing_moves, false, "Game",
                     "Player 2 team: keep four finishing moves available")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_infinite_submission_endurance, false, "Game",
+                    "Player 1 team: keep the submission countdown from expiring.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_submission_endurance, false, "Game",
+                    "Player 2 team: keep the submission countdown from expiring.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p1_instant_submission_escape, false, "Game",
+                    "Player 1 team: escape submissions at the first hold check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_instant_submission_escape, false, "Game",
+                    "Player 2 team: escape submissions at the first hold check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(debug_event_menu, false, "Debug",
                     "Experimental. Open the leftover developer event menu instead of\n"
                     "playing a story cutscene (Play Event Movie / Edit Event Cast & Stage)")

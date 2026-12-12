@@ -669,6 +669,12 @@ registers = ["r3", "r12", "r31"]
 after_instruction = true
 return_on_true = true
 
+# Submission check, r3 = hold state before the timer and escape checks.
+[[entrypoint.midasm_hook]]
+address = 0x821C4880
+name = "RRXX_SubmissionCheats"
+registers = ["r3"]
+
 # R7-SELFTEST-ACT: dev-exe self-test, P1 plays `selftest_act` on its foe without a controller (src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
 address = 0x821C2E40  # mflr r12 (sub_821C2E40 entry: pad controller update, r3 = controller, wrestler = +20)
