@@ -607,7 +607,7 @@ index 11b83bea..dbd27c15 100644
                                uint8_t* output_buffer) {
    // Loop through every sample, convert and drop it into the output array.
 diff --git a/src/core/cvar.cpp b/src/core/cvar.cpp
-index 228728de..dfda4847 100644
+index 228728de..517ce259 100644
 --- a/src/core/cvar.cpp
 +++ b/src/core/cvar.cpp
 @@ -20,6 +20,7 @@
@@ -639,8 +639,8 @@ index 228728de..dfda4847 100644
 +    return it->second;
 +  }
 +  std::string value = entry.getter();
-+  // Keep explicit resets. Otherwise SaveConfig skips an empty write and the last override survives.
-+  if (value == entry.default_value && entry.source != Source::kRuntime) return std::nullopt;
++  // A saved default still matters after reload: the launcher may assume a different value.
++  if (entry.source == Source::kDefault && value == entry.default_value) return std::nullopt;
 +  return value;
 +}
 +
@@ -3543,3 +3543,32 @@ index b94fe9e4..cb448751 100644
    rex::ui::UnregisterBind("bind_achievements");
  
    // ImGui cleanup (reverse of setup)
+diff --git a/tests/unit/core/cvar_test.cpp b/tests/unit/core/cvar_test.cpp
+index 03a12cb3..16b5de37 100644
+--- a/tests/unit/core/cvar_test.cpp
++++ b/tests/unit/core/cvar_test.cpp
+@@ -700,6 +700,24 @@ TEST_CASE("cvar SaveConfig", "[cvar]") {
+     std::filesystem::remove(save_path);
+   }
+
++  SECTION("Explicit defaults survive reload and an unrelated save") {
++    REQUIRE(rex::cvar::SetFlagByName("test_int32_flag", "777"));
++    rex::cvar::SaveConfig(save_path);
++    REQUIRE(rex::cvar::SetFlagByName("test_int32_flag", "42"));
++    rex::cvar::SaveConfig(save_path);
++
++    rex::cvar::testing::ResetAllForTesting();
++    rex::cvar::LoadConfig(save_path);
++    REQUIRE(REXCVAR_GET(test_int32_flag) == 42);
++    REQUIRE(rex::cvar::SetFlagByName("test_bool_flag", "true"));
++    rex::cvar::SaveConfig(save_path);
++
++    std::ifstream file(save_path);
++    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
++    CHECK(content.find("test_int32_flag = 42") != std::string::npos);
++    CHECK(content.find("test_string_flag") == std::string::npos);
++  }
++
+   SECTION("SaveConfig with no modifications creates no file or empty") {
+     rex::cvar::testing::ResetAllForTesting();
+     rex::cvar::SaveConfig(save_path);
