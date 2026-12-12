@@ -33,7 +33,7 @@ It runs the original game code natively. It is not an emulator.
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
-With the game update installed, **Play (with update)** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
+With the game update installed, **Play** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
 with its saved renderer preference.
 
 ## Controls
