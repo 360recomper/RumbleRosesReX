@@ -1,44 +1,27 @@
-# Windows worktrees with shared game assets and separate saves
+# RRXX worktrees and local probes
 
-Keep this file on the fork. Start upstream PR branches from upstream main so fork-only changes stay out of the diff.
-
-Run PowerShell from the primary checkout (`src`, beside `game`). Keep `/.worktrees/` in the local Git exclude file (`.git/info/exclude`). Choose a fresh name and check the remote URLs with `git remote -v`. Local `origin` may point to upstream.
+- Run from `src`. Check remotes. Start upstream PRs from fresh `origin/main` (360recomper), fork work from fjdiazt/main. Keep `AGENTS.md` and `local/` out of upstream PRs.
+- Use `git worktree add -b feat/rrxx-<name> .worktrees/rrxx-<name> origin/main`. Keep `/.worktrees/` locally excluded. Leave `assets/README.md` in place. Link the installed assets as below. Treat links as read-only, including during cleanup. Unlink junctions without recursion before removing a worktree.
 
 ```powershell
-$ErrorActionPreference = 'Stop'
-$name = 'rrxx-example'
-$tree = Join-Path $PWD.Path ".worktrees\$name"
-$shared = (Resolve-Path -LiteralPath '..\game\assets').Path
-if (Test-Path -LiteralPath $tree) { throw "Already exists: $tree" }
-
-# For an upstream PR, use 360recomper instead of fjdiazt.
-git fetch https://github.com/fjdiazt/RumbleRosesReX.git main
-if ($LASTEXITCODE -ne 0) { throw 'Fetch failed' }
-git worktree add -b "feat/$name" $tree FETCH_HEAD
-if ($LASTEXITCODE -ne 0) { throw 'Worktree creation failed' }
-
-$assets = Join-Path $tree 'assets'
-foreach ($folder in 'movies', 'music', 'pac', 'tu2') {
-    $source = Join-Path $shared $folder
-    if ($folder -eq 'tu2' -and !(Test-Path -LiteralPath $source)) { continue }
-    New-Item -ItemType Junction -Path (Join-Path $assets $folder) -Target $source
+$a = "$tree\assets"  # $tree = worktree root
+$shared = (Resolve-Path '..\game\assets').Path
+foreach ($dir in 'movies','music','pac','tu2') {
+    if (Test-Path -LiteralPath "$shared\$dir") { New-Item -ItemType Junction -Path "$a\$dir" -Target "$shared\$dir" }
 }
-New-Item -ItemType HardLink -Path "$assets\default.xex" -Target "$shared\default.xex"
-
-# Seed a private save folder once. Never link saves or overwrite test progress.
-$saves = Join-Path $tree 'out\saves'
-New-Item -ItemType Directory -Path $saves | Out-Null
-if (Test-Path -LiteralPath '..\saves') {
-    Get-ChildItem -LiteralPath '..\saves' -Force | Where-Object Name -ne 'cache' |
-        Copy-Item -Destination $saves -Recurse -Force
-}
-
-Get-ChildItem -LiteralPath $assets | Select-Object Name, LinkType, Target
-git -C $tree status --short
+New-Item -ItemType HardLink -Path "$a\default.xex" -Target "$shared\default.xex"
 ```
 
-- Keep the tracked `assets/README.md` in place. Link individual entries only. The hard link requires both paths on the same volume.
-- Verify the junction targets, the `default.xex` hard link and a clean Git status. TU2 builds also need `tu2/default.xex` and `tu2/default.xexp` in the installed assets.
-- Treat linked assets as read-only. Writes affect the main install. Keep generated code and build output separate for each worktree.
-- Verify copied saves match the installed files before first launch. Pass `"--user_data_root=$saves" "--cache_root=$saves\cache"` to the game to keep saves and cache in the worktree. Keep saves out of Git and packages.
-- Before cleanup, check for local work and verify each junction target. Unlink the junctions themselves without recursion. Never delete their contents. Then use `git worktree remove` on the clean worktree.
+## Unattended matches
+
+Use `$run = "$tree\out\cheats"`. Stage the worktree build in `$run\game`, junction its assets to `$a`, and copy the install's game TOML with `fullscreen = false`. Copy `..\saves` excluding cache into `$run\saves` once. Never link saves. No visible consoles or focus stealing.
+
+- `python local/rrxx-probe.py start "$run"` runs windowed, muted on a private desktop. SDK input script loads the copied save and selects Exhibition Singles (~75 s). Other scripts via `--script local/tag.txt`, `local/phm.txt`, or `local/street.txt`. Timings depend on save and build.
+- `python local/rrxx-probe.py view "$run"` writes `probe-view.png` (Pillow). Check match clock and latest game log. For fast repeats use Start → Rematch → Yes. `selftest_act` runs after entry.
+- `python local/rrxx-probe.py close "$run"`. Confirm process exit before rebuilding.
+
+Cheats scratch build only (`rrxx-cheats/out/cheats`): `opt.txt` = experiment ID then eight decimal slot masks. Bits 1 health, 2 finishers, 4 prevent humiliation, 8 submission timer. Reset to zeros after probes. See `source/src/title_hooks.cpp` (`ProbeMatch`, `ProbeTap`), `stats.txt` and `tap.txt`. Match sides use wrestler +680. Keep scratch code out of PRs.
+
+## Live controller tests
+
+Only for a focused, visible game. SDK scripted inputs miss F4. Run `local/virtual-pad.py` via hidden `Start-Process` in a fresh temp working directory containing `window` (game HWND, decimal). Uses ViGEmBus and cached vgamepad. Redirect stdout to a log and wait for `ready`. Write one ASCII line to `pad.txt` there per command, changing the sequence number. Wait for `done`. Example commands are `1 BACK,START` (shortcut builds), `2 DOWN +0.5 A:0.2`, then `3 quit` to disconnect. Check focus on `lost focus`. Never run alongside unattended probes.
