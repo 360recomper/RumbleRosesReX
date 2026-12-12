@@ -1,4 +1,4 @@
-# Windows worktrees with shared game assets
+# Windows worktrees with shared game assets and separate saves
 
 Keep this file on the fork. Start upstream PR branches from upstream main so fork-only changes stay out of the diff.
 
@@ -25,6 +25,14 @@ foreach ($folder in 'movies', 'music', 'pac', 'tu2') {
 }
 New-Item -ItemType HardLink -Path "$assets\default.xex" -Target "$shared\default.xex"
 
+# Seed a private save folder once. Never link saves or overwrite test progress.
+$saves = Join-Path $tree 'out\saves'
+New-Item -ItemType Directory -Path $saves | Out-Null
+if (Test-Path -LiteralPath '..\saves') {
+    Get-ChildItem -LiteralPath '..\saves' -Force | Where-Object Name -ne 'cache' |
+        Copy-Item -Destination $saves -Recurse -Force
+}
+
 Get-ChildItem -LiteralPath $assets | Select-Object Name, LinkType, Target
 git -C $tree status --short
 ```
@@ -32,4 +40,5 @@ git -C $tree status --short
 - Keep the tracked `assets/README.md` in place. Link individual entries only. The hard link requires both paths on the same volume.
 - Verify the junction targets, the `default.xex` hard link and a clean Git status. TU2 builds also need `tu2/default.xex` and `tu2/default.xexp` in the installed assets.
 - Treat linked assets as read-only. Writes affect the main install. Keep generated code and build output separate for each worktree.
+- Verify copied saves match the installed files before first launch. Pass `"--user_data_root=$saves" "--cache_root=$saves\cache"` to the game to keep saves and cache in the worktree. Keep saves out of Git and packages.
 - Before cleanup, check for local work and verify each junction target. Unlink the junctions themselves without recursion. Never delete their contents. Then use `git worktree remove` on the clean worktree.
