@@ -19,6 +19,10 @@ REXCVAR_DEFINE_STRING(rrxx_selftest_keys, "", "Native",
                       "Test only: host key presses for self-tests, KEY@seconds after the overlay drawer "
                       "comes up, comma separated (e.g. F4@75,F4@83 opens and closes the settings overlay)");
 
+REXCVAR_DEFINE_INT32(rrxx_menu_scale, 0, "Window", "F4 menu scale in percent (0 = Auto)")
+    .allowed({"0", "100", "125", "150", "200", "250", "300"})
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(pause_on_focus_loss, true, "Window",
                     "Mute audio and ignore pad input while the window is not focused");
 

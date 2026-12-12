@@ -41,6 +41,11 @@ with its saved renderer preference.
 An Xbox controller is recommended. Press **F4** at any time for quick settings and Quit.
 With the game update and the Digital Camera, pause a match and press **Back**, then **A** to save a photo.
 
+**Menu scale** defaults to **Auto**, which fits the F4 menu to your game window and Windows display scale.
+At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit smaller windows without
+forgetting your choice. Changes in F4 take effect immediately. You can also restore **Auto** under
+**Settings → F4 menu scale** in the launcher before starting the game.
+
 ## Settings
 
 | Setting | What it does |
