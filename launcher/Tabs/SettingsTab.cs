@@ -8,7 +8,7 @@ public class SettingsTab : ILauncherTab
     readonly ComboBox upscale = Combo("Off (bilinear)", "FSR (sharper at low scale)", "CAS (sharpen only)");
     readonly ComboBox bloom = Combo("Off", "Reduced", "Original glow");
     readonly CheckBox blur = new DarkCheck { Text = "Background blur (on = like the original)", AutoSize = true };
-    readonly ComboBox aniso = Combo("Off", "4x", "16x");
+    readonly ComboBox aniso = Combo("Off", "4x", "8x", "16x");
     readonly CheckBox unlock = new DarkCheck { Text = "Unlock all (costumes, items, characters)", AutoSize = true };
     readonly CheckBox money = new DarkCheck { Text = "Infinite money", AutoSize = true };
     readonly Label saved = Ui.Text("");
@@ -21,7 +21,7 @@ public class SettingsTab : ILauncherTab
     readonly Button rebuild;
     bool buildingCache;
 
-    static readonly int[] AnisoValues = { 0, 3, 5 };
+    static readonly int[] AnisoValues = { 0, 3, 4, 5 };
     static readonly string[] EffectValues = { "bilinear", "fsr", "cas" };
     string? loadedEffect;
 
@@ -117,14 +117,14 @@ public class SettingsTab : ILauncherTab
     {
         loading = true;
         var t = new Toml();
-        scale.SelectedIndex = Math.Clamp(t.GetInt("resolution_scale", 2), 1, 6) - 1;
+        scale.SelectedIndex = Math.Clamp(t.GetInt("resolution_scale", 1), 1, 6) - 1;
         bloom.SelectedIndex = Math.Clamp(t.GetInt("bloom", 2), 0, 2);
         loadedEffect = t.Get("present_effect")?.Trim('"');
         int e = Array.IndexOf(EffectValues, loadedEffect ?? "bilinear");
         upscale.SelectedIndex = e < 0 ? 0 : e;
         blur.Checked = t.GetBool("blur", true);
-        int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 5));
-        aniso.SelectedIndex = i < 0 ? 2 : i;
+        int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 3));
+        aniso.SelectedIndex = i < 0 ? 1 : i;
         unlock.Checked = t.GetBool("unlock_all", false);
         money.Checked = t.GetBool("infinite_money", false);
         saved.Text = "";
