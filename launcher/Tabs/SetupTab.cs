@@ -21,14 +21,16 @@ public class SetupTab : ILauncherTab
         col.Controls.Add(Ui.Text("Choose your own Rumble Roses XX disc image (.iso). The launcher checks the version and copies the game files (about 3.6 GB) into game\\assets."));
         isoBtn = Ui.Primary(Ui.Btn("Choose game ISO...", async (_, _) => await RunIso()));
         col.Controls.Add(isoBtn);
-        col.Controls.Add(Ui.Head("Title Update 2 (optional)"));
+        col.Controls.Add(Ui.Head("Game update (optional)"));
+        col.Controls.Add(Ui.Text("Choose the Xbox 360 Title Update 2 ZIP. Setup picks the update for your disc. "
+            + "With the Digital Camera from the Shop, pause a match and press Back, then A to save a photo."));
         col.Controls.Add(tu2Status);
-        tu2Btn = Ui.Btn("Choose TU2 ZIP...", async (_, _) => await RunTu2());
-        removeTu2Btn = Ui.Btn("Remove TU2", async (_, _) => await Run((_, ct) =>
+        tu2Btn = Ui.Btn("Choose update ZIP...", async (_, _) => await RunTu2());
+        removeTu2Btn = Ui.Btn("Remove update", async (_, _) => await Run((_, ct) =>
         {
             ct.ThrowIfCancellationRequested();
             TitleUpdate.Remove();
-            return "TU2 removed. Play uses the base game.";
+            return "Game update removed. Play starts the original game.";
         }));
         col.Controls.Add(tu2Btn);
         col.Controls.Add(removeTu2Btn);
@@ -67,11 +69,12 @@ public class SetupTab : ILauncherTab
         tu2Btn.Enabled = cts == null && Paths.IsInstalled && File.Exists(Paths.Tu2Exe);
         removeTu2Btn.Enabled = cts == null && TitleUpdate.IsInstalled;
         removeTu2Btn.Visible = TitleUpdate.IsInstalled;
-        tu2Status.Text = TitleUpdate.CanPlay ? "TU2 installed" : TitleUpdate.IsInstalled
-            ? "TU2 is incomplete. Remove it or reinstall the TU2 game build."
+        tu2Status.Text = TitleUpdate.CanPlay ? "Game update installed." : TitleUpdate.IsInstalled
+            ? "The game update is incomplete. Remove it to play the original game."
             : !Paths.IsInstalled ? "Install the game files first."
-            : !File.Exists(Paths.Tu2Exe) ? "This release does not include the TU2 game executable."
-            : "Choose the Xbox 360 Title Update 2 ZIP for your game.";
+            : !File.Exists(Paths.Tu2Exe) ? "Install a Recomp release that supports Title Update 2."
+            : "";
+        tu2Status.Visible = tu2Status.Text.Length > 0;
     }
 
     async Task Run(Func<IProgress<(string, double)>, CancellationToken, string> work)
@@ -105,13 +108,13 @@ public class SetupTab : ILauncherTab
 
     Task RunTu2()
     {
-        using var dlg = new OpenFileDialog { Title = "Rumble Roses XX Title Update 2", Filter = "ZIP archive (*.zip)|*.zip" };
+        using var dlg = new OpenFileDialog { Title = "Rumble Roses XX game update", Filter = "ZIP archive (*.zip)|*.zip" };
         if (dlg.ShowDialog() != DialogResult.OK) return Task.CompletedTask;
         var zip = dlg.FileName;
         return Run((p, ct) =>
         {
             TitleUpdate.Install(zip, p, ct);
-            return "TU2 installed. You can press Play.";
+            return "Choose Play to start the updated game.";
         });
     }
 

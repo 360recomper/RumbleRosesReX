@@ -20,37 +20,37 @@ static class TitleUpdate
     public static void Install(string zipPath, IProgress<(string, double)> progress, CancellationToken ct)
     {
         if (!Paths.IsInstalled) throw new InvalidOperationException("Install the game files first.");
-        if (!File.Exists(Paths.Tu2Exe)) throw new InvalidOperationException("This release does not include the TU2 game executable.");
+        if (!File.Exists(Paths.Tu2Exe)) throw new InvalidOperationException("Install a Recomp release that supports Title Update 2.");
         RequireGameClosed();
 
         string stage = Path.Combine(Paths.Assets, $".tu2-install-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stage);
         try
         {
-            progress.Report(("Checking the TU2 ZIP...", 0));
+            progress.Report(("Checking the game update ZIP...", 0));
             string package = Path.Combine(stage, "update.stfs");
             CopyMatchingPackage(zipPath, package, ct);
             using (var stfs = new Stfs(package))
             {
                 if (stfs.ContentType != 0x000B0000 || stfs.Extract(stage) != 1)
-                    throw new InvalidDataException("Unexpected TU2 package contents.");
+                    throw new InvalidDataException("Unexpected game update package contents.");
             }
             File.Delete(package);
             File.Copy(Path.Combine(Paths.Assets, Xex), Path.Combine(stage, Xex));
-            if (!Matches(stage)) throw new InvalidDataException("TU2 files failed verification.");
+            if (!Matches(stage)) throw new InvalidDataException("The game update files failed verification.");
             ct.ThrowIfCancellationRequested();
 
             if (IsInstalled)
             {
                 if (!Matches(Paths.Tu2Assets))
-                    throw new InvalidOperationException("TU2 is incomplete. Remove TU2 before reinstalling it.");
+                    throw new InvalidOperationException("Remove the incomplete game update before installing it again.");
                 return;
             }
 
             RequireGameClosed();
             ct.ThrowIfCancellationRequested();
             Directory.Move(stage, Paths.Tu2Assets);
-            progress.Report(("TU2 installed", 1));
+            progress.Report(("Game update installed.", 1));
         }
         finally { CleanStage(stage); }
     }
@@ -77,11 +77,11 @@ static class TitleUpdate
             using var source = entry.Open();
             source.ReadExactly(bytes);
             if (source.ReadByte() != -1 || Convert.ToHexString(SHA256.HashData(bytes)) != PackageHash) continue;
-            if (found) throw new InvalidDataException("The ZIP contains duplicate matching TU2 packages.");
+            if (found) throw new InvalidDataException("The ZIP contains more than one copy of the matching game update.");
             File.WriteAllBytes(destination, bytes);
             found = true;
         }
-        if (!found) throw new InvalidDataException($"No verified Rumble Roses XX TU2 package for Media ID {MediaId} was found in the ZIP.");
+        if (!found) throw new InvalidDataException($"Choose a Title Update 2 ZIP containing the update for Media ID {MediaId}.");
     }
 
     static bool Matches(string directory)

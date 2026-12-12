@@ -82,7 +82,7 @@ public class PlayTab : ILauncherTab
         UpdatePlayText();
     }
 
-    void UpdatePlayText() => play.Text = TitleUpdate.IsInstalled ? "Play (TU2)"
+    void UpdatePlayText() => play.Text = TitleUpdate.IsInstalled ? "Play (with update)"
         : NativeRenderer.Selected ? "Play (Native renderer)" : "Play";
 
     /// <summary>Asks GitHub for the latest release; shows the update row when it is newer. Quiet on errors unless asked.</summary>
@@ -211,7 +211,7 @@ public class PlayTab : ILauncherTab
             {
                 if (!TitleUpdate.CanPlay)
                 {
-                    fail?.Invoke("TU2 is incomplete. Reinstall TU2 or remove it in Setup.");
+                    fail?.Invoke("The game update is incomplete. Remove it in Setup to play the original game.");
                     return false;
                 }
                 Started = NativeRenderer.LaunchEmulated(Paths.Tu2Exe);
