@@ -6,7 +6,7 @@
 
 #include <bit>
 #include <numbers>
-#include <rex/input/input.h>
+#include <rex/input/input_system.h>
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -1292,14 +1292,14 @@ bool RRXX_D3DAllocSpill(PPCRegister& r3, PPCRegister& r29) {
 }
 
 namespace {
-struct HeapFree {
+struct HeapFreeStats {
   uint32_t total = 0, largest = 0;
 };
 
 // Free list: record 0 at the heap start, word 2 = first free 16-byte unit; a free
 // block at unit i has word 0 (low 28 bits) = its end unit and word 2 = next free unit.
-HeapFree WalkHeap(uint8_t* base, uint32_t heap) {
-  HeapFree f;
+HeapFreeStats WalkHeap(uint8_t* base, uint32_t heap) {
+  HeapFreeStats f;
   const uint32_t descs = LoadBE32(base + kHeapDescs);
   if (!descs) {
     return f;
@@ -1339,7 +1339,7 @@ void RRXX_LogHeaps() {
     std::fill(std::begin(g_heap_min_free), std::end(g_heap_min_free), UINT32_MAX);
     g_heap_min_init = true;
   }
-  HeapFree f[kHeapCount];
+  HeapFreeStats f[kHeapCount];
   for (uint32_t h = 0; h < kHeapCount; ++h) {
     f[h] = WalkHeap(base, h);
     g_heap_min_free[h] = std::min(g_heap_min_free[h], f[h].total);
@@ -2774,7 +2774,6 @@ void RRXX_FreeCamFrame(PPCRegister& r3) {
   } else {
     frame.ready = true;
   }
-  frame.session.SetFocused(focused);
   frame.owner = owner;
   frame.managerType = type;
   frame.seen = frame.polled = false;
@@ -2790,13 +2789,12 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   ctx->r5.u64 = r4.u64;
   r4.u64 = 0;
   __imp__XamInputGetState(*ctx, base);
-  if (r3.u32) {
-    frame.End();
-    return true;
-  }
+  auto& session = frame.session;
+  const bool available = !r3.u32 && rex::input::PadAvailable();
+  session.SetInputAvailable(available && cameraFocused.load());
+  if (!available) return true;
 
   auto& gamepad = state->gamepad;
-  auto& session = frame.session;
   const auto pad = CameraPad(gamepad);
   if (frame.ready) {
     frame.polled = true;
@@ -2862,7 +2860,9 @@ void RRXX_FreeCamView(PPCRegister& r11, PPCRegister& r30) {
   fc::Matrix matrix;
   for (size_t i = 0; i < matrix.size(); ++i) matrix[i] = GuestF32(address + i * 4);
   auto pose = fc::Decode(matrix);
-  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight)) return;
+  // A cut can select a new camera without changing the director.
+  const auto mode = GuestU32(r30.u32 + 556);
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, mode)) return;
   auto* data = GuestBase() + address;
   std::memcpy(frame.saved.data(), data, frame.saved.size());
   frame.savedAddress = address;

@@ -47,7 +47,7 @@ Matrix Encode(const Pose& pose);
 
 class Session {
  public:
-  void SetFocused(bool focused);
+  void SetInputAvailable(bool available);
   void EndScene();
   void Poll(const Pad& pad, uint64_t nowMs);
   bool Active() const { return controls_.Active(); }
@@ -55,12 +55,13 @@ class Session {
   bool AllowTick();
   bool Releasing() const { return releasing_; }
   bool BlockGameplay(bool held);
-  bool OverrideView(Pose& stock, float elapsedSeconds, float sceneScale);
+  bool OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode = 0);
 
  private:
   Controls controls_;
   Camera camera_;
   Pad pad_{};
-  bool focused_{true}, capture_{}, move_{}, releasing_{};
+  uint32_t mode_{};
+  bool inputAvailable_{true}, capture_{}, move_{}, releasing_{};
 };
 }  // namespace rrxx::freecam

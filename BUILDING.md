@@ -20,6 +20,8 @@ build\build-sdk-release.bat ..\rexglue-sdk ..\sdk-build ..\sdk-install
 `c94f5eb` is the "Release v0.10.0" commit of the SDK. The patch adds the save/file fixes, the mods overlay, the F4 menu
 (settings, pad control, saves buttons, backend pick, sharpening), pause on focus loss and the portable `..\saves` / `..\mods` paths.
 
+Rebuild older SDK installs with this patch. Free camera needs the input driver to report when a controller disconnects or quick settings takes control.
+
 Windows note: if your clone checks symlinks out as one-line text files, `thirdparty/libmspack/cabextract/mspack/*`
 will fail to compile. Copy the real files over the stubs (they live one folder up under `mspack/`).
 
@@ -37,6 +39,18 @@ Native renderer (what the release ships): clone https://github.com/360recomper/r
 folder), run `python ..\native\tools\rr_fetch_third_party.py`, and configure with
 `-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON` (cmake/native_renderer.cmake finds `..\native`). Without it the
 game builds with the emulated renderer only.
+
+### Free camera tests
+
+After building the game, run these checks from the repository root. The input test uses the patched runtime and a simulated controller.
+
+```bat
+call build\env.bat
+clang++ -std=c++23 -Isrc tests\free_camera_test.cpp src\free_camera.cpp -o ..\game-build\free_camera_test.exe
+..\game-build\free_camera_test.exe
+clang++ -std=c++23 -msse4.1 -D_DLL -D_MT -Xclang --dependent-lib=msvcrt -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DSPDLOG_FMT_EXTERNAL -I..\sdk-install\include tests\input_system_test.cpp ..\sdk-install\lib\rexruntime.lib -o ..\game-build\input_system_test.exe
+..\game-build\input_system_test.exe
+```
 
 ## 3. Launcher and package
 

@@ -176,7 +176,7 @@ index 00000000..b15404a5
 +
 +}  // namespace rex::graphics::draw_trace
 diff --git a/include/rex/input/input_system.h b/include/rex/input/input_system.h
-index 1cb3faa5..ebfde3b0 100644
+index 1cb3faa5..718a0c59 100644
 --- a/include/rex/input/input_system.h
 +++ b/include/rex/input/input_system.h
 @@ -10,6 +10,7 @@
@@ -187,17 +187,20 @@ index 1cb3faa5..ebfde3b0 100644
  #include <memory>
  #include <vector>
  
-@@ -25,6 +26,9 @@ class Window;
+@@ -25,6 +26,12 @@ class Window;
  
  namespace rex::input {
  
 +/// Set by the app (e.g. on window focus loss) to hide the pad from the game.
 +inline std::atomic<bool> g_input_blocked{false};
 +
++/// Whether this thread's last GetState read a controller without UI capture.
++bool PadAvailable();
++
  class InputSystem : public system::IInputSystem {
   public:
    explicit InputSystem(rex::ui::Window* window);
-@@ -38,6 +42,9 @@ class InputSystem : public system::IInputSystem {
+@@ -38,6 +45,9 @@ class InputSystem : public system::IInputSystem {
    void AddDriver(std::unique_ptr<InputDriver> driver);
    void AttachWindow(rex::ui::Window* window);
    void SetActiveCallback(std::function<bool()> callback);
@@ -207,7 +210,7 @@ index 1cb3faa5..ebfde3b0 100644
  
    /// Replaces any previous assignment. Call before the guest starts polling.
    void SetDeviceAssignment(std::unique_ptr<DeviceAssignment> assignment);
-@@ -55,6 +62,7 @@ class InputSystem : public system::IInputSystem {
+@@ -55,6 +65,7 @@ class InputSystem : public system::IInputSystem {
    const DeviceInfo* DeviceInfoFor(DeviceId id) const;
  
    rex::ui::Window* window_ = nullptr;
@@ -1667,7 +1670,7 @@ index 001f36b9..0226108d 100644
  
    uint32_t ps_param_gen_pos = UINT32_MAX;
 diff --git a/src/input/input_system.cpp b/src/input/input_system.cpp
-index 813bb1c9..77aa2957 100644
+index 813bb1c9..9b24e537 100644
 --- a/src/input/input_system.cpp
 +++ b/src/input/input_system.cpp
 @@ -10,7 +10,14 @@
@@ -1941,7 +1944,7 @@ index 813bb1c9..77aa2957 100644
    if (!out_caps || !assignment_) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-@@ -212,8 +454,15 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
+@@ -212,8 +454,21 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
    return driver->GetDeviceCapabilities(chosen, flags, out_caps);
  }
  
@@ -1949,22 +1952,37 @@ index 813bb1c9..77aa2957 100644
 +  pad_hook_ = std::move(hook);
 +}
 +
++static thread_local bool pad_available;
++
++bool PadAvailable() { return pad_available; }
++
  X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
    SCOPE_profile_cpu_f("hid");
++  pad_available = false;
 +  if (ScriptState(user_index, out_state)) {
++    pad_available = true;
 +    return X_ERROR_SUCCESS;
 +  }
    if (!assignment_) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-@@ -245,6 +494,12 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+@@ -233,6 +488,9 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+     if (driver->GetDeviceState(id, &state) != X_ERROR_SUCCESS) {
+       continue;
+     }
++    if (const auto* info = DeviceInfoFor(id); info && !info->synthetic) {
++      pad_available = true;
++    }
+     active_devices_.Observe(user_index, id, state.gamepad);
+     if (!any) {
+       merged = state;
+@@ -245,6 +503,11 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
    if (!any) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-+  if (user_index == 0 && pad_hook_ && pad_hook_(merged.gamepad)) {
-+    merged.gamepad = {};
-+  }
-+  if (g_input_blocked.load(std::memory_order_relaxed)) {
++  if ((user_index == 0 && pad_hook_ && pad_hook_(merged.gamepad)) ||
++      g_input_blocked.load(std::memory_order_relaxed)) {
++    pad_available = false;
 +    merged.gamepad = {};
 +  }
    if (out_state) {

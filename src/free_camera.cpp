@@ -121,9 +121,9 @@ Matrix Encode(const Pose& pose) {
           -dot(r), dot(u), -dot(f), 1, fov};
 }
 
-void Session::SetFocused(bool focused) {
-  if (!focused) EndScene();
-  focused_ = focused;
+void Session::SetInputAvailable(bool available) {
+  if (!available) EndScene();
+  inputAvailable_ = available;
 }
 
 void Session::EndScene() {
@@ -134,7 +134,7 @@ void Session::EndScene() {
 }
 
 void Session::Poll(const Pad& pad, uint64_t nowMs) {
-  if (!focused_) return;
+  if (!inputAvailable_) return;
   const bool wasActive = Active();
   const bool owned = wasActive || Frozen();
   pad_ = pad;
@@ -145,8 +145,8 @@ void Session::Poll(const Pad& pad, uint64_t nowMs) {
 
 bool Session::BlockGameplay(bool held) {
   if (Active() || Frozen()) return true;
-  // A focus-blocked sample is synthetic. Wait for a real neutral sample.
-  if (focused_ && !held) releasing_ = false;
+  // Blocked and disconnected pads can both report zero. Wait for a real neutral sample.
+  if (inputAvailable_ && !held) releasing_ = false;
   return releasing_;
 }
 
@@ -155,7 +155,7 @@ bool Session::AllowTick() {
   return controls_.AllowTick();
 }
 
-bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale) {
+bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode) {
   if (!(std::isfinite(Length(stock.eye)) && std::abs(Length(stock.forward) - 1) < .01f &&
         std::abs(Length(stock.up) - 1) < .01f && Length(Cross(stock.forward, stock.up)) > .999f &&
         stock.verticalFovDeg > 0 && stock.verticalFovDeg < 180)) {
@@ -163,7 +163,8 @@ bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale) 
     return false;
   }
   if (!Active()) return false;
-  if (capture_) {
+  if (capture_ || mode != mode_) {
+    mode_ = mode;
     camera_.Reset(stock);
     capture_ = false;
   } else if (move_) {

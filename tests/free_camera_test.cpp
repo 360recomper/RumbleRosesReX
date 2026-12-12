@@ -101,9 +101,9 @@ void TestOwnership() {
   const Pad chord{.l3 = true, .r3 = true};
   s.Poll(chord, 0);
   assert(s.Active());
-  s.SetFocused(false);
+  s.SetInputAvailable(false);
   s.Poll({}, 1);
-  s.SetFocused(true);
+  s.SetInputAvailable(true);
   s.Poll(chord, 2);
   assert(!s.Active());
   s.Poll({}, 3);
@@ -131,9 +131,9 @@ void TestRelease() {
   Session s;
   s.Poll({.l3 = true, .r3 = true}, 0);
   assert(s.BlockGameplay(true));
-  s.SetFocused(false);
+  s.SetInputAvailable(false);
   assert(s.BlockGameplay(false));
-  s.SetFocused(true);
+  s.SetInputAvailable(true);
   s.Poll({.lx = .8f}, 10);
   assert(s.BlockGameplay(true));
   s.Poll({}, 20);
@@ -187,7 +187,43 @@ void TestViewMatrix() {
   }
 }
 
+void TestInputLoss() {
+  Session s;
+  s.Poll({.l3 = true}, 0);
+  s.SetInputAvailable(false);  // Overlay supplies a synthetic release.
+  s.Poll({}, 1);
+  s.SetInputAvailable(true);
+  s.Poll({.l3 = true}, 2);
+  s.Poll({}, 3);
+  assert(!s.Frozen());
+  s.Poll({.l3 = true}, 4);
+  s.Poll({}, 5);
+  assert(s.Frozen());
+  s.SetInputAvailable(false);  // NOP driver still returns a successful read.
+  assert(s.AllowTick() && s.BlockGameplay(false));
+  s.SetInputAvailable(true);
+  assert(s.BlockGameplay(true));
+  assert(!s.BlockGameplay(false));
+}
+
+void TestCameraCut() {
+  Session s;
+  s.Poll({.l3 = true, .r3 = true}, 0);
+  s.Poll({}, 1);
+  s.Poll({.l3 = true}, 2);
+  s.Poll({}, 3);
+  Pose view = stock;
+  assert(s.OverrideView(view, .01f, 1, 1));
+  view.eye[0] += 5;
+  assert(s.OverrideView(view, .01f, 1, 1) && view.eye == stock.eye);
+  view.eye[0] += 5;
+  assert(s.OverrideView(view, .01f, 1, 2) && view.eye[0] == stock.eye[0] + 5);
+  assert(s.Active() && !s.AllowTick());
+}
+
 int main() {
+  TestCameraCut();
+  TestInputLoss();
   TestRelease();
   TestOwnership();
   TestSceneLoss();
