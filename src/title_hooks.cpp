@@ -2164,6 +2164,42 @@ static uint32_t LoadBE16(const uint8_t* p) {
   return (uint32_t(p[0]) << 8) | p[1];
 }
 
+// sub_8216DFB0 returns the match state. Its first word is zero for offline play.
+static bool OfflineMatch() {
+  return XexMatches() && LoadBE32(GuestBase() + 0x828302A8) == 0;
+}
+
+void RRXX_SkipEntrances(PPCRegister& r8) {
+  if (REXCVAR_QUERY(bool, skip_entrances) && OfflineMatch()) {
+    r8.u64 = 0;
+  }
+}
+
+void RRXX_SwapEntrances(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, swap_entrances) && OfflineMatch()) {
+    r3.u64 = 1;
+  }
+}
+
+// sub_820E9C50 reads the match type. The stage byte can still refer to the previous match at VS.
+void RRXX_FantasiaEntrance(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
+    r3.u64 = 1;
+  }
+}
+
+void RRXX_SelectNonNon(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_non_non) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
+void RRXX_SelectSebastian(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_sebastian) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
 // POST-REL-PROPS-2P: event op 0x72 NN attaches an object to participant NN (r8 = table[NN], about to go to state+76;
 // r9 = NN*4, r18 = table 0x82720D8C, r27 = event object). Solo entrance data says `72 00`, but a diva entering as 2P is
 // participant 1, so her prop stuck to 1P. A prop's participant 0 in a solo entrance now means the entrant.

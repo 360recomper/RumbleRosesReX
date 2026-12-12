@@ -47,6 +47,26 @@ REXCVAR_DEFINE_BOOL(infinite_money, false, "Game",
                     "Keep RR money topped up at 9,999,999")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(skip_entrances, false, "Game",
+                    "Skip entrances without changing the saved match rules")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(swap_entrances, false, "Game",
+                    "Request swapped entrances as if holding LT at the VS screen")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(fantasia_entrance, false, "Game",
+                    "Request the Fantasia entrance in Queen's Match as if holding RT")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(select_non_non, false, "Game",
+                    "Select Non-Non when confirming Black Belt Demon in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(select_sebastian, false, "Game",
+                    "Select Sebastian when confirming Mistress in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
                     "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
                     "for human players")
