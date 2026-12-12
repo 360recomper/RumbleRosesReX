@@ -3106,7 +3106,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..ee18bee 100644
+index 4ede107..5c5c269 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3492,8 +3492,8 @@ index 4ede107..ee18bee 100644
    // Collect sorted unique category paths.
    std::set<std::string> category_set;
    for (auto& entry : registry) {
-+    // Debug-only flags (developer / test switches) are hidden from players (RR-NR-12).
-+    if (entry.is_debug_only)
++    // Hide developer flags and keep menu scale in its autosaving Quick settings combo.
++    if (entry.is_debug_only || entry.name == "rrxx_menu_scale")
 +      continue;
      category_set.insert(entry.category);
    }
@@ -3588,7 +3588,7 @@ index 4ede107..ee18bee 100644
 +  ImGui::BeginChild("##cvars", ImVec2(0, panel_height), false,
 +                    ImGuiWindowFlags_HorizontalScrollbar);
    for (auto& entry : registry) {
-+    if (entry.is_debug_only)
++    if (entry.is_debug_only || entry.name == "rrxx_menu_scale")
 +      continue;
      // Filter by category (unless searching).
      if (!searching) {
