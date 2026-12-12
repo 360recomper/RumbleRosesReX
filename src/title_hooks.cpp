@@ -2766,9 +2766,7 @@ void RRXX_FreeCamFrame(PPCRegister& r3) {
   frame.time = now;
   const auto owner = GuestU32(r3.u32 + 56);
   const auto type = IsLikelyGuestPointer(owner) ? GuestU32(owner) : 0;
-  const bool focused = cameraFocused.load();
-  if (!frame.seen || frame.managerType != type || frame.owner != owner || frame.director != GuestU32(kDirector) ||
-      cameraLostFocus.exchange(false) || !focused) {
+  if (!frame.seen || frame.managerType != type || frame.owner != owner || frame.director != GuestU32(kDirector)) {
     frame.End();
     frame.elapsed = 0;
   } else {
@@ -2790,8 +2788,16 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   r4.u64 = 0;
   __imp__XamInputGetState(*ctx, base);
   auto& session = frame.session;
+  // A focus-blocked pad can look disconnected. Discard pending gestures even
+  // if the window lost and regained focus between two controller polls.
+  if (!cameraFocused.load() || cameraLostFocus.exchange(false)) {
+    session.SuspendInput();
+    frame.polled = true;
+    if (!r3.u32 && session.BlockGameplay(false)) state->gamepad = {};
+    return true;
+  }
   const bool available = !r3.u32 && rex::input::PadAvailable();
-  session.SetInputAvailable(available && cameraFocused.load());
+  session.SetInputAvailable(available);
   if (!available) return true;
 
   auto& gamepad = state->gamepad;
@@ -2820,7 +2826,10 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
 
 bool RRXX_FreeCamFreeze(PPCRegister& r3, PPCRegister& r29) {
   if (!frame.ready || !XexMatches()) return false;
-  if (!frame.polled || (!frame.director && !frame.room) || frame.owner != GuestU32(r29.u32 + 56) || frame.director != GuestU32(kDirector)) {
+  const bool suspended = !cameraFocused.load() || cameraLostFocus.load();
+  if (suspended) frame.session.SuspendInput();
+  if ((!frame.polled && !suspended) || (!frame.director && !frame.room) ||
+      frame.owner != GuestU32(r29.u32 + 56) || frame.director != GuestU32(kDirector)) {
     frame.End();
     return false;
   }

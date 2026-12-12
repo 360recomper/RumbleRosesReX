@@ -6,9 +6,15 @@
 #include <utility>
 
 namespace rrxx::freecam {
-void Controls::Clear() {
-  *this = {};
+void Controls::CancelInput() {
+  reset_ = step_ = l3_ = r3_ = false;
+  repeatAt_ = 0;
   chord_ = right_ = true;  // Require release before rearming.
+}
+
+void Controls::Clear() {
+  active_ = frozen_ = false;
+  CancelInput();
 }
 
 void Controls::Poll(const Pad& pad, uint64_t nowMs) {
@@ -119,6 +125,13 @@ Matrix Encode(const Pose& pose) {
   auto dot = [&](const Vec3& v) { return eye[0]*v[0] + eye[1]*v[1] + eye[2]*v[2]; };
   return {r[0], -u[0], f[0], 0, -r[1], u[1], -f[1], 0, -r[2], u[2], -f[2], 0,
           -dot(r), dot(u), -dot(f), 1, fov};
+}
+
+void Session::SuspendInput() {
+  inputAvailable_ = false;
+  controls_.CancelInput();
+  pad_ = {};
+  move_ = false;
 }
 
 void Session::SetInputAvailable(bool available) {

@@ -187,6 +187,46 @@ void TestViewMatrix() {
   }
 }
 
+void TestFocusChange() {
+  const Pad chord{.l3 = true, .r3 = true};
+  for (bool active : {false, true}) {
+    for (bool frozen : {false, true}) {
+      Session s;
+      if (active) s.Poll(chord, 0);
+      s.Poll({}, 1);
+      if (frozen) s.Poll({.l3 = true}, 2);
+      s.Poll({.lx = 1}, 3);
+      Pose view = stock;
+      for (int i = 0; i < 2; ++i) {
+        assert(s.AllowTick() == !frozen);
+        assert(s.OverrideView(view, .05f, 1) == active);
+      }
+      const auto eye = view.eye;
+      if (active) assert(eye != stock.eye);
+      s.Poll({.l3 = true, .right = true, .lx = 1}, 4);
+      s.SuspendInput();
+      s.Poll({}, 5);
+      s.Poll(chord, 6);
+      assert(s.Active() == active && s.Frozen() == frozen);
+      assert(s.AllowTick() == !frozen);
+      view = stock;
+      assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
+      s.SetInputAvailable(true);
+      s.Poll({.l3 = true, .right = true}, 1000);
+      s.Poll({}, 1001);
+      assert(s.Active() == active && s.Frozen() == frozen);
+      assert(s.AllowTick() == !frozen);
+      view = stock;
+      assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
+      s.Poll({.l3 = true}, 1002);
+      s.Poll({}, 1003);
+      assert(s.Frozen() != frozen);
+      s.Poll(chord, 1004);
+      assert(s.Active() != active);
+    }
+  }
+}
+
 void TestInputLoss() {
   Session s;
   s.Poll({.l3 = true}, 0);
@@ -222,6 +262,7 @@ void TestCameraCut() {
 }
 
 int main() {
+  TestFocusChange();
   TestCameraCut();
   TestInputLoss();
   TestRelease();

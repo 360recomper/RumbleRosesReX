@@ -16,6 +16,7 @@ class Controls {
   bool Frozen() const { return frozen_; }
   bool TakeReset();
   bool AllowTick();
+  void CancelInput();
   void Clear();
 
  private:
@@ -47,6 +48,7 @@ Matrix Encode(const Pose& pose);
 
 class Session {
  public:
+  void SuspendInput();
   void SetInputAvailable(bool available);
   void EndScene();
   void Poll(const Pad& pad, uint64_t nowMs);
