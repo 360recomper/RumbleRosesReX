@@ -1,6 +1,6 @@
 // RumbleRosesReX - title-specific runtime hooks
 
-#include "generated/default/rumble_roses_xx_init.h"
+#include "rumble_roses_xx_init.h"
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -26,6 +26,12 @@
 #include <thread>
 #include <type_traits>
 #include <vector>
+
+#ifdef RRXX_TU2
+#define RRXX_IMAGE_VALUE(base, tu2) tu2
+#else
+#define RRXX_IMAGE_VALUE(base, tu2) base
+#endif
 
 namespace {
 
@@ -76,7 +82,7 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
                "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
 }
 
-extern "C" REX_FUNC(sub_823074B0) {
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_823074B0, sub_82307E38)) {
   uint32_t ea{};
 
   // Original function body with a guard for the final cleanup callback slot.
@@ -106,7 +112,7 @@ extern "C" REX_FUNC(sub_823074B0) {
 
       if (ctx.r11.u32 != 0) {
         ctx.ctr.u64 = ctx.r11.u64;
-        ctx.lr = 0x823074DC;
+        ctx.lr = RRXX_IMAGE_VALUE(0x823074DC, 0x82307E64);
         REX_CALL_INDIRECT_FUNC(ctx.ctr.u32);
       } else if (!g_warned_null_cleanup_slot.exchange(true)) {
         REXLOG_WARN("Skipping null Rumble Roses XX cleanup callback at 0x823074B0");
@@ -182,7 +188,7 @@ REXCVAR_DECLARE(bool, infinite_money);
 
 namespace {
 
-constexpr uint32_t kGameData = 0x8275AF78;
+constexpr uint32_t kGameData = RRXX_IMAGE_VALUE(0x8275AF78, 0x8275C168);
 constexpr uint32_t kMoneyBase = kGameData + 0x33A28;       // BE u32 RR cash, slot 0
 constexpr uint32_t kMoneyStride = 0x2F00;
 constexpr uint32_t kMoneySlots = 55;
@@ -304,8 +310,8 @@ REXCVAR_DECLARE(bool, log_lambda_parts);
 
 namespace {
 
-constexpr uint32_t kCharBuilderPtr = 0x82A8BCDC;  // global builder G (record at G+8600)
-constexpr uint32_t kEditCompositePtr = 0x82A859C8;  // edit-mode composite
+constexpr uint32_t kCharBuilderPtr = RRXX_IMAGE_VALUE(0x82A8BCDC, 0x82A8CECC);
+constexpr uint32_t kEditCompositePtr = RRXX_IMAGE_VALUE(0x82A859C8, 0x82A86BB8);
 
 uint32_t GuestU32(uint32_t address) {
   if (!IsLikelyGuestPointer(address)) {
@@ -357,8 +363,8 @@ REXCVAR_DECLARE(std::string, lambda_model_overrides);
 namespace {
 
 constexpr int kLambdaSlots = 30;
-constexpr uint32_t kEditLoaderBegin = 0x82180920;  // sub_82180920 (select / Locker Room)
-constexpr uint32_t kEditLoaderEnd = 0x821816A0;
+constexpr uint32_t kEditLoaderBegin = RRXX_IMAGE_VALUE(0x82180920, 0x82180DA0);
+constexpr uint32_t kEditLoaderEnd = RRXX_IMAGE_VALUE(0x821816A0, 0x82181B08);
 constexpr int32_t kFacePartId = 5000;              // EDFC face models
 constexpr int32_t kDlcKindHair = 4;                // bs_hair (DLC part kinds:
 constexpr int32_t kDlcKindFace = 5;                //   0 arm 1 trunk 2 waist 3 leg
@@ -800,7 +806,7 @@ uint8_t* GuestBase() {
 }  // namespace
 
 namespace {
-constexpr uint32_t kStageIdAddress = 0x828302A8 + 0x160;
+constexpr uint32_t kStageIdAddress = RRXX_IMAGE_VALUE(0x828302A8, 0x82831498) + 0x160;
 constexpr int32_t kFirstImportedStage = 12;
 int32_t g_imported_stage = -1;  // real id while the byte holds a stand-in 0
 }  // namespace
@@ -937,16 +943,16 @@ namespace {
 constexpr uint32_t kHeapSizeTable = 0x82000BB8;
 constexpr uint32_t kHeapCount = 31;
 constexpr uint32_t kMotHeap = 7;
-constexpr uint32_t kHeapBlockSize = 0xDA00000;
+constexpr uint32_t kHeapBlockSize = RRXX_IMAGE_VALUE(0xDA00000, 0xC900000);
 constexpr uint32_t kMinDefaultHeapKiB = 16 * 1024;
-constexpr uint32_t kHeapDescs = 0x8270C6F0;  // -> 24-byte {start, end, ...} per heap
+constexpr uint32_t kHeapDescs = RRXX_IMAGE_VALUE(0x8270C6F0, 0x8270D8D8);
 // Lowest physical address the block may start at: 0x0-0x1000000 is GPU writeback.
 constexpr uint32_t kLowestBlockPhys = 0x1000000;
 uint32_t g_heap_block_extra = 0;  // bytes added to the block (set by RRXX_HeapBlockAlloc)
 // R4-HEAP30-FREEZE: with default_heap_extra_mb the moved heap 30 gets its original size
 // back on top, so the block leaves out most of the old heap 30 (it stays ~1 MiB) and that
 // low memory is free for D3D overflow (RRXX_D3DAllocSpill).
-constexpr uint32_t kHeap30Reclaim = 31u << 20;
+constexpr uint32_t kHeap30Reclaim = RRXX_IMAGE_VALUE(31u, 29u) << 20;
 uint32_t g_heap_block_shrink = 0;
 // R7-MEM-ENGINE: heap 3 (28 MiB) held at most ~10 MiB (log_heaps: 7.4 MiB in the 10-16 FINAL
 // session, 10.2 MiB + a refused 2 MiB request with 12 MiB in a select-sweep soak); heap3_trim_mb
@@ -960,13 +966,13 @@ uint32_t HeapBlockSize() {
 uint32_t g_heap_block = 0;        // the block's address (RRXX_HeapBlockGot)
 // The game's allocator table (sub_82062F48) gives D3D (ids 128/129) and id 0 the
 // physical range 0x11300000-0x1FC00000; the moved default heap comes off its top.
-constexpr uint32_t kD3DRangeLow = 0x11300000;
+constexpr uint32_t kD3DRangeLow = RRXX_IMAGE_VALUE(0x11300000, 0x10100000);
 constexpr uint32_t kD3DRangeHigh = 0x1FC00000;
 constexpr uint32_t kPhysView64K = 0xA0000000;  // 64 KiB page view of physical memory
 constexpr uint32_t kMiscRangeLow = 0x10900000;  // XMemAlloc ids without their own range
 // R7-MEM-ENGINE: the misc range (10 MiB, filled top-down) peaked at ~1.2 MiB in a two-diva match;
 // D3D may spill into its bottom 6 MiB, the top 4 MiB stays for the misc ids (they have no spill).
-constexpr uint32_t kMiscSpillHigh = 0x10F00000;
+constexpr uint32_t kMiscSpillHigh = RRXX_IMAGE_VALUE(0x10F00000, 0x0FD00000);
 constexpr uint32_t kSpillLowPhys = 0x100000;    // keep physical 0 (= null to the GPU) unused
 }  // namespace
 
@@ -1286,6 +1292,13 @@ bool RRXX_D3DAllocSpill(PPCRegister& r3, PPCRegister& r29) {
   return true;
 }
 
+#ifdef RRXX_TU2
+bool RRXX_D3DAllocSpillTu2(PPCRegister& r3) {
+  // TU2 keeps the allocation size in r29 and the result in r3.
+  return r3.u32 == 0 && RRXX_D3DAllocSpill(r3, r3);
+}
+#endif
+
 namespace {
 struct HeapFree {
   uint32_t total = 0, largest = 0;
@@ -1386,8 +1399,8 @@ void RRXX_HeapAllocFailed2(PPCRegister& r28, PPCRegister& r30) {
 // ENTRANCE_NNN in bank MUSIC_ENTRANCE; RRXX-tools/audio/add_tracks.py adds those cues
 // (and their waves) to the sound bank. A number without a cue plays nothing.
 namespace {
-constexpr uint32_t kMusicBankEntrance = 0x82003DF4;  // "MUSIC_ENTRANCE"
-constexpr uint32_t kMusicAlbum = 0x820057A0;         // "Alubum", as in every table entry
+constexpr uint32_t kMusicBankEntrance = RRXX_IMAGE_VALUE(0x82003DF4, 0x82003E04);
+constexpr uint32_t kMusicAlbum = RRXX_IMAGE_VALUE(0x820057A0, 0x820057B0);
 constexpr int kFirstExtraTrack = 63;
 constexpr int kExtraTrackCount = 64;                 // 63-126
 constexpr uint32_t kExtraEntrySize = 20;
@@ -1693,7 +1706,7 @@ void RRXX_LogMoveStart(PPCRegister& r3) {
               LogMovesMs(), o, GuestU32(o + 184), GuestU32(o + 188), GuestU32(o + 1056), GuestU8(o + 386),
               GuestU8(o + 387), GuestU32(o + 408), GuestU32(o + 412), partner,
               partner ? GuestU32(partner + 184) : 0, partner ? GuestU32(partner + 188) : 0,
-              GuestU32(GuestU32(0x82A8B0A4) + 556));
+              GuestU32(GuestU32(RRXX_IMAGE_VALUE(0x82A8B0A4, 0x82A8C294)) + 556));
 }
 
 // sub_821D3BD8 entry: camera director (0x82A8B0A4) switches mode r4 (param r5).
@@ -1803,7 +1816,7 @@ void RRXX_LogHoldCam(PPCRegister& r3) {
     if (idx < 0 || idx > 7) {
       continue;
     }
-    const uint32_t ch = GuestU32(0x82720D8C + 4 * idx);
+    const uint32_t ch = GuestU32(RRXX_IMAGE_VALUE(0x82720D8C, 0x82721F7C) + 4 * idx);
     if (!ch) {
       continue;
     }
@@ -2019,7 +2032,7 @@ void RRXX_MatchCamMinDist(PPCRegister& r31) {
   if (!REXCVAR_GET(log_moves)) {
     return;
   }
-  constexpr uint32_t kWrestlers = 0x82720D8C;
+  constexpr uint32_t kWrestlers = RRXX_IMAGE_VALUE(0x82720D8C, 0x82721F7C);
   static std::mutex mutex;
   static std::string last;
   std::string scales;
@@ -2047,7 +2060,7 @@ bool RRXX_TopRopeStandingStart(PPCRegister& r27, PPCRegister& r30) {
     return false;
   }
   uint8_t* base = GuestBase();
-  StoreBE32(base + r30.u32 + 244, LoadBE32(base + 0x82007E14u));
+  StoreBE32(base + r30.u32 + 244, LoadBE32(base + RRXX_IMAGE_VALUE(0x82007E14u, 0x82007E0Cu)));
   const uint32_t foe = GuestU32(r30.u32 + 1112);
   REXLOG_INFO("top-rope standing Lethal: act {} two-person start, foe act {}", act, foe ? GuestU32(foe + 184) : 0);
   return true;
@@ -2307,7 +2320,7 @@ void RRXX_RematchBGM(PPCRegister& r3) {
   ctx.r3.u64 = mgr;
   ctx.r4.u64 = 4;
   ctx.r5.u64 = 0;
-  sub_820828B8(ctx, base);
+  RRXX_IMAGE_VALUE(sub_820828B8, sub_820829F0)(ctx, base);
   ctx = saved;
   REXLOG_INFO("rematch: match BGM playlist reloaded (music scene 4 before 7)");
 }
@@ -2323,7 +2336,7 @@ void RRXX_LogMusicScene(PPCRegister& r3, PPCRegister& r4) {
   const uint32_t lr = (ctx && &ctx->r3 == &r3) ? static_cast<uint32_t>(ctx->lr) : 0;
   const uint32_t mgr = r3.u32;
   const uint32_t last = IsLikelyGuestPointer(mgr) ? GuestU32(mgr + 276) : 0xFFFFFFFF;
-  const uint32_t flag = GuestU32(0x82A8A6B0);
+  const uint32_t flag = GuestU32(RRXX_IMAGE_VALUE(0x82A8A6B0, 0x82A8B8A0));
   // BGM player mgr+108, state +28 (sub_8218E438; 3 = playing, what scene 7 checks).
   const uint32_t bgm = IsLikelyGuestPointer(mgr) ? GuestU32(mgr + 108) : 0;
   const int32_t bgm_state = IsLikelyGuestPointer(bgm) ? static_cast<int32_t>(GuestU32(bgm + 28)) : -1;
@@ -2362,7 +2375,7 @@ static bool GuardBgmCue(const char* what, uint32_t handle, uint32_t caller, uint
   if (!XexMatches() || handle == 0) {
     return false;
   }
-  const uint32_t mgr = GuestU32(0x8270C638);
+  const uint32_t mgr = GuestU32(RRXX_IMAGE_VALUE(0x8270C638, 0x8270D820));
   if (!IsLikelyGuestPointer(mgr)) {
     return false;
   }
@@ -2370,7 +2383,8 @@ static bool GuardBgmCue(const char* what, uint32_t handle, uint32_t caller, uint
   if (!IsLikelyGuestPointer(bgm) || GuestU32(bgm + 4) != handle) {
     return false;
   }
-  const bool own = caller >= 0x8218E2C8 && caller < 0x8218E7D0 && r31 == bgm;
+  const bool own = caller >= RRXX_IMAGE_VALUE(0x8218E2C8, 0x8218E748) &&
+                   caller < RRXX_IMAGE_VALUE(0x8218E7D0, 0x8218EC50) && r31 == bgm;
   if (own) {
     if (REXCVAR_GET(log_music_scenes)) {
       REXLOG_INFO("music cue {} on BGM handle {:08X} from {:08X} (BGM player, allowed)", what, handle, caller);
@@ -2460,7 +2474,7 @@ void LogPair(uint32_t att) {
     named = true;
     std::string n;
     for (uint32_t i = 0; i < 33; ++i) {
-      const uint32_t s = GuestU32(0x82495138 + 4 * i);
+      const uint32_t s = GuestU32(RRXX_IMAGE_VALUE(0x82495138, 0x82495148) + 4 * i);
       n += ' ';
       n += IsLikelyGuestPointer(s) ? std::string(reinterpret_cast<const char*>(GuestBase() + s)) : std::string("?");
     }
@@ -2588,7 +2602,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
         ctx.r5.u64 = 0;
         ctx.r6.u64 = 0;
         ctx.f1.f64 = zero;
-        sub_820D50A8(ctx, base);
+        RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
         ctx = saved;
         REXLOG_INFO("selftest: down climb fallback P1 was act {} -> act 168 (now {}) at ({:.2f} {:.2f})", p1_act,
                     GuestU32(att + 184), ax, az);
@@ -2606,7 +2620,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
       ctx.r5.u64 = 0;
       ctx.r6.u64 = 0;
       ctx.f1.f64 = zero;
-      sub_820D50A8(ctx, base);
+      RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
       ctx = saved;
       REXLOG_INFO("selftest: down climb P1 {:08X} act 2452 at ({:.2f} {:.2f}) yaw {:.3f} -> now act {}", att, ax, az, yaw,
                   GuestU32(att + 184));
@@ -2622,7 +2636,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
     g_selftest_relay = g_selftest_relay_seen = true;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
     g_selftest_relay = false;
     ctx = saved;
     if (placed) {
@@ -2645,7 +2659,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r5.u64 = 3;
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
   }
   if (kind == "solo") {
     ctx.r3.u64 = att;
@@ -2653,7 +2667,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r5.u64 = 0;
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
   } else {
     ctx.r3.u64 = att;
     ctx.r4.u64 = foe;
@@ -2700,11 +2714,11 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
       StoreBE32(base + foe + 228, v);
       REXLOG_INFO("selftest: run place foe {:08X} at ({:.2f} {:.2f}) yaw {:.3f}, att base ({:.2f} {:.2f}) yaw {:.3f} gap {:.1f}",
                   foe, pos[0], pos[1], fy, GuestF32(att + 240), GuestF32(att + 248), ay, gap);
-      sub_8219B668(ctx, base);
+      RRXX_IMAGE_VALUE(sub_8219B668, sub_8219BB20)(ctx, base);
     } else if (kind == "lethal") {
-      sub_82198AB0(ctx, base);
+      RRXX_IMAGE_VALUE(sub_82198AB0, sub_82198F68)(ctx, base);
     } else {
-      sub_821B4BF0(ctx, base);
+      RRXX_IMAGE_VALUE(sub_821B4BF0, sub_821B50C8)(ctx, base);
     }
   }
   ctx = saved;

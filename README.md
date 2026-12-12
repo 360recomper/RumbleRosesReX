@@ -26,15 +26,20 @@ It runs the original game code natively. It is not an emulator.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
    - **Game:** choose your `Rumble Roses XX.iso`. The launcher checks it's the right version and copies the game files (about 3.6 GB).
+   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the matching Media ID `1A6D4362` package.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
+With the game update installed, **Play (with update)** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
+with its saved renderer preference.
+
 ## Controls
 
 An Xbox controller is recommended. Press **F4** at any time for quick settings and Quit.
+With the game update and the Digital Camera, pause a match and press **Back**, then **A** to save a photo.
 
 ## Settings
 

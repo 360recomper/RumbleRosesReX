@@ -110,11 +110,11 @@ public static class NativeRenderer
         "Use Emulated from now on? (Yes = Settings go back to Emulated. No = try Native again next time.)";
 
     /// <summary>Starts a build that has native code on the emulated renderer, whatever the toml says.</summary>
-    public static Process LaunchEmulated()
+    public static Process LaunchEmulated(string? gameExe = null)
     {
-        var psi = new ProcessStartInfo(Paths.GameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false };
+        var psi = new ProcessStartInfo(gameExe ?? Paths.GameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false };
         psi.ArgumentList.Add(EmulatedArg);
-        return Process.Start(psi) ?? throw new InvalidOperationException("rumble_roses_xx.exe did not start");
+        return Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} did not start");
     }
 
     /// <summary>Starts the game as the toml says (no arguments).</summary>
