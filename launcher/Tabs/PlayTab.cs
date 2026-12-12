@@ -82,8 +82,8 @@ public class PlayTab : ILauncherTab
         UpdatePlayText();
     }
 
-    void UpdatePlayText() => play.Text = TitleUpdate.IsInstalled ? "Play (with update)"
-        : NativeRenderer.Selected ? "Play (Native renderer)" : "Play";
+    void UpdatePlayText() => play.Text = !TitleUpdate.IsInstalled && NativeRenderer.Selected
+        ? "Play (Native renderer)" : "Play";
 
     /// <summary>Asks GitHub for the latest release; shows the update row when it is newer. Quiet on errors unless asked.</summary>
     public async Task CheckForUpdates(bool manual)

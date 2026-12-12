@@ -4,7 +4,7 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
-- **Optional Xbox 360 game update** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play (with update)** uses the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
+- **Optional Xbox 360 game update** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
 - **Larger F4 menu on high-resolution displays** ([PR #10](https://github.com/360recomper/RumbleRosesReX/pull/10)). **Auto** follows window height and Windows display scaling, typically doubling the menu size at 4K. Choose **100%–300%** in F4 or **Settings → F4 menu scale** in the launcher. Both share your saved choice.
 - **Controller navigation.** Changing **Sharpening (CAS)** levels in F4 keeps the same control focused.
@@ -45,7 +45,7 @@ It runs the original game code natively. It is not an emulator.
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
-With the game update installed, **Play (with update)** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
+With the game update installed, **Play** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
 with its saved renderer preference.
 
 ## Controls
