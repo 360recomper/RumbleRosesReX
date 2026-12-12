@@ -3106,7 +3106,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..5b2abb5 100644
+index 4ede107..c7ea080 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3185,7 +3185,7 @@ index 4ede107..5b2abb5 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,311 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,309 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3220,6 +3220,17 @@ index 4ede107..5b2abb5 100644
 +      ImGui::TextDisabled("(applies on restart)");
 +    }
 +  };
++  // Popups swallow pad input. Keep the button ID stable as its label changes.
++  auto pad_step = [&](const std::string& preview) {
++    bool clicked = ImGui::Button((preview + "  >###cyc").c_str(), ImVec2(value_width, 0));
++    if (ImGui::IsItemFocused()) {
++      if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
++        return 1;
++      if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
++        return -1;
++    }
++    return clicked ? 1 : 0;
++  };
 +  auto combo = [&](const char* label, const char* name,
 +                   std::initializer_list<Choice> choices, int cur = -1) {
 +    if (!rex::cvar::GetFlagInfo(name))
@@ -3236,17 +3247,7 @@ index 4ede107..5b2abb5 100644
 +    ImGui::SameLine(value_x);
 +    ImGui::SetNextItemWidth(value_width);
 +    if (pad_mode_) {
-+      // Pad navigation: popups swallow pad input, so A cycles to the next value.
-+      std::string text = std::string(preview) + "  >";
-+      bool clicked = ImGui::Button((text + "###cyc").c_str(), ImVec2(value_width, 0));
-+      // D-pad right / A = next value, D-pad left = previous.
-+      int step = clicked ? 1 : 0;
-+      if (ImGui::IsItemFocused()) {
-+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
-+          step = 1;
-+        else if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
-+          step = -1;
-+      }
++      const int step = pad_step(preview);
 +      if (step != 0) {
 +        int idx = 0, n = 0;
 +        for (auto& c : choices) {
@@ -3306,7 +3307,11 @@ index 4ede107..5b2abb5 100644
 +      ImGui::TextUnformatted("Graphics backend");
 +      ImGui::SameLine(value_x);
 +      ImGui::SetNextItemWidth(value_width);
-+      if (ImGui::BeginCombo("##q", cur == "vulkan" ? "Vulkan" : "D3D12 (experimental)")) {
++      const char* preview = cur == "vulkan" ? "Vulkan" : "D3D12 (experimental)";
++      if (pad_mode_) {
++        if (pad_step(preview) != 0)
++          set("gpu_backend", cur == "vulkan" ? "d3d12" : "vulkan");
++      } else if (ImGui::BeginCombo("##q", preview)) {
 +        if (ImGui::Selectable("Direct3D 12 (experimental, untested)", cur != "vulkan"))
 +          set("gpu_backend", "d3d12");
 +        if (ImGui::Selectable("Vulkan", cur == "vulkan"))
@@ -3353,14 +3358,7 @@ index 4ede107..5b2abb5 100644
 +      rex::cvar::SaveConfig(config_path_);
 +    };
 +    if (pad_mode_) {
-+      bool clicked = ImGui::Button((entry_label(cur_entry) + "  >###cyc").c_str(), ImVec2(value_width, 0));
-+      int step = clicked ? 1 : 0;
-+      if (ImGui::IsItemFocused()) {
-+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
-+          step = 1;
-+        else if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
-+          step = -1;
-+      }
++      const int step = pad_step(entry_label(cur_entry));
 +      if (step != 0)
 +        apply((cur_entry + step + 5) % 5);
 +    } else if (ImGui::BeginCombo("##q", entry_label(cur_entry).c_str())) {
@@ -3498,7 +3496,7 @@ index 4ede107..5b2abb5 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +553,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +551,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3552,7 +3550,7 @@ index 4ede107..5b2abb5 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +607,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +605,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3565,7 +3563,7 @@ index 4ede107..5b2abb5 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +620,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +618,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3580,7 +3578,7 @@ index 4ede107..5b2abb5 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +684,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +682,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3593,7 +3591,7 @@ index 4ede107..5b2abb5 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +732,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +730,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3609,7 +3607,7 @@ index 4ede107..5b2abb5 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +767,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +765,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3618,7 +3616,7 @@ index 4ede107..5b2abb5 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +828,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +826,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }
@@ -3632,7 +3630,7 @@ index 4ede107..5b2abb5 100644
          bool v = rex::string::from_string<bool>(current_val, false);
          if (ImGui::Checkbox("##v", &v)) {
 diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
-index b94fe9e4..cb448751 100644
+index b94fe9e4..7c8c99f3 100644
 --- a/src/ui/rex_app.cpp
 +++ b/src/ui/rex_app.cpp
 @@ -105,6 +105,13 @@ bool ReXApp::OnInitialize() {
@@ -3673,7 +3671,13 @@ index b94fe9e4..cb448751 100644
    }
  
    rex::InitLogging(log_config);
-@@ -256,6 +269,26 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+@@ -252,10 +265,31 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+     auto* input_sys = static_cast<rex::input::InputSystem*>(runtime_->input_system());
+     if (input_sys) {
+       input_sys->SetActiveCallback([this]() {
+-        if (!debug_overlay_ && !console_overlay_ && !settings_overlay_ && !achievements_overlay_)
++        // F4 needs live pad input even when the pointer is over the menu. The pad hook consumes it.
++        if (!debug_overlay_ && !console_overlay_ && !achievements_overlay_)
            return true;
          return !imgui_drawer_->GetIO().WantCaptureMouse;
        });
@@ -3700,7 +3704,7 @@ index b94fe9e4..cb448751 100644
      }
    }
  
-@@ -370,9 +403,10 @@ bool ReXApp::SetupPresentation() {
+@@ -370,9 +404,10 @@ bool ReXApp::SetupPresentation() {
        }
      }
      window_->SetPresenter(presenter);
@@ -3713,7 +3717,7 @@ index b94fe9e4..cb448751 100644
      immediate_drawer_ = OnCreateImmediateDrawer();
      if (immediate_drawer_) {
        SetupOverlays(/*presenter=*/nullptr, immediate_drawer_.get());
-@@ -409,12 +443,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
+@@ -409,12 +444,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
        console_overlay_ = std::make_unique<ui::ConsoleDialog>(imgui_drawer_.get(), log_sink_);
      }
    });
@@ -3753,7 +3757,7 @@ index b94fe9e4..cb448751 100644
    });
    rex::ui::RegisterBind("bind_achievements", "F7", "Toggle achievements overlay", [this] {
      if (achievements_overlay_) {
-@@ -561,6 +620,7 @@ void ReXApp::OnDestroy() {
+@@ -561,6 +621,7 @@ void ReXApp::OnDestroy() {
    rex::ui::UnregisterBind("bind_debug_overlay");
    rex::ui::UnregisterBind("bind_console");
    rex::ui::UnregisterBind("bind_settings");
