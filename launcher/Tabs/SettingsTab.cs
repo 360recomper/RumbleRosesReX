@@ -4,6 +4,7 @@ namespace RRXXLauncher.Tabs;
 public class SettingsTab : ILauncherTab
 {
     readonly Panel root = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+    readonly ComboBox menuScale = Combo("Auto", "100%", "125%", "150%", "200%", "250%", "300%");
     readonly ComboBox scale = Combo("1 - 720p", "2", "3 - 4K-class", "4", "5", "6 - 8K");
     readonly ComboBox upscale = Combo("Off (bilinear)", "FSR (sharper at low scale)", "CAS (sharpen only)");
     readonly ComboBox bloom = Combo("Off", "Reduced", "Original glow");
@@ -21,6 +22,8 @@ public class SettingsTab : ILauncherTab
     readonly Button rebuild;
     bool buildingCache;
 
+    static readonly int[] MenuScaleValues = { 0, 100, 125, 150, 200, 250, 300 };
+    int savedMenuScaleIndex;
     static readonly int[] AnisoValues = { 0, 3, 5 };
     static readonly string[] EffectValues = { "bilinear", "fsr", "cas" };
     string? loadedEffect;
@@ -71,6 +74,26 @@ public class SettingsTab : ILauncherTab
             catch (Exception ex) { saved.Text = "Could not save: " + ex.Message; }
         };
         col.Controls.Add(Ui.Head("Graphics"));
+        Row("F4 menu scale", menuScale);
+        col.Controls.Add(Ui.Text("Auto sizes the in-game menu to your window. Choose a larger size for TV play."));
+        menuScale.SelectionChangeCommitted += (_, _) =>
+        {
+            if (loading || menuScale.SelectedIndex < 0) return;
+            try
+            {
+                var t = new Toml();
+                t.Set("rrxx_menu_scale", MenuScaleValues[menuScale.SelectedIndex]);
+                t.Save();
+                savedMenuScaleIndex = menuScale.SelectedIndex;
+                saved.Text = "Saved. The menu size applies next time you start the game.";
+            }
+            catch (Exception ex)
+            {
+                menuScale.SelectedIndex = savedMenuScaleIndex;
+                saved.Text = "Could not save: " + ex.Message;
+                col.ScrollControlIntoView(saved);
+            }
+        };
         Row("Render scale (higher = sharper, slower; 1 = fastest, for laptops / older GPUs)", scale);
         Row("Upscaler", upscale);
         Row("Bloom", bloom);
@@ -117,6 +140,8 @@ public class SettingsTab : ILauncherTab
     {
         loading = true;
         var t = new Toml();
+        savedMenuScaleIndex = Math.Max(0, Array.IndexOf(MenuScaleValues, t.GetInt("rrxx_menu_scale", 0)));
+        menuScale.SelectedIndex = savedMenuScaleIndex;
         scale.SelectedIndex = Math.Clamp(t.GetInt("resolution_scale", 2), 1, 6) - 1;
         bloom.SelectedIndex = Math.Clamp(t.GetInt("bloom", 2), 0, 2);
         loadedEffect = t.Get("present_effect")?.Trim('"');
