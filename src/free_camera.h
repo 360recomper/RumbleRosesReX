@@ -23,4 +23,20 @@ class Controls {
   bool chord_{}, l3_{}, r3_{}, right_{};
   uint64_t repeatAt_{};
 };
+
+using Vec3 = std::array<float, 3>;
+struct Pose {
+  Vec3 eye, forward, up;
+  float verticalFovDeg;
+};
+
+class Camera {
+ public:
+  void Reset(const Pose& stock) { pose_ = stock; }
+  void Move(const Pad& pad, float elapsedSeconds, float sceneScale);
+  const Pose& View() const { return pose_; }
+
+ private:
+  Pose pose_{};
+};
 }  // namespace rrxx::freecam

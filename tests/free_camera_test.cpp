@@ -63,7 +63,41 @@ void TestStepping() {
   assert(!c.AllowTick());
 }
 
+bool Near(float a, float b) { return std::abs(a - b) < 0.001f; }
+
+constexpr Pose stock{{}, {0, 0, -1}, {0, 1, 0}, 60};
+
+void TestCamera() {
+  Camera camera;
+  const auto& view = camera.View();
+  for (int hz : {30, 60, 120}) {
+    camera.Reset(stock);
+    for (int i = 0; i < hz; ++i) camera.Move({.ly = 1}, 1.f / hz, 1);
+    assert(Near(view.eye[2], -1));
+  }
+  camera.Reset(stock);
+  camera.Move({.lx = .1f, .ry = .1f, .lt = .9f, .rt = .9f}, .05f, 1);
+  assert(view.eye == stock.eye && view.forward == stock.forward);
+  camera.Move({.leftBumper = true, .rightBumper = true, .lx = 1, .rt = 1}, 5, 1);
+  assert(Near(view.eye[0], .035355f) && Near(view.eye[1], .035355f));
+  camera.Reset(stock);
+  camera.Move({.rightBumper = true, .rt = 1}, .05f, 2);
+  camera.Move({.leftBumper = true, .lt = 1}, .05f, 2);
+  assert(Near(view.eye[1], .375f));
+  for (int i = 0; i < 20; ++i) camera.Move({.rx = 1}, .05f, 1);
+  assert(Near(view.forward[0], 1));
+  for (int i = 0; i < 60; ++i) camera.Move({.up = true, .ry = 1}, .05f, 1);
+  assert(view.forward[1] > .999f && view.forward[1] < 1 && view.verticalFovDeg == 15);
+  for (int i = 0; i < 90; ++i) camera.Move({.down = true, .ry = -1}, .05f, 1);
+  assert(view.forward[1] < -.999f && view.forward[1] > -1 && view.verticalFovDeg == 100);
+  Pose rolled{{1, 2, 3}, {0, 0, -1}, {1, 0, 0}, 45};
+  camera.Reset(rolled);
+  assert(view.eye == rolled.eye && view.up == rolled.up && view.forward == rolled.forward &&
+         view.verticalFovDeg == 45);
+}
+
 int main() {
+  TestCamera();
   TestChord();
   TestStepping();
 }
