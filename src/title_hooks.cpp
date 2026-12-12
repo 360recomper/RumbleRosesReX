@@ -59,18 +59,17 @@ bool XexMatches(bool allow_unknown = true) {
 }  // namespace
 
 void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
-  std::ifstream in(xex_host, std::ios::binary);
-  if (!in) {
+  // Use the loader's mounted image, including a possible mods/default.xex overlay.
+  auto* entry = rex::system::kernel_state()->file_system()->ResolvePath("game:\\default.xex");
+  auto image = entry && entry->can_map() ? entry->OpenMapped(rex::memory::MappedMemory::Mode::kRead) : nullptr;
+  if (!image) {
     g_xex_status = XexStatus::Unknown;
     REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", xex_host.string());
     return;
   }
   uint64_t hash = 0xCBF29CE484222325ull;
-  char buffer[1 << 16];
-  while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0) {
-    for (std::streamsize i = 0; i < in.gcount(); ++i) {
-      hash = (hash ^ uint8_t(buffer[i])) * 0x100000001B3ull;
-    }
+  for (size_t i = 0; i < image->size(); ++i) {
+    hash = (hash ^ image->data()[i]) * 0x100000001B3ull;
   }
   if (hash == kBaseXexFnv1a) {
     g_xex_status = XexStatus::Base;
@@ -2508,31 +2507,37 @@ int CheatSide(uint32_t wrestler) {
   return -1;
 }
 
-void RefillHealth(uint32_t wrestler) {
+uint32_t WrestlerHealth(uint32_t wrestler) {
   const uint32_t component = FindComponent(wrestler + 464, 0x434850);  // CHP
   const uint32_t hp = component ? GuestU32(component + 20) : 0;
-  if (IsLikelyGuestPointer(hp) && GuestU32(hp + 116) == wrestler) {
-    // sub_821AD0C8 initializes four body parts and overall HP from five BE shorts.
-    uint8_t* data = GuestBase() + hp;
-    std::memcpy(data + 28, data + 38, 10);
-  }
+  return IsLikelyGuestPointer(hp) && GuestU32(hp + 116) == wrestler ? hp : 0;
 }
 
-void ApplyTeamCheats() {
+void ApplyTeamCheats(uint32_t controller, uint32_t active) {
   const bool health[] = {REXCVAR_GET(p1_infinite_health), REXCVAR_GET(p2_infinite_health)};
   const bool moves[] = {REXCVAR_GET(p1_infinite_finishing_moves), REXCVAR_GET(p2_infinite_finishing_moves)};
   const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
   if (!(health[0] || health[1] || moves[0] || moves[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
     return;
   }
+  // The hook runs before sub_821C2E40 checks for an inactive controller.
+  if (!GuestU32(controller - 20) || CheatSide(active) < 0) {
+    return;
+  }
   for (unsigned i = 0; i < 8; ++i) {
     const uint32_t wrestler = GuestU32(kWrestlers + 4 * i);
     const int side = WrestlerTeam(wrestler);
-    if (side < 0) {
+    if (side < 0 || !(health[side] || moves[side] || prevent[side])) {
+      continue;
+    }
+    const uint32_t hp = WrestlerHealth(wrestler);
+    if (!hp) {
       continue;
     }
     if (health[side]) {
-      RefillHealth(wrestler);
+      // sub_821AD0C8 initializes four body parts and overall HP from five BE shorts.
+      uint8_t* data = GuestBase() + hp;
+      std::memcpy(data + 28, data + 38, 10);
     }
     if (moves[side]) {
       StoreBE32(GuestBase() + wrestler + 748, 4);
@@ -2591,17 +2596,23 @@ void RRXX_SubmissionCheats(PPCRegister& r3) {
 }
 
 void RRXX_SelfTestAct(PPCRegister& r3) {
+  if (!IsLikelyGuestPointer(r3.u32)) {
+    return;
+  }
   const uint32_t att = GuestU32(r3.u32 + 20);
+  if (!IsLikelyGuestPointer(att)) {
+    return;
+  }
   LogPair(att);
-  if (att && REXCVAR_GET(log_moves)) {
+  if (REXCVAR_GET(log_moves)) {
     TopRopeTrackChar(att);
     TopRopeTrackChar(GuestU32(att + 1112));
   }
-  if (!att || !(GuestU32(att + 408) & 0x80000000u)) {
+  if (!(GuestU32(att + 408) & 0x80000000u)) {
     return;
   }
-  ApplyTeamCheats();
-  if (REXCVAR_GET(infinite_special) && IsLikelyGuestPointer(att)) {
+  ApplyTeamCheats(r3.u32, att);
+  if (REXCVAR_GET(infinite_special)) {
     if (int32_t(GuestU32(att + 748)) < 4) {
       StoreBE32(GuestBase() + att + 748, 4);
     }
