@@ -87,6 +87,13 @@ REXCVAR_DEFINE_BOOL(p2_instant_humiliation, false, "Game",
                     "Player 2 team: fill the opposing H-gauge on the first positive gain.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_prevent_pinfall, false, "Game",
+                    "Player 1 team: kick out just before a pin would win.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_pinfall, false, "Game",
+                    "Player 2 team: kick out just before a pin would win.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(p1_instant_pin_escape, false, "Game",
                     "Player 1 team: kick out at the first eligible pin check.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);

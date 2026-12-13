@@ -2421,6 +2421,8 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 // infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
 // partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
 REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, p1_prevent_pinfall);
+REXCVAR_DECLARE(bool, p2_prevent_pinfall);
 REXCVAR_DECLARE(bool, p1_instant_pin_escape);
 REXCVAR_DECLARE(bool, p2_instant_pin_escape);
 REXCVAR_DECLARE(bool, p1_prevent_humiliation);
@@ -2572,6 +2574,15 @@ void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, 
   if (source >= 0 && source != target && instant[source] && f0.f64 > f12.f64) {
     f0.f64 = f13.f64;  // Game cap. Leave the vulnerability check and timing to the game.
   }
+}
+
+bool RRXX_PreventPinfall(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_prevent_pinfall), REXCVAR_GET(p2_prevent_pinfall)};
+  if (!(escape[0] || escape[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && escape[side];
 }
 
 bool RRXX_InstantPinEscape(PPCRegister& r7) {

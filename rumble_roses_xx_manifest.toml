@@ -682,6 +682,13 @@ address = 0x821CD234
 name = "RRXX_HumiliationGain"
 registers = ["r31", "r29", "f12", "f0", "f13"]
 
+# The deciding count has loaded the pinned wrestler into r3.
+[[entrypoint.midasm_hook]]
+address = 0x821ABB00  # bl sub_821AB678
+name = "RRXX_PreventPinfall"
+registers = ["r3"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
 # Submission check, r3 = hold state before the timer and escape checks.
 [[entrypoint.midasm_hook]]
 address = 0x821C4880
