@@ -2753,7 +2753,8 @@ fc::Pad CameraPad(const rex::input::X_INPUT_GAMEPAD& p) {
   return {down(X_INPUT_GAMEPAD_BACK), down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
           down(X_INPUT_GAMEPAD_A), down(X_INPUT_GAMEPAD_B), down(X_INPUT_GAMEPAD_X), down(X_INPUT_GAMEPAD_Y),
           down(X_INPUT_GAMEPAD_LEFT_SHOULDER), down(X_INPUT_GAMEPAD_RIGHT_SHOULDER),
-          down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN), down(X_INPUT_GAMEPAD_DPAD_RIGHT),
+          down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN),
+          down(X_INPUT_GAMEPAD_DPAD_LEFT), down(X_INPUT_GAMEPAD_DPAD_RIGHT),
           p.thumb_lx / 32768.f, p.thumb_ly / 32768.f, p.thumb_rx / 32768.f, p.thumb_ry / 32768.f,
           p.left_trigger / 255.f, p.right_trigger / 255.f};
 }

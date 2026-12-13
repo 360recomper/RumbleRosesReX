@@ -7,7 +7,7 @@
 namespace rrxx::freecam {
 struct Pad {
   bool back{}, l3{}, r3{}, a{}, b{}, x{}, y{};
-  bool leftBumper{}, rightBumper{}, up{}, down{}, right{};
+  bool leftBumper{}, rightBumper{}, up{}, down{}, left{}, right{};
   float lx{}, ly{}, rx{}, ry{}, lt{}, rt{};
 };
 
@@ -18,6 +18,7 @@ class Controls {
   bool Frozen() const { return frozen_; }
   bool Hidden() const { return hidden_; }
   bool TakeReset();
+  bool TakeDetach();
   bool TakePhoto();
   int TakeCycle();
   bool AllowTick();
@@ -25,7 +26,7 @@ class Controls {
   void Clear();
 
  private:
-  bool active_{}, frozen_{}, reset_{}, step_{};
+  bool active_{}, frozen_{}, reset_{}, detach_{}, step_{};
   bool hidden_{}, photo_{}, back_{};
   int cycle_{};
   Pad previous_{};

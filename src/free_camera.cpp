@@ -7,10 +7,11 @@
 
 namespace rrxx::freecam {
 void Controls::CancelInput() {
-  reset_ = step_ = photo_ = back_ = false;
+  reset_ = detach_ = step_ = photo_ = back_ = false;
   repeatAt_ = cycle_ = 0;
   // Require release before rearming after an overlay or focus change.
-  previous_ = {.back = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true, .right = true};
+  previous_ = {.back = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true,
+               .up = true, .down = true, .left = true, .right = true};
 }
 
 void Controls::Clear() {
@@ -32,22 +33,26 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
   if (active_) {
     if (pad.x && !previous_.x) reset_ = true;
     if (pad.a && !previous_.a) photo_ = true;
-    if (pad.b && !previous_.b) cycle_ = 1;
-    if (pad.y && !previous_.y) cycle_ = -1;
+    if (pad.down && !previous_.down) detach_ = true;
+    if (pad.left != pad.right) {
+      if (pad.left && !previous_.left) cycle_ = -1;
+      if (pad.right && !previous_.right) cycle_ = 1;
+    }
   } else {
-    reset_ = photo_ = false;
+    reset_ = detach_ = photo_ = false;
     cycle_ = 0;
   }
 
-  if (!pad.right || !frozen_) {
+  if (!pad.up || !frozen_) {
     repeatAt_ = 0;
-  } else if (!previous_.right || (repeatAt_ && nowMs >= repeatAt_)) {
+  } else if (!previous_.up || (repeatAt_ && nowMs >= repeatAt_)) {
     step_ = true;
-    repeatAt_ = nowMs + (previous_.right ? 100 : 350);
+    repeatAt_ = nowMs + (previous_.up ? 100 : 350);
   }
   previous_ = pad;
 }
 
+bool Controls::TakeDetach() { return std::exchange(detach_, false); }
 bool Controls::TakePhoto() { return std::exchange(photo_, false); }
 int Controls::TakeCycle() { return std::exchange(cycle_, 0); }
 
@@ -126,7 +131,7 @@ void Camera::Move(const Pad& pad, float elapsedSeconds, float sceneScale, const 
     const float distance = step / std::max(1.f, Length(velocity));
     for (int i = 0; i < 3; ++i) eye[i] += velocity[i] * distance;
   }
-  if (pad.up != pad.down) fov = std::clamp(fov + (pad.up ? -30 : 30) * dt, 15.f, 100.f);
+  if (pad.y != pad.b) fov = std::clamp(fov + (pad.y ? -30 : 30) * dt, 15.f, 100.f);
 }
 
 void Camera::AimAt(const Vec3& target) {
@@ -185,8 +190,9 @@ void Session::Poll(const Pad& pad, uint64_t nowMs) {
   controls_.Poll(pad, nowMs);
   if (owned && !Active() && !Frozen()) releasing_ = true;
   if (const int cycle = controls_.TakeCycle()) cycle_ = cycle;
-  if (controls_.TakeReset() || wasActive != Active()) {
-    capture_ = Active();
+  const bool reset = controls_.TakeReset() || wasActive != Active();
+  if (reset) capture_ = Active();
+  if (controls_.TakeDetach() || reset) {
     target_ = -1;
     cycle_ = 0;
   }

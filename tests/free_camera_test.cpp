@@ -7,8 +7,8 @@ using namespace rrxx::freecam;
 
 void TestStepping() {
   Controls c;
-  const Pad step{.right = true};
-  c.Poll({.back = true, .right = true}, 0);
+  const Pad step{.up = true};
+  c.Poll({.back = true, .up = true}, 0);
   c.Poll(step, 100);
   assert(c.Frozen() && !c.AllowTick());
   c.Poll({}, 200);
@@ -27,7 +27,7 @@ void TestStepping() {
   c.Poll(step, 5060);
   c.Poll({}, 5070);
   assert(c.AllowTick() && !c.AllowTick());
-  c.Poll({.back = true, .right = true}, 5100);
+  c.Poll({.back = true, .up = true}, 5100);
   c.Poll({}, 5200);
   assert(c.AllowTick() && c.AllowTick() && !c.Frozen());
   c.Poll({.back = true}, 5300);
@@ -58,9 +58,9 @@ void TestCamera() {
   assert(Near(view.eye[1], .375f));
   for (int i = 0; i < 20; ++i) camera.Move({.rx = 1}, .05f, 1);
   assert(Near(view.forward[0], 1));
-  for (int i = 0; i < 60; ++i) camera.Move({.up = true, .ry = 1}, .05f, 1);
+  for (int i = 0; i < 60; ++i) camera.Move({.y = true, .ry = 1}, .05f, 1);
   assert(view.forward[1] > .999f && view.forward[1] < 1 && view.verticalFovDeg == 15);
-  for (int i = 0; i < 90; ++i) camera.Move({.down = true, .ry = -1}, .05f, 1);
+  for (int i = 0; i < 90; ++i) camera.Move({.b = true, .ry = -1}, .05f, 1);
   assert(view.forward[1] < -.999f && view.forward[1] > -1 && view.verticalFovDeg == 100);
   Pose rolled{{1, 2, 3}, {0, 0, -1}, {1, 0, 0}, 45};
   camera.Reset(rolled);
@@ -70,7 +70,7 @@ void TestCamera() {
 
 void TestButtons() {
   Session s;
-  s.Poll({.a = true, .b = true}, 0);
+  s.Poll({.a = true, .right = true}, 0);
   assert(!s.Active() && !s.TakePhoto() && !s.WantsTargets());
   s.Poll({}, 1);
   s.Poll({.r3 = true}, 2);
@@ -86,6 +86,20 @@ void TestButtons() {
   assert(!s.TakePhoto() && !s.AllowTick());
   s.Poll({.l3 = true, .r3 = true}, 9);
   assert(!s.Active() && !s.Hidden() && s.Frozen());
+  s.Poll({}, 10);
+  s.Poll({.r3 = true}, 11);
+  s.SuspendInput();
+  s.SetInputAvailable(true);
+  s.Poll({.up = true, .left = true, .right = true}, 12);
+  assert(!s.WantsTargets() && !s.AllowTick());
+  s.Poll({.right = true}, 13);
+  assert(!s.WantsTargets() && !s.AllowTick());
+  s.Poll({}, 14);
+  s.Poll({.left = true, .right = true}, 15);
+  assert(!s.WantsTargets() && !s.AllowTick());
+  s.Poll({}, 16);
+  s.Poll({.right = true}, 17);
+  assert(s.WantsTargets() && !s.AllowTick());
 }
 
 void TestOrbit() {
@@ -102,17 +116,17 @@ void TestOrbit() {
     return view;
   };
   run({.r3 = true});
-  auto first = run({.b = true});
-  auto turned = run({.b = true, .rx = 1});
+  auto first = run({.right = true});
+  auto turned = run({.right = true, .rx = 1});
   assert(turned.eye != first.eye && turned.forward != first.forward);
   (*t[0])[1] += 2;
   auto moved = run({});
   assert(Near(moved.eye[1], turned.eye[1] + 2));
-  auto next = run({.b = true});
+  auto next = run({.right = true});
   assert(Near(next.eye[0], moved.eye[0] + 3) && next.forward == moved.forward);
-  assert(run({.y = true}).eye == moved.eye);
+  assert(run({.left = true}).eye == moved.eye);
   assert(run({.x = true}).eye == stock.eye && !s.WantsTargets());
-  auto prev = run({.y = true});
+  auto prev = run({.left = true});
   assert(prev.forward[0] > 0 && s.WantsTargets());
   const auto up = run({.rt = 1});
   assert(Near(up.eye[1], prev.eye[1] + .05f) && up.forward == prev.forward);
@@ -123,8 +137,17 @@ void TestOrbit() {
   s.Poll({.back = true}, time++);
   run({});
   assert(s.Frozen());
-  assert(run({.x = true}).eye == stock.eye && !s.WantsTargets() && s.Frozen());
-  run({.b = true});
+  auto zoom = run({.y = true});
+  assert(Near(zoom.verticalFovDeg, 58.5f) && zoom.eye == side.eye);
+  assert(Encode(run({.b = true, .y = true})) == Encode(zoom));
+  auto detached = run({.down = true});
+  assert(Encode(detached) == Encode(zoom) && !s.WantsTargets() && s.Frozen());
+  (*t[3])[0] += 5;
+  assert(Encode(run({})) == Encode(zoom));
+  auto wide = run({.b = true});
+  assert(wide.eye == zoom.eye && Near(wide.verticalFovDeg, 60) && !s.WantsTargets());
+  assert(Encode(run({.x = true})) == Encode(stock) && !s.WantsTargets() && s.Frozen());
+  run({.right = true});
   t = {};
   run({});
   assert(!s.WantsTargets());
@@ -152,7 +175,7 @@ void TestOwnership() {
   assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
   view = stock;
   assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
-  s.Poll({.right = true}, 8);
+  s.Poll({.up = true}, 8);
   assert(s.AllowTick());
   s.Poll(toggle, 9);
   assert(!s.Active() && !s.AllowTick());
@@ -237,7 +260,7 @@ void TestFocusChange() {
       }
       const auto eye = view.eye;
       if (active) assert(eye != stock.eye);
-      s.Poll({.back = true, .right = true, .lx = 1}, 4);
+      s.Poll({.back = true, .up = true, .lx = 1}, 4);
       s.SuspendInput();
       s.Poll({}, 5);
       s.Poll(toggle, 6);
@@ -246,7 +269,7 @@ void TestFocusChange() {
       view = stock;
       assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
       s.SetInputAvailable(true);
-      s.Poll({.back = true, .right = true}, 1000);
+      s.Poll({.back = true, .up = true}, 1000);
       s.Poll({}, 1001);
       assert(s.Active() == active && s.Frozen() == frozen);
       assert(s.AllowTick() == !frozen);
