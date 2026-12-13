@@ -25,7 +25,15 @@ will fail to compile. Copy the real files over the stubs (they live one folder u
 
 ## 2. Game
 
-Put `default.xex` (from your ISO) into `assets\`, then:
+Put the original USA or Japanese `default.xex` from your ISO into `assets\`. Both
+verified releases generate the same guest code. To check a release, export two
+clean source trees into `out/us-src` and `out/jp-src`. Set `RRXX_US_ISO` and
+`RRXX_JP_ISO` locally, then run `dotnet run --project tests/Regional -- stage-real`.
+Run codegen in each copy with the same SDK and manifest. After building, run
+`pwsh -File tests/Regional/japan-runtime.ps1 -Build <build dir>` to compare the
+generated sources and check the original game files.
+
+Build the shared executable:
 
 ```bat
 build\build-game-release.bat . ..\sdk-install ..\game-build codegen

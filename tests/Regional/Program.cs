@@ -27,6 +27,23 @@ try
                 Equal(DiscRegion.Japan, Disc.Identify("F2EAED0952654911835737B87A9D714EBE66329A"));
                 Throws<InvalidDataException>(() => Disc.Identify(new string('0', 40)));
                 break;
+            case "stage-real":
+                using (var us = new Xgd(Image("RRXX_US_ISO")))
+                using (var japan = new Xgd(Image("RRXX_JP_ISO")))
+                {
+                    Equal(DiscRegion.Usa, Disc.Read(us));
+                    Equal(DiscRegion.Japan, Disc.Read(japan));
+                    foreach (var (disc, path) in new[] { (japan, "out/jp-src"), (us, "out/us-src") })
+                    {
+                        var root = Path.Combine(path, "assets");
+                        foreach (var dir in new[] { "out", path, root })
+                            Equal(false, File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint));
+                        Equal(false, Directory.EnumerateFileSystemEntries(root).Any(p => Path.GetFileName(p) != "README.md"));
+                        disc.ExtractAll(root, new Progress<(string, double)>(), CancellationToken.None);
+                        Console.WriteLine("Staged " + path);
+                    }
+                }
+                break;
             case "discs-real":
                 using (var usa = new Xgd(Image("RRXX_US_ISO")))
                 using (var jp = new Xgd(Image("RRXX_JP_ISO")))
