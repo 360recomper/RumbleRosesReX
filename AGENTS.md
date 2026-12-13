@@ -2,6 +2,7 @@
 
 - The user works on this PC during tests. Run one game instance at a time across worktrees, including private desktops. Check for an existing instance before launching. Reuse it when appropriate. Never close the user's game or steal focus. Keep helpers and consoles hidden. Open a visible game window only when the user requests it.
 - Run from `src`. Check remotes. Start upstream PRs from fresh `origin/main` (360recomper), fork work from fjdiazt/main. Keep `AGENTS.md` and `local/` out of upstream PRs.
+- Whenever you change `main` (including merges) or push a PR or an update to one, update the **Fork changelog** in `README.md` on `fjdiazt/RumbleRosesReX` `main`. Add or revise the entry, link the PR when available, and mark pending changes clearly. Keep fork changelog edits out of upstream PRs. Verify the published entry before reporting completion.
 - Use `git worktree add -b feat/rrxx-<name> .worktrees/rrxx-<name> origin/main`. Keep `/.worktrees/` locally excluded. Leave `assets/README.md` in place. Link the installed assets as below. Treat links as read-only, including during cleanup. Unlink junctions without recursion before removing a worktree.
 
 ```powershell
