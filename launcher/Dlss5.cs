@@ -1,0 +1,103 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace RRXXLauncher;
+
+public record GraphicsStatus(int Schema, int Pid, string State, int Width, int Height,
+                             int RequestedNr, long Delivered, long Timeouts);
+public static class Dlss5
+{
+    public static string Root => Path.Combine(Paths.Root, "rrxx-graphics");
+    public static bool Installed => File.Exists(Path.Combine(Root, "manifest.txt"));
+    public static bool HasModel(bool fp16) =>
+        File.Exists(Path.Combine(Root, "models", fp16 ? "fp16" : "", "nvngx_dlssnr.dll"));
+
+    static bool Marker(string value)
+    {
+        try { return NativeRenderer.ExeHasMarker(Paths.GameExe, Encoding.ASCII.GetBytes(value)); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+    public static bool Available => Marker("RRXX_GRAPHICS_V1");
+    public static bool TestBuild => Marker("RRXX_GRAPHICS_TEST_ONLY");
+    public static string? Pin => typeof(Dlss5).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "GraphicsPackageSha256")?.Value;
+
+    public static void SaveGraphics(Toml t, string temporal, bool nr, string nativeMode, double sharpness)
+    {
+        if (temporal is not ("off" or "dlaa") || nativeMode is not ("auto" or "fsr" or "bilinear")
+            || !double.IsFinite(sharpness) || sharpness < 0 || sharpness > 2)
+            throw new ArgumentException("Unsupported graphics setting.");
+        if (nativeMode == "fsr" && temporal != "off")
+            throw new ArgumentException("Choose Auto or Bilinear for DLAA.");
+        t.SetStr("rrxx_native_upscale", nativeMode);
+        t.Set("rrxx_native_sharpness", sharpness.ToString("0.0###", CultureInfo.InvariantCulture));
+        t.SetStr("rrxx_temporal", temporal);
+        t.Set("rrxx_dlss5", temporal == "dlaa" && nr);
+    }
+
+    public static GraphicsStatus? ReadStatus(string path)
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<GraphicsStatus>(File.ReadAllText(path),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            return s is { Schema: 1, Pid: > 0, Width: > 0, Height: > 0, State: not null } &&
+                Path.GetFileName(Path.GetDirectoryName(path))!.StartsWith($"{s.Pid}-") ? s : null;
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static string LastRun()
+    {
+        try
+        {
+            var dir = new DirectoryInfo(Path.Combine(Root,"sessions"));
+            var last = dir.EnumerateDirectories().MaxBy(d => d.CreationTimeUtc);
+            if (last != null && ReadStatus(Path.Combine(last.FullName, "status.json")) is { } s)
+                return $"Last session {s.State} · {s.Width}×{s.Height} · {s.Delivered} frames · {s.Timeouts} timeouts";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return "No verified session yet.";
+    }
+
+    public static async Task<int> RunSetup(string package, string? fp16, string? signed, string? localFiles,
+        IProgress<string> log, CancellationToken ct)
+    {
+        if (!Available || Pin is not { Length: 64 } pin) throw new InvalidOperationException("Matching package unavailable.");
+        if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
+        using var archive = File.OpenRead(package);
+        if (!Convert.ToHexString(await SHA256.HashDataAsync(archive, ct)).Equals(pin, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("This graphics package does not match the launcher.");
+        var script = Path.Combine(Path.GetTempPath(), $"rrxx-{Guid.NewGuid():N}.ps1");
+        try
+        {
+            using (var input = typeof(Dlss5).Assembly.GetManifestResourceStream("Graphics.Setup")!)
+            using (var output = new FileStream(script, FileMode.CreateNew))
+                await input.CopyToAsync(output, ct);
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-File", script,
+                "-Package", package, "-ExpectedSha256", pin, "-Destination", Root, "-NoPause" })
+                psi.ArgumentList.Add(arg);
+            foreach (var (name,path) in new[] { ("-Fp16",fp16), ("-Signed",signed), ("-LocalFiles",localFiles) })
+                if (!string.IsNullOrEmpty(path)) { psi.ArgumentList.Add(name); psi.ArgumentList.Add(path); }
+            ct.ThrowIfCancellationRequested();
+            using var child = Process.Start(psi) ?? throw new IOException("Setup failed to start.");
+            using var cancel = ct.Register(() => { try { child.Kill(true); } catch (InvalidOperationException) { } });
+            var error = child.StandardError.ReadToEndAsync();
+            while (await child.StandardOutput.ReadLineAsync() is { } line) log.Report(line);
+            await child.WaitForExitAsync();
+            ct.ThrowIfCancellationRequested();
+            if (child.ExitCode != 0) throw new IOException(await error);
+            return child.ExitCode;
+        }
+        finally { File.Delete(script); }
+    }
+}

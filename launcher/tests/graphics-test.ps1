@@ -1,0 +1,33 @@
+$ErrorActionPreference='Stop'
+$lab=Join-Path (Resolve-Path "$PSScriptRoot/../..") "out/graphics/settings-test"
+New-Item -ItemType Directory -Force $lab | Out-Null
+@'
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework>
+<SelfContained>true</SelfContained><RuntimeIdentifier>win-x64</RuntimeIdentifier><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><ProjectReference Include="../../../launcher/RRXXLauncher.csproj" /></ItemGroup></Project>
+'@ | Set-Content "$lab/test.csproj"
+@'
+using RRXXLauncher;
+using System.Globalization;
+CultureInfo.CurrentCulture=new CultureInfo("fr-FR");
+void Check(bool ok,string why) { if(!ok) throw new Exception(why); }
+Directory.CreateDirectory(Paths.Game);
+File.WriteAllText(Paths.Toml,"present_effect = \"fsr3\"\nunknown = 43\n");
+var t=new Toml();
+Check(t.GetStr("rrxx_temporal","off")=="off","defaults");
+Dlss5.SaveGraphics(t,"dlaa",true,"auto",1.5);
+t.Save();
+t=new Toml();
+Check(t.GetBool("rrxx_dlss5",false) && t.Get("rrxx_native_sharpness")=="1.5","roundtrip");
+Dlss5.SaveGraphics(t,"off",true,"bilinear",1);
+t.Save();
+t=new Toml();
+Check(t.Get("present_effect")=="fsr3" && t.Get("unknown")=="43","preserve");
+Check(!t.GetBool("rrxx_dlss5",true),"off clears NR");
+Check(Dlss5.ReadStatus(Paths.Toml)==null,"bad status");
+Check(!Dlss5.Available,"old binary");
+Console.WriteLine("graphics settings OK");
+'@ | Set-Content "$lab/Program.cs"
+dotnet run --project "$lab/test.csproj" -c Release
+if ($LASTEXITCODE) {throw 'settings test failed'}
