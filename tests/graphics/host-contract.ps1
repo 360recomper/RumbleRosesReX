@@ -6,5 +6,7 @@ foreach ($pattern in 'GetNamedPipeClientProcessId','GetAdapterLuid','if \(FAILED
   if ($text -notmatch $pattern) {throw "Missing contract $pattern"}
 }
 $ipc=Get-Content "$FeedRoot/src/feed_ipc.h" -Raw
-if ($ipc -notmatch 'FEED_IPC_VERSION\s+0x5252000B') { throw 'Stock version accepted' }
+if ($ipc -notmatch 'FEED_IPC_VERSION\s+0x5252000C') { throw 'Stock version accepted' }
+if (!$ipc.Contains('RRXXTuning tuning;') -or !$text.Contains('RRXXTuneV1') -or
+    !$text.Contains('!tune(&fm.tuning)')) { throw 'Missing live tuning contract' }
 'Host source contract OK'

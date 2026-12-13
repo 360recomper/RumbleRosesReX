@@ -1,5 +1,5 @@
 diff --git a/host/dlss5-feed-host64.cpp b/host/dlss5-feed-host64.cpp
-index 2b8c618..7a89ec2 100644
+index 2b8c618..5b500ef 100644
 --- a/host/dlss5-feed-host64.cpp
 +++ b/host/dlss5-feed-host64.cpp
 @@ -1049,9 +1049,9 @@ static UINT64 EndCommands()
@@ -35,7 +35,7 @@ index 2b8c618..7a89ec2 100644
 +    const char *client_name = hello.client_kind == FEED_CLIENT_RRXX ? "RRXX D3D12" : hello.client_kind == FEED_CLIENT_GL     ? "OpenGL"
                              : hello.client_kind == FEED_CLIENT_VULKAN ? "Vulkan"
                              : "D3D11";
-@@ -3677,25 +3683,7 @@ static int Serve(DWORD game_pid)
+@@ -3677,25 +3683,15 @@ static int Serve(DWORD game_pid)
                  }
              }
 -            // No feature yet: release the game's wait and take the next frame. The pump
@@ -45,12 +45,18 @@ index 2b8c618..7a89ec2 100644
 -            // left the window unpumped for as long as the feature was missing, and
 -            // Windows ghosts it as "Not Responding" within seconds while the game runs on.
 -            if (h.feature == nullptr && !transport_only)
--            {
++            // Apply on the NGX thread before evaluating this frame.
++            if (!transport_only)
+             {
 -                h.fence_out->Signal(fm.n);
 -                PumpPresent();
 -                if (g_device_removed) break;
 -                continue;
--            }
++                using Tune = bool (*)(const RRXXTuning*);
++                static auto tune = reinterpret_cast<Tune>(
++                    GetProcAddress(GetModuleHandleA(g_opti.path), "RRXXTuneV1"));
++                if (!tune || !tune(&fm.tuning)) { failed_frame = true; break; }
+             }
 -
 -            // Order the evaluate behind the game's input copies on the GPU timeline and
 -            // move on. This used to block the CPU on the same value first, which
@@ -64,7 +70,7 @@ index 2b8c618..7a89ec2 100644
 +            if (FAILED(h.queue->Wait(h.fence_in, fm.n))) { failed_frame = true; break; }
 
              bool done = false;
-@@ -3713,6 +3701,5 @@ static int Serve(DWORD game_pid)
+@@ -3713,6 +3709,5 @@ static int Serve(DWORD game_pid)
                      D3D12_BOX box = { 0, 0, 0, h.width / 2, h.height, 1 };
                      h.list->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
 -                    EndCommands();
@@ -72,14 +78,14 @@ index 2b8c618..7a89ec2 100644
 +                    done = EndCommands() != 0;
                  }
              }
-@@ -3741,5 +3728,5 @@ static int Serve(DWORD game_pid)
+@@ -3741,5 +3736,5 @@ static int Serve(DWORD game_pid)
              if (done)
              {
 -                h.queue->Signal(h.fence_out, fm.n);
 +                if (FAILED(h.queue->Signal(h.fence_out, fm.n))) { failed_frame = true; break; }
                  if (!transport_only && !outcome_logged && ++outcome_frames >= 300)
                  {
-@@ -3784,6 +3771,7 @@ static int Serve(DWORD game_pid)
+@@ -3784,6 +3779,7 @@ static int Serve(DWORD game_pid)
              else
              {
 -                h.fence_out->Signal(fm.n);     // CPU-signal so the game never hangs on us
@@ -89,7 +95,7 @@ index 2b8c618..7a89ec2 100644
 +                break;
              }
 
-@@ -3877,5 +3865,5 @@ static int Serve(DWORD game_pid)
+@@ -3877,5 +3873,5 @@ static int Serve(DWORD game_pid)
      if (h.fence_out != nullptr) h.fence_out->Signal(UINT64_MAX);
      Log("[host] pending game fence waits released; exiting%s", g_device_removed ? " (device removed)" : "");
 -    return g_device_removed ? 3 : 0;
@@ -97,20 +103,27 @@ index 2b8c618..7a89ec2 100644
  }
 
 diff --git a/src/feed_ipc.h b/src/feed_ipc.h
-index 51cdbe5..9e5d621 100644
+index 51cdbe5..98fe22b 100644
 --- a/src/feed_ipc.h
 +++ b/src/feed_ipc.h
-@@ -71,5 +71,5 @@
+@@ -71,5 +71,6 @@
 
  #define FEED_IPC_MAGIC   0x35534C44u  // 'DLS5'
 -#define FEED_IPC_VERSION 11u
-+#define FEED_IPC_VERSION 0x5252000Bu
++#include "rrxx_tuning.h"
++#define FEED_IPC_VERSION 0x5252000Cu
 
  // Version 11 added FeedFrameMsg::settle_evals (experimentHold): how many extra evaluates of the
-@@ -130,5 +130,5 @@ static inline const char *FeedSlotName(int slot)
+@@ -130,5 +131,5 @@ static inline const char *FeedSlotName(int slot)
  }
 
 -enum FeedClientKind { FEED_CLIENT_D3D11 = 0, FEED_CLIENT_GL = 1, FEED_CLIENT_VULKAN = 2 };
 +enum FeedClientKind { FEED_CLIENT_D3D11 = 0, FEED_CLIENT_GL = 1, FEED_CLIENT_VULKAN = 2, FEED_CLIENT_RRXX = 3 };
 
  // True for every client whose API cannot hand D3D12 an importable texture, so the
+@@ -222,4 +223,5 @@ struct FeedCastMsg      // game -> host ('C'), v10+: the cast panel's state, on
+ struct FeedFrameMsg     // game -> host, per frame
+ {
++    RRXXTuning tuning;
+     uint64_t n;                  // fence value for this frame
+     uint32_t reset;              // 1 = reset temporal history

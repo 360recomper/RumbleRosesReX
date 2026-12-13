@@ -6,11 +6,13 @@ using namespace rrxx::graphics;
 int main() {
     static_assert(!allowClient);
     beforeOverlay(2560,1440,[]() -> bool { std::abort(); });
-    uint32_t mode = 99;
-    bool nr = true;
+    Request actual;
+    if (RRXXGetGraphicsRequest(1,&actual) || RRXXGetGraphicsRequest(2,nullptr)) return 1;
     for (Request next : {Request{}, Request{Mode::Dlaa,false}, Request{Mode::Dlaa,true}, Request{}}) {
+        next.tuning.tone = 17;
         updateRequest(next);
-        if (!RRXXGetGraphicsRequest(1,&mode,&nr) || mode != uint32_t(next.mode) || nr != next.nr) return 1;
+        if (!RRXXGetGraphicsRequest(2,&actual) || actual.mode != next.mode || actual.nr != next.nr ||
+            actual.tuning.tone != 17) return 1;
     }
     assert(!qualified({0x10de,0x2684,true},{Mode::Dlaa,Model::Fp16,"FP16"},2560,1440));
     assert(!startClient(L"missing", {}, true));

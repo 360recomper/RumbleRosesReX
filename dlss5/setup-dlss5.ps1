@@ -150,7 +150,7 @@ try {
   New-Item -ItemType Directory -Path $D,$Host64,"$payload/models/fp16" -Force | Out-Null
   if ((Expand-Entries $Package 'manifest.json' "$work/manifest.json") -ne 1) {throw 'Missing or duplicate manifest'}
   $manifest=Get-Content -LiteralPath "$work/manifest.json" -Raw | ConvertFrom-Json
-  if ($manifest.schema -ne 1 -or $manifest.protocol -ne '5252000B' -or
+  if ($manifest.schema -ne 1 -or $manifest.protocol -ne '5252000C' -or
       $manifest.game -ne (Sha256 "$parent/game/rumble_roses_xx.exe")) {throw 'Incompatible game build'}
   [IO.File]::WriteAllText("$payload/game.sha256",$manifest.game.ToUpperInvariant())
   foreach ($file in 'rrxx_graphics.addon64','ReShade.template.ini','ReShadePreset.ini','dlss5-feed-host64.exe') {
@@ -192,7 +192,12 @@ $feed = $P['DLSS5-Feeder-1.19.0.zip']
 $sh = Join-Path $D 'shaders\Shaders'; $tx = Join-Path $D 'shaders\Textures'
 
 $opti = $P['OptiScaler-NR-v0.8.92.zip']
-if ((Expand-Entries $opti 'OptiScaler.dll' (Join-Path $Host64 'winmm.dll')) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
+$runtime = Join-Path $Host64 'winmm.dll'
+if ($manifest.files.'OptiScaler-RRXX.dll') {
+  # Only the private tuning build contains a locally compiled OptiScaler.
+  if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
+      (Sha256 $runtime) -ne $manifest.files.'OptiScaler-RRXX.dll') {throw 'Tuning runtime mismatch'}
+} elseif ((Expand-Entries $opti 'OptiScaler.dll' $runtime) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
 if ((Expand-Entries $opti 'OptiScaler.ini' (Join-Path $Host64 'OptiScaler.ini')) -ne 1) { throw 'OptiScaler zip: OptiScaler.ini missing' }
 $od = Join-Path $Host64 'OptiScaler'
 if ((Expand-Entries $opti '' $od -Tree -TreeRoot 'OptiScaler/') -lt 1) { throw 'OptiScaler folder missing' }
@@ -202,7 +207,7 @@ Expand-Entries $opti 'LICENSE' (Join-Path $D 'licenses\OptiScaler-GPL-3.0.txt') 
 $ini = [Collections.Generic.List[string]](Get-Content (Join-Path $Host64 'OptiScaler.ini'))
 foreach ($k in @(@('Upscalers','Dx12Upscaler','dlss'), @('Menu','Scale','1.0'), @('FrameGen','Enabled','false'), @('FrameGen','FGInput','nofg'), @('Log','LogToFile','true'), @('Log','LogLevel','2'),
                  @('DlssNr','Enabled','false'), @('DlssNr','RunBeforeSR','true'), @('DlssNr','Passes','1'),
-                 @('DlssNr','TransferStrength','1.5'), @('DlssNr','WorkingScale','0.5'))) { Set-IniKey $ini $k[0] $k[1] $k[2] }
+                 @('DlssNr','TransferStrength','0.8'), @('DlssNr','WorkingScale','0.5'))) { Set-IniKey $ini $k[0] $k[1] $k[2] }
 Set-Content -Encoding ascii (Join-Path $Host64 'OptiScaler.ini') $ini
 
 Copy-Item $P['nvngx_dlss.dll'] (Join-Path $Host64 'nvngx_dlss.dll') -Force

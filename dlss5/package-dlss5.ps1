@@ -13,7 +13,7 @@ function Check-Binary($file,$tag,[switch]$Peer) {
     if (!$text.StartsWith('MZ') -or !$text.Contains($tag) -or $text.Contains('RRXX_GRAPHICS_TEST_ONLY')) {
         throw "Unmatched or test binary $file"
     }
-    if ($Peer -and !$text.Contains([string][char]11+[char]0+'RR')) {throw "Wrong Feeder protocol $file"}
+    if ($Peer -and !$text.Contains([string][char]12+[char]0+'RR')) {throw "Wrong Feeder protocol $file"}
 }
 Check-Binary $game 'RRXX_GRAPHICS_V1'
 Check-Binary $Client 'RRXX graphics' -Peer
@@ -27,7 +27,7 @@ $files=[ordered]@{
   'Feeder-MIT.txt'="$feedRoot/LICENSE"
   'NVIDIA-SDK.txt'=$SdkLicense
 }
-$manifest=[ordered]@{schema=1; protocol='5252000B'; game=(Get-FileHash -LiteralPath $game).Hash; files=@{}}
+$manifest=[ordered]@{schema=1; protocol='5252000C'; game=(Get-FileHash -LiteralPath $game).Hash; files=@{}}
 foreach($key in $files.Keys){$manifest.files[$key]=(Get-FileHash -LiteralPath $files[$key]).Hash}
 $notice=[IO.File]::ReadAllText("$feedRoot/LICENSE") -replace '(?s)Copyright .*?Permission is hereby',"Copyright (C) 2021 Patrick Mours`r`n`r`nPermission is hereby"
 function Write-Entry($name,$value) {

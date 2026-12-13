@@ -38,6 +38,7 @@ struct Session {
     std::atomic_bool verified{};
     std::atomic_uint64_t delivered{}, submitted{}, misses{};
     FeedFrameMsg message{};
+    bool rebuilding{};
     std::chrono::steady_clock::time_point sent;
     std::thread worker;
     bool transport{};
@@ -141,6 +142,11 @@ struct Session {
             if (WaitForSingleObject(wake,100) != WAIT_OBJECT_0) continue;
             if (stop) break;
             const auto frame = message;
+            if (rebuilding) {
+                warm = false;
+                startup = {};
+                deadline = GetTickCount64()+60000;
+            }
             if (!host.submit(frame)) break;
             submitted = frame.n;
             if (!warm) {
@@ -152,11 +158,11 @@ struct Session {
                 CloseHandle(event);
                 if (!ok || !completed(frame.n,out->GetCompletedValue(),host.alive())) break;
                 warm = startup.sample(std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now()-sent).count());
+                    std::chrono::steady_clock::now()-sent).count(),verified);
                 SetEvent(done);
             }
             // Only one packet can be outstanding. The render thread checks the GPU fence separately.
-            if (frame.n == 2 || frame.n%300 == 0) {
+            if (frame.n == 2 || frame.n%300 == 0 || (!verified && frame.n%60 == 0)) {
                 if (!verified) {
                     std::ifstream f(dir/"OptiScaler.log");
                     std::string log{std::istreambuf_iterator<char>(f),{}};
@@ -169,7 +175,7 @@ struct Session {
         if (!stop) status("HostLost");
     }
 
-    void process(const FrameView& f) {
+    void process(const FrameView& f, const RRXXTuning& tuning) {
         if (!ready || failed) return;
         auto& t = timeline;
         auto finish = [&] {
@@ -196,13 +202,17 @@ struct Session {
         copy(f.motion,U::shader_resource,FEED_MV);
         f.queue->flush_immediate_command_list();
         auto queue = reinterpret_cast<ID3D12CommandQueue*>(f.queue->get_native());
-        bool warming = !warm;
+        // Rebuilding an NGX profile can take several frames. Discard the transition output.
+        rebuilding = rebuildProfile(message.tuning,tuning,neural);
+        if (rebuilding) strikes = 0;
+        bool warming = rebuilding || !warm;
         if (FAILED(queue->Signal(in.Get(),t.sequence)) ||
             (!warming && FAILED(out->SetEventOnCompletion(t.sequence,done)))) { failed = true; return; }
         sent = start;
         message = {};
+        message.tuning = tuning;
         message.n = t.sequence;
-        message.reset = t.reset;
+        message.reset = t.reset || rebuilding;
         SetEvent(wake);
         if (warming) return;
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -270,27 +280,26 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     if (dev->get_api() != device_api::d3d12) return;
     static auto read = reinterpret_cast<bool(*)(PresentInfoV1*)>(
         GetProcAddress(GetModuleHandleW(nullptr),"RRXXGetPresentInfo"));
-    static auto settings = reinterpret_cast<bool(*)(uint32_t,uint32_t*,bool*)>(
+    static auto settings = reinterpret_cast<bool(*)(uint32_t,Request*)>(
         GetProcAddress(GetModuleHandleW(nullptr),"RRXXGetGraphicsRequest"));
     PresentInfoV1 p{};
     auto back = dev->get_resource_from_view(rtv);
     auto desc = dev->get_resource_desc(back);
-    uint32_t mode{};
-    bool nr{};
-    if (!read || !settings || !read(&p) || !settings(1,&mode,&nr) ||
+    Request req{};
+    if (!read || !settings || !read(&p) || !settings(2,&req) || !req.tuning.valid() ||
         desc.texture.format != format::b8g8r8a8_unorm) return;
     // A dialog can already be open when a resized runtime first presents.
     const bool fits = eligible(p,desc.texture.width,desc.texture.height,0);
     if (!active) {
         if (!fits) {
-            state = mode ? "Match render size to output for DLAA." : "Stock";
+            state = req.mode != Mode::Off ? "Match render size to output for DLAA." : "Stock";
             return;
         }
         reshade::log::message(reshade::log::level::info,"RRXX native D3D12 frame eligible");
         active = rt;
     }
     if (p.frame <= last) return;
-    const bool changed = live.select({Mode(mode),nr});
+    const bool changed = live.select(req);
     last = p.frame;
     // Retire before checking guides. Off and a switch to FSR must also stop the helper.
     if (current && (changed || current->stop || current->failed || !fits ||
@@ -331,10 +340,10 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
             current = new Session(sessionPath(),device,requested,p.width,p.height);
         }
         auto prior = current->delivered.load();
-        current->process({rt->get_command_queue(),list,back,depth,motion,p.frame});
+        current->process({rt->get_command_queue(),list,back,depth,motion,p.frame},requested.tuning);
         state = current->delivered == prior ? (prior ? "Stock (frame skipped)" : "Stock (warming up)") :
                 current->transport ? "Transport test" : current->neural ? "DLAA + DLSS 5 active" :
-                nr ? "DLAA active (DLSS 5 unavailable)" : "DLAA active";
+                req.nr ? "DLAA active (DLSS 5 unavailable)" : "DLAA active";
     } catch (...) {
         if (current) current->failed = true;
         live.disabled = true;

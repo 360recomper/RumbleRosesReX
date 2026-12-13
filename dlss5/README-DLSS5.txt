@@ -13,6 +13,18 @@ to switch live between Off, DLAA and DLAA + DLSS 5. The optional client
 loads at native startup when installed, including when Temporal is Off.
 The helper starts only when needed. Switching uses stock frames while a
 fresh helper warms up. Check the status under Temporal before comparing.
+With DLAA enabled, F4 offers a model preset and RCAS sharpness. With
+DLSS 5 also enabled, adjust Strength to mix the model's changes into the
+image. 100% applies the full change. Higher values amplify it. Colour
+controls hue transfer. Skin protection halves the lighting and colour
+changes on skin-like colours. It can also affect warm scenery.
+
+Intensity, Tone, Detail and Skin detail tune the model itself. Release the
+slider to apply. The picture may briefly revert to stock while the model
+warms up. Model resolution affects neural rendering only. Higher values
+cost more GPU time. If the helper times out, reduce model resolution and
+cycle Temporal through Off to retry. Reset restores the visible tuning
+controls and keeps Temporal enabled.
 Render resolution changes still need a restart. Background blur changes
 live and defaults to Off unless explicitly enabled. Direct game launches
 use the same TOML. Temporal defaults to Off.

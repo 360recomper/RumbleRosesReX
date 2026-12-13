@@ -11,6 +11,7 @@ int wmain(int argc, wchar_t** argv) {
     assert(completed(7,7,true));
     assert(!qualified({0x10de,0x2684,true},{Mode::Dlaa,Model::Fp16,""},2560,1440));
     assert(!validPeer(11,{1,0},{1,0}));
+    assert(!validPeer(0x5252000Bu,{1,0},{1,0}));
     assert(!validPeer(FEED_IPC_VERSION,{1,0},{2,0}));
     assert(validPeer(FEED_IPC_VERSION,{2,1},{2,1}));
     Host h;

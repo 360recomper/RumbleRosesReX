@@ -82,11 +82,10 @@ extern "C" __declspec(dllexport) bool RRXXGetPresentInfo(PresentInfoV1* out) {
     *out = info;
     return info.frame != 0;
 }
-extern "C" __declspec(dllexport) bool RRXXGetGraphicsRequest(uint32_t version, uint32_t* mode, bool* nr) {
-    if (version != 1 || !mode || !nr) return false;
+extern "C" __declspec(dllexport) bool RRXXGetGraphicsRequest(uint32_t version, Request* out) {
+    if (version != 2 || !out) return false;
     std::lock_guard guard(mutex);
-    *mode = static_cast<uint32_t>(settings.mode);
-    *nr = settings.nr;
+    *out = settings;
     return true;
 }
 

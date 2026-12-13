@@ -3112,7 +3112,7 @@ index 4ede107..968c1bd 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,348 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,402 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3280,6 +3280,60 @@ index 4ede107..968c1bd 100644
 +      ImGui::TextDisabled("%s", !installed ? "Install graphics components in the launcher." :
 +          !status ? "Graphics client unavailable. Check setup." :
 +          scale == "fsr" ? "Select Auto or Bilinear to enable DLAA." : status());
++      if (aa && installed && status && scale != "fsr" && rex::cvar::GetFlagInfo("rrxx_nr_strength")) {
++        auto slider = [&](const char* label, const char* key, int limit, bool rebuild = false) {
++          int value = std::atoi(rex::cvar::GetFlagByName(key).c_str());
++          ImGui::PushID(key);
++          ImGui::TextUnformatted(label);
++          ImGui::SameLine(value_x);
++          ImGui::SetNextItemWidth(230.0f);
++          // NGX rebuilds a model profile. Commit those sliders once on release.
++          auto* storage = ImGui::GetStateStorage();
++          const auto id = ImGui::GetID("pending");
++          if (rebuild && storage->GetInt(id, -1) >= 0) value = storage->GetInt(id);
++          bool changed = ImGui::SliderInt("##percent", &value, 0, limit, "%d%%", ImGuiSliderFlags_AlwaysClamp);
++          if (changed && !rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++          if (ImGui::IsItemDeactivatedAfterEdit()) {
++            if (rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++            rex::cvar::SaveConfig(config_path_);
++          }
++          if (rebuild) storage->SetInt(id, ImGui::IsItemActive() ? value : -1);
++          ImGui::PopID();
++        };
++        combo("DLAA model preset", "rrxx_nr_preset",
++              {{"Auto",0},{"J",10},{"K",11},{"L",12},{"M",13}});
++        slider("DLAA sharpness", "rrxx_nr_sharpness", 100);
++        if (nr) {
++          ImGui::Separator();
++          ImGui::TextUnformatted("DLSS 5");
++          combo("Style", "rrxx_nr_style", {{"Standard",0},{"Natural",1},{"Cinematic",2}});
++          slider("Strength", "rrxx_nr_strength", 200);
++          slider("Intensity", "rrxx_nr_intensity", 200, true);
++          slider("Tone", "rrxx_nr_tone", 200, true);
++          slider("Detail", "rrxx_nr_detail", 200, true);
++          slider("Skin detail", "rrxx_nr_skin", 200, true);
++          slider("Colour", "rrxx_nr_colour", 100);
++          checkbox("Skin protection", "rrxx_nr_protect");
++          ImGui::SameLine();
++          ImGui::TextDisabled("Halves changes on skin-like colours");
++          combo("Model resolution", "rrxx_nr_scale",
++                {{"25%",25},{"50%",50},{"67%",67},{"75%",75},{"100%",100}});
++        }
++        if (ImGui::SmallButton(nr ? "Reset DLAA and DLSS 5 defaults" : "Reset DLAA defaults")) {
++          auto reset = [](const char* name) {
++            if (auto* flag = rex::cvar::GetFlagInfo(name))
++              rex::cvar::SetFlagByName(name, flag->default_value);
++          };
++          reset("rrxx_nr_preset");
++          reset("rrxx_nr_sharpness");
++          if (nr)
++            for (auto name : {"rrxx_nr_style","rrxx_nr_strength","rrxx_nr_intensity","rrxx_nr_tone",
++                              "rrxx_nr_detail","rrxx_nr_skin","rrxx_nr_colour","rrxx_nr_protect","rrxx_nr_scale"})
++              reset(name);
++          rex::cvar::SaveConfig(config_path_);
++        }
++        ImGui::Separator();
++      }
 +    }
 +#endif
 +  }

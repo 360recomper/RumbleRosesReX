@@ -3,17 +3,24 @@
 #include <string_view>
 
 namespace rrxx::graphics {
+inline bool rebuildProfile(const RRXXTuning& a, const RRXXTuning& b, bool neural) {
+    return a.preset != b.preset || (neural && (a.scale != b.scale || a.style != b.style ||
+           a.skin != b.skin || a.detail != b.detail || a.tone != b.tone || a.intensity != b.intensity));
+}
 struct LiveMode {
     Request selected{};
     bool fallback{}, disabled{};
     bool select(Request next) {
-        if (selected.mode == next.mode && selected.nr == next.nr) return false;
+        if (selected.mode == next.mode && selected.nr == next.nr) {
+            selected.tuning = next.tuning;
+            return false;
+        }
         selected = next;
         fallback = disabled = false;
         return true;
     }
     Request effective() const {
-        return disabled ? Request{} : Request{selected.mode,selected.nr && !fallback};
+        return disabled ? Request{} : Request{selected.mode,selected.nr && !fallback,selected.tuning};
     }
     void fail(bool neural) {
         if (neural && !fallback) fallback = true;
@@ -23,10 +30,11 @@ struct LiveMode {
 inline bool outputReady(bool transport, bool verified) { return transport || verified; }
 struct Warmup {
     unsigned fast{};
-    bool sample(int64_t ms) {
+    bool sample(int64_t ms, bool verified = true) {
         // First evaluations can be fast for a short burst while the host is still starting.
         constexpr unsigned stable = 30;
-        if (fast < stable) fast = ms <= 12 ? fast+1 : 0;
+        if (!verified) fast = 0;
+        else if (fast < stable) fast = ms <= 12 ? fast+1 : 0;
         return fast == stable;
     }
 };

@@ -2,11 +2,12 @@
 #include <filesystem>
 #include <string>
 #include <cstdint>
+#include "rrxx_tuning.h"
 
 namespace rrxx::graphics {
 enum class Mode : uint32_t { Off, Dlaa };
 enum class Model { None, Fp16, Signed };
-struct Request { Mode mode{}; bool nr{}; };
+struct Request { Mode mode{}; bool nr{}; RRXXTuning tuning{}; };
 struct Adapter { uint32_t vendor, device; bool capable; };
 struct Inventory { bool base{}, fp16{}, signedModel{}; std::string signedDigest; };
 struct Choice { Mode mode; Model model; const char* reason; };
