@@ -38,6 +38,11 @@ bool SvrCpuName(char* name, uint32_t size, uint32_t& logical);  // native/src/na
 
 REXCVAR_DECLARE(std::string, gpu_backend);
 REXCVAR_DECLARE(bool, pause_on_focus_loss);
+#ifdef RRXX_GRAPHICS
+#include "graphics/bootstrap.h"
+REXCVAR_DECLARE(std::string, rrxx_temporal);
+REXCVAR_DECLARE(bool, rrxx_dlss5);
+#endif
 // Native renderer switch (rumble_roses_xx_flags.cpp, RR-NR-4).
 REXCVAR_DECLARE(std::string, rrxx_renderer);
 REXCVAR_DECLARE(std::string, rrxx_test_config);
@@ -136,6 +141,14 @@ class RumbleRosesXxApp : public rex::ReXApp {
                   REXCVAR_GET(rrxx_renderer));
     }
     LatchRenderer();
+#ifdef RRXX_GRAPHICS
+    if (g_rrxx_native && REXCVAR_GET(rrxx_temporal) == "dlaa") {
+      auto root = rex::filesystem::GetExecutableFolder().parent_path() / "rrxx-graphics";
+      const bool loaded = rrxx::graphics::startClient(
+          root, {rrxx::graphics::Mode::Dlaa, REXCVAR_GET(rrxx_dlss5)}, true);
+      REXLOG_INFO("RRXX graphics client {}", loaded ? "loaded" : "unavailable, using stock");
+    }
+#endif
 #if defined(RRXX_NATIVE_HOOKS)
     if (g_rrxx_native) {
       // Native renderer: the Xenos plugin's null backend (SDK patch 0036) keeps the game's D3D

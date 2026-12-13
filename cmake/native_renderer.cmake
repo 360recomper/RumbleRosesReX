@@ -132,6 +132,21 @@ function(rrxx_add_native_renderer target)
     # SVR_NATIVE_RENDERER selects SvR's observe-the-game's-D3D design in the re:Blue sources;
     # RRXX_NATIVE_RENDERER picks RR's device / resource layouts inside it (gpu/d3d.h).
     target_compile_definitions(${target} PRIVATE REBLUE_D3D12=1 SVR_NATIVE_RENDERER=1 RRXX_NATIVE_HOOKS=1)
+    option(RRXX_GRAPHICS "Build optional RRXX graphics client" OFF)
+    option(RRXX_GRAPHICS_TEST_MODES "Permit unqualified graphics combinations" OFF)
+    if(RRXX_GRAPHICS)
+        set(RRXX_FEEDER_ROOT "" CACHE PATH "Patched DLSS5-Feeder 1.19.0 tree")
+        target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS=1)
+        target_sources(${target} PRIVATE src/graphics/bootstrap.cpp src/graphics/policy.cpp)
+        add_library(rrxx_graphics MODULE src/graphics/addon.cpp src/graphics/policy.cpp)
+        set_target_properties(rrxx_graphics PROPERTIES PREFIX "" SUFFIX ".addon64")
+        target_include_directories(rrxx_graphics PRIVATE
+            "${RRXX_FEEDER_ROOT}/external/reshade/include" "${RRXX_FEEDER_ROOT}/src")
+        if(RRXX_GRAPHICS_TEST_MODES)
+            target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
+            target_compile_definitions(rrxx_graphics PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
+        endif()
+    endif()
     target_link_libraries(${target} PRIVATE d3d12 dxgi dwmapi rrxx_dxcompiler rex::o1heap)
     # RR's addresses for the D3D functions re:Blue's hooks name, then the run-time gate.
     set(RRXX_HOOKED_SOURCES ${RRXX_NATIVE_SOURCES})

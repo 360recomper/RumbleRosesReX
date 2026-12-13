@@ -6,6 +6,12 @@ REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d
 
 // Native renderer switch (RR-NR-4; read once in RumbleRosesXxApp::LatchRenderer, rumble_roses_xx_app.h).
 // RR-NR-12: native is the default (user 2026-11-08); emulated = fallback (launcher, exit-3 restart).
+#ifdef RRXX_GRAPHICS
+REXCVAR_DEFINE_STRING(rrxx_temporal, "off", "Native", "Temporal processing (restart required)")
+    .allowed({"off", "dlaa"}).lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_BOOL(rrxx_dlss5, false, "Native", "Optional neural rendering (restart required)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+#endif
 REXCVAR_DEFINE_STRING(rrxx_renderer, "native", "Native",
                       "Renderer: native (D3D12 renderer, default; needs the shader cache the launcher "
                       "builds) or emulated (Xenos GPU emulation, fallback)")
