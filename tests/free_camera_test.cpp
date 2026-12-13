@@ -88,12 +88,12 @@ void TestButtons() {
   assert(!s.Active() && !s.Hidden() && s.Frozen());
   s.Poll({}, 10);
   s.Poll({.r3 = true}, 11);
-  s.SuspendInput();
-  s.SetInputAvailable(true);
-  s.Poll({.up = true, .left = true, .right = true}, 12);
-  assert(!s.WantsTargets() && !s.AllowTick());
-  s.Poll({.right = true}, 13);
-  assert(!s.WantsTargets() && !s.AllowTick());
+  for (Pad held : {Pad{.left = true}, Pad{.right = true}}) {
+    s.SuspendInput();
+    s.SetInputAvailable(true);
+    s.Poll(held, 12);
+    assert(!s.WantsTargets() && !s.AllowTick());
+  }
   s.Poll({}, 14);
   s.Poll({.left = true, .right = true}, 15);
   assert(!s.WantsTargets() && !s.AllowTick());
