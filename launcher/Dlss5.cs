@@ -32,8 +32,7 @@ public static class Dlss5
         if (temporal is not ("off" or "dlaa") || nativeMode is not ("auto" or "fsr" or "bilinear")
             || !double.IsFinite(sharpness) || sharpness < 0 || sharpness > 2)
             throw new ArgumentException("Unsupported graphics setting.");
-        if (nativeMode == "fsr" && temporal != "off")
-            throw new ArgumentException("Choose Auto or Bilinear for DLAA.");
+        if (nativeMode == "fsr") temporal = "off";
         t.SetStr("rrxx_native_upscale", nativeMode);
         t.Set("rrxx_native_sharpness", sharpness.ToString("0.0###", CultureInfo.InvariantCulture));
         t.SetStr("rrxx_temporal", temporal);
@@ -90,14 +89,18 @@ public static class Dlss5
                 if (!string.IsNullOrEmpty(path)) { psi.ArgumentList.Add(name); psi.ArgumentList.Add(path); }
             ct.ThrowIfCancellationRequested();
             using var child = Process.Start(psi) ?? throw new IOException("Setup failed to start.");
-            using var cancel = ct.Register(() => { try { child.Kill(true); } catch (InvalidOperationException) { } });
+            // Setup checks cancellation before entering its directory swap.
+            using var cancel = ct.Register(() => {
+                try { File.WriteAllText(script + ".cancel", ""); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            });
             var error = child.StandardError.ReadToEndAsync();
             while (await child.StandardOutput.ReadLineAsync() is { } line) log.Report(line);
             await child.WaitForExitAsync();
-            ct.ThrowIfCancellationRequested();
+            if (child.ExitCode != 0) ct.ThrowIfCancellationRequested();
             if (child.ExitCode != 0) throw new IOException(await error);
             return child.ExitCode;
         }
-        finally { File.Delete(script); }
+        finally { File.Delete(script); File.Delete(script + ".cancel"); }
     }
 }

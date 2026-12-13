@@ -3,11 +3,23 @@ import csv
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import sys
 
 FP16 = 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED'
 DLSS = 'DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success'
+
+
+def seconds(h,m,s):
+    return 3600*int(h)+60*int(m)+float(s)
+
+
+def sustained(log, start, duration):
+    times = [(seconds(*stamp)-start)%86400 for stamp in re.findall(
+        r'\[(\d+):(\d+):([\d.]+)\].*DLSS-NR GPU window: 256 samples.*model mean [\d.]+',log)]
+    active = [0]+[t for t in times if 0<t<duration]+[duration]
+    return all(0 < b-a <= 15 for a,b in zip(active,active[1:]))
 
 
 def assess(run: Path) -> dict:
@@ -66,10 +78,13 @@ def assess(run: Path) -> dict:
         check(peak<=50,'stall')
         if output:
             status = json.loads(evidence('status.json'))
+            prior = json.loads(evidence('status-start.json')) if 'status-start.json' in m['hashes'] else {}
+            check(prior.get('pid',m['pid'])==m['pid'] and
+                  status['timeouts']==prior.get('timeouts',0),'timeouts')
             log = evidence('OptiScaler.log')
             check(status['state']==('DLAA' if output==1 else 'DLSS5') and status['pid']==m['pid']
                   and status['device']==m['device'] and status['width']==2560 and status['height']==1440
-                  and status['delivered']>0 and status['requestedNr']==output-1,'session mismatch')
+                  and status['delivered']>=len(intervals) and status['requestedNr']==output-1,'session mismatch')
             host = evidence('dlss5-feed-host.log')
             check('RRXX native D3D12 frame eligible' in evidence('ReShade.log'),'client')
             check(f"PCI 10DE:{m['device']:04X}" in host and 'feature ready: 2560x1440 DLAA' in host
@@ -77,8 +92,7 @@ def assess(run: Path) -> dict:
             check(DLSS in log and 'DLSS v310.9.16 loaded.' in log and
                   f"\\sessions\\{m['pid']}-" in log,'DLSS unverified')
             if output==2:
-                check(status['sha256']==m['model'] and 'DLSS-NR GPU window: 256 samples' in log
-                      and 'model mean' in log,'model timings')
+                check(status['sha256']==m['model'] and sustained(log,m['start'],duration/1000),'model timings')
                 if mode=='fp16':
                     check(m['device']==0x2684 and m['model']==FP16 and FP16 in log and
                           'NR compatibility: CreateFeature(18) result=0x00000001' in log,'FP16')

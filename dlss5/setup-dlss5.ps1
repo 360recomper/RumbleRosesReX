@@ -47,6 +47,7 @@ $LumeniteFiles = @{
 function Sha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
 
 function Get-Verified($f) {
+  if (Test-Path -LiteralPath "$PSCommandPath.cancel") {throw 'Cancelled'}
   $p = Join-Path $Dl $f.Name
   if ((Test-Path $p) -and (-not $f.Sha -or (Sha256 $p) -eq $f.Sha)) { Say "  ok (already here)  $($f.Name)"; return $p }
   if ($LocalFiles) {
@@ -137,6 +138,11 @@ try {
     [IO.File]::Open("$Destination/.lock",'Open','ReadWrite','None').Dispose()
   }
   $work=Join-Path $parent ("rrxx-stage-"+[guid]::NewGuid())
+  if (Test-Path -LiteralPath $previous) {
+    # A completed swap may have been interrupted before archiving the old tree.
+    New-Item -ItemType Directory -Path $work | Out-Null
+    Move-GraphicsTree $previous "$work/recovered"
+  }
   $payload="$work/payload"
   $D="$payload/client"
   $Host64="$payload/host"
@@ -214,6 +220,7 @@ foreach ($k in $LumeniteFiles.Keys) {
   }
   [IO.File]::WriteAllLines("$payload/manifest.txt",[string[]]$rows)
   [IO.File]::WriteAllText("$payload/.lock",'RRXX graphics v1')
+  if (Test-Path -LiteralPath "$PSCommandPath.cancel") {throw 'Cancelled'}
   if (Test-Path -LiteralPath $previous) {throw 'Recovery already present'}
   if (Test-Path -LiteralPath $Destination) {Move-GraphicsTree $Destination $previous}
   try { Move-GraphicsTree $payload $Destination }

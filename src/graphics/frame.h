@@ -3,6 +3,7 @@
 #include <string_view>
 
 namespace rrxx::graphics {
+inline bool outputReady(bool transport, bool verified) { return transport || verified; }
 struct Warmup {
     unsigned fast{};
     bool sample(int64_t ms) {

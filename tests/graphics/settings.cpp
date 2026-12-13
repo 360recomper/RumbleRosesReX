@@ -2,6 +2,8 @@
 #include <cassert>
 int main() {
     using namespace rrxx_settings;
+    if (showBackend(true) || !showBackend(false)) return 1;
+    if (!clearsTemporal("fsr") || clearsTemporal("auto") || clearsTemporal("bilinear")) return 1;
     assert(next("off",1,true)=="dlaa");
     assert(next("dlaa",1,true)=="nr");
     assert(next("nr",1,true)=="off");

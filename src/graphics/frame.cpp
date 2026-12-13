@@ -35,6 +35,7 @@ struct Session {
     HANDLE wake = CreateEventW(nullptr,FALSE,FALSE,nullptr);
     HANDLE done = CreateEventW(nullptr,FALSE,FALSE,nullptr);
     std::atomic_bool ready{}, failed{}, stop{}, neural{}, warm{}, retired{};
+    std::atomic_bool verified{};
     std::atomic_uint64_t delivered{}, submitted{}, misses{};
     FeedFrameMsg message{};
     std::chrono::steady_clock::time_point sent;
@@ -59,7 +60,7 @@ struct Session {
     }
     ~Session() {
         stop = true;
-        host.cancel = true;
+        host.cancel();
         SetEvent(wake);
         worker.join();
         CloseHandle(wake);
@@ -111,15 +112,16 @@ struct Session {
         if (!wake || !done || FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) ||
             FAILED(factory->EnumAdapterByLuid(luid,IID_PPV_ARGS(&gpu))) || FAILED(gpu->GetDesc1(&desc))) return;
         adapter = {desc.VendorId, desc.DeviceId, true};
-        choice = resolve(request,adapter,inspect(root));
+        auto inventory = inspect(root);
+        choice = resolve(request,adapter,inventory);
         if (choice.mode == Mode::Off || !qualified(adapter,choice,w,h)) { status("Unavailable"); return; }
         neural = choice.model != Model::None;
 #ifdef RRXX_GRAPHICS_TEST_MODES
         transport = fs::exists(root/"transport.flag");
 #endif
         status("Starting");
-        if (stop || !host.start(choice,luid,GetCurrentProcessId())) { status("HostFailed"); return; }
-        auto dir = host.session/(neural ? "nr" : "aa")/"host64";
+        if (stop || !host.start(choice,luid,GetCurrentProcessId(),inventory.signedDigest)) { status("HostFailed"); return; }
+        auto dir = host.directory;
         if (neural) modelHash = digest(dir/"nvngx_dlssnr.dll");
         FeedBuild b{};
         b.width = w; b.height = h;
@@ -132,7 +134,7 @@ struct Session {
         if (!ack || !open(*ack)) { status("BuildFailed"); return; }
         status("Pending");
         ready = true;
-        bool verified = transport;
+        verified = transport;
         while (!stop && !failed && host.alive()) {
             if (!warm && GetTickCount64() >= deadline) { status("WarmupTimeout"); return; }
             if (WaitForSingleObject(wake,100) != WAIT_OBJECT_0) continue;
@@ -211,10 +213,11 @@ struct Session {
         }
         if (!finish()) { failed = true; return; }
         strikes = 0;
+        if (!outputReady(transport,verified)) return;
         f.list->barrier(f.color,U::render_target,U::copy_dest);
         f.list->copy_resource(tex(FEED_OUTPUT),f.color);
         f.list->barrier(f.color,U::copy_dest,U::render_target);
-        delivered = t.delivered;
+        ++delivered;
 #ifdef RRXX_GRAPHICS_TEST_MODES
         static auto record = reinterpret_cast<void(*)(uint64_t,bool)>(
             GetProcAddress(GetModuleHandleW(nullptr),"RRXXRecordOutput"));
@@ -269,7 +272,7 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     try {
         if (current && (current->failed || current->w != p.width || current->h != p.height)) {
             current->stop = true;
-            current->host.cancel = true;
+            current->host.cancel();
             if (!current->retired) return;
             if (current->failed) {
                 if (current->neural && !fallback) fallback = true;
@@ -294,6 +297,7 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
 void destroy(effect_runtime* rt) {
     std::lock_guard lock(mutex);
     if (active != rt) return;
+    if (current) rt->get_command_queue()->wait_idle();
     delete current;
     current = nullptr;
     active = nullptr;

@@ -25,6 +25,8 @@ OptiScaler and DLSS), models, manifest.txt, game.sha256, .lock and sessions.
 Each session has a PID, status.json, logs and private copies. Inspect
 client/ReShade.log, aa/host64 or nr/host64/OptiScaler.log and
 dlss5-feed-host.log. Status describes the last recorded session snapshot.
+Recreated hosts use numbered aa or nr directories. Setup checks cancellation
+between downloads and before the swap. A swap in progress finishes first.
 Keep room for per-run copies, including the model. With all processes closed,
 old session directories may be removed. Repair can retain the previous
 installation in rrxx-stage-*/prior. The sibling .install file is a lock.

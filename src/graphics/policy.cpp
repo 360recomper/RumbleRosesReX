@@ -91,6 +91,11 @@ static bool signedRuntime(const fs::path& p) {
     return valid;
 }
 
+bool validModel(const fs::path& path, Model model, const std::string& expected) {
+    if (expected.size()!=64 || digest(path)!=expected) return false;
+    return model==Model::Fp16 ? expected==fp16Hash : model==Model::Signed && signedRuntime(path);
+}
+
 Inventory inspect(const fs::path& root) {
     Inventory result{};
     std::ifstream manifest(root / "manifest.txt");
@@ -115,7 +120,9 @@ Inventory inspect(const fs::path& root) {
         }
     result.base = true;
     result.fp16 = digest(root/"models/fp16/nvngx_dlssnr.dll") == fp16Hash;
-    result.signedModel = signedRuntime(root/"models/nvngx_dlssnr.dll");
+    auto signedPath = root/"models/nvngx_dlssnr.dll";
+    result.signedModel = signedRuntime(signedPath);
+    if (result.signedModel) result.signedDigest = digest(signedPath);
     return result;
 }
 }

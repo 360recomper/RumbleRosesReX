@@ -18,11 +18,13 @@ class Acceptance(unittest.TestCase):
         self.write('game.log', 'renderer on (plume D3D12) device 0x2684\n'
                    'present: bilinear 2560x1440 -> 2560x1440\nTitle terminated;')
         self.write('status.json', json.dumps(dict(state='DLSS5', pid=123, device=0x2684, width=2560,
-                   height=1440, sha256=FP16, delivered=4000, requestedNr=1)))
+                   height=1440, sha256=FP16, delivered=4000, requestedNr=1, timeouts=0)))
         self.write('ReShade.log','RRXX native D3D12 frame eligible')
         self.write('dlss5-feed-host.log','PCI 10DE:2684\nfeature ready: 2560x1440 DLAA\nframe 1 evaluated')
         self.host = DLSS + '\nwarning: fallback available\nDLSS v310.9.16 loaded.\n\\sessions\\123-234\\nr\\host64\n' + FP16 + \
-            '\nNR compatibility: CreateFeature(18) result=0x00000001\nDLSS-NR GPU window: 256 samples, model mean 2.1'
+            '\nNR compatibility: CreateFeature(18) result=0x00000001\n'
+        self.host += ''.join(f'[00:00:{t:02d}.000] DLSS-NR GPU window: 256 samples, model mean 2.1\n'
+                             for t in range(5,60,10))
         self.write('OptiScaler.log',self.host)
         self.frames()
 
@@ -44,7 +46,7 @@ class Acceptance(unittest.TestCase):
         self.write('intervals.csv','\n'.join(rows))
 
     def result(self, **changes):
-        (self.path/'run.json').write_text(json.dumps(self.meta | changes))
+        (self.path/'run.json').write_text(json.dumps(self.meta | dict(start=0) | changes))
         return assess(self.path)
 
     def test_pacing(self):
@@ -62,6 +64,8 @@ class Acceptance(unittest.TestCase):
         self.assertFalse(self.result()['pass'])
 
     def test_load_only(self):
+        self.write('OptiScaler.log',self.host.split('[00:00:15')[0])
+        self.assertFalse(self.result()['pass'])
         self.write('OptiScaler.log',self.host.replace('123-','456-'))
         self.assertFalse(self.result()['pass'])
         self.write('OptiScaler.log',DLSS+FP16)
@@ -87,7 +91,7 @@ class Acceptance(unittest.TestCase):
 
     def test_signatures_and_fallback(self):
         status = json.loads((self.path/'status.json').read_text())
-        for changes in [dict(pid=33),dict(state='DLAA'),dict(delivered=0),dict(sha256='bad'),
+        for changes in [dict(timeouts=1),dict(delivered=1),dict(pid=33),dict(state='DLAA'),dict(delivered=0),dict(sha256='bad'),
                         dict(device=1),dict(width=800),dict(requestedNr=0)]:
             self.write('status.json',json.dumps(status | changes))
             self.assertFalse(self.result()['pass'])
@@ -100,7 +104,7 @@ class Acceptance(unittest.TestCase):
         self.write('build.txt','test')
         self.write('exit.ok','')
         self.write('game.log','renderer on (plume D3D12) adapter: RTX (vendor 0x10DE, device 0x2684)\n'
-                   'present: bilinear 2560x1440 -> 2560x1440\nTitle terminated;')
+                   '[2026-12-13 00:00:00.000] present: bilinear 2560x1440 -> 2560x1440\nTitle terminated;')
         self.write('qpc.txt','2\n3602')
         frames = b''.join(struct.pack('<qq',i,2) for i in range(1,3604))
         (self.path/'timing.bin').write_bytes(struct.pack('<qqq',3603,60,123)+frames)

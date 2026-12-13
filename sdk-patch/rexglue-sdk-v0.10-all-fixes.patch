@@ -3014,11 +3014,13 @@ new file mode 100644
 index 0000000..63c5c89
 --- /dev/null
 +++ b/src/ui/overlay/rrxx_graphics.h
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,13 @@
 +#pragma once
 +#include <string_view>
 +
 +namespace rrxx_settings {
++inline bool showBackend(bool native) { return !native; }
++inline bool clearsTemporal(std::string_view mode) { return mode == "fsr"; }
 +inline std::string_view next(std::string_view current, int direction, bool nr) {
 +  if (current == "off") return direction > 0 || !nr ? "dlaa" : "nr";
 +  if (current == "dlaa") return direction > 0 && nr ? "nr" : "off";
@@ -3110,7 +3112,7 @@ index 4ede107..968c1bd 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,338 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,343 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3206,7 +3208,9 @@ index 4ede107..968c1bd 100644
 +         {"5K (2880p)", 4},
 +         {"6K (3600p)", 5},
 +         {"8K (4320p), sharpest on a 4K screen", 6}});
-+  {
++  const bool native = rex::cvar::GetFlagInfo("rrxx_native_upscale") &&
++                      rex::cvar::GetFlagByName("rrxx_renderer") == "native";
++  if (rrxx_settings::showBackend(native)) {
 +    auto* info = rex::cvar::GetFlagInfo("gpu_backend");
 +    if (info) {
 +      const std::string cur = rex::cvar::GetFlagByName("gpu_backend");
@@ -3225,8 +3229,6 @@ index 4ede107..968c1bd 100644
 +      ImGui::PopID();
 +    }
 +  }
-+  const bool native = rex::cvar::GetFlagInfo("rrxx_native_upscale") &&
-+                      rex::cvar::GetFlagByName("rrxx_renderer") == "native";
 +  if (native) {
 +    auto cycle = [&](const char* label, const std::string& preview, auto apply) {
 +      ImGui::PushID(label);
@@ -3244,7 +3246,12 @@ index 4ede107..968c1bd 100644
 +    cycle("Native scaling", scale == "fsr" ? "FSR 1" : scale, [&](int d) {
 +      int i = scale == "auto" ? 0 : scale == "bilinear" ? 1 : 2;
 +      const char* modes[] = {"auto","bilinear","fsr"};
-+      set("rrxx_native_upscale", modes[(i+d+3)%3]);
++      scale = modes[(i+d+3)%3];
++      if (rrxx_settings::clearsTemporal(scale) && rex::cvar::GetFlagInfo("rrxx_temporal")) {
++        rex::cvar::SetFlagByName("rrxx_dlss5", "false");
++        rex::cvar::SetFlagByName("rrxx_temporal", "off");
++      }
++      set("rrxx_native_upscale", scale);
 +    });
 +    double sharp = std::atof(rex::cvar::GetFlagByName("rrxx_native_sharpness").c_str());
 +    cycle("FSR sharpness (stops)",std::to_string(sharp).substr(0,3),[&](int d) {

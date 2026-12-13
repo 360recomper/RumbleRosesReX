@@ -34,6 +34,9 @@ $dest="$root/rrxx-graphics"
 $argsSetup=@{Package=$zip; ExpectedSha256=(Get-FileHash $zip).Hash; Destination=$dest; LocalFiles="$PWD/out/discovery/packages"}
 & ./dlss5/setup-dlss5.ps1 @argsSetup
 $installed=(Get-FileHash "$dest/manifest.txt").Hash
+Copy-Item -LiteralPath $dest -Destination "$dest.previous" -Recurse
+& ./dlss5/setup-dlss5.ps1 @argsSetup
+if(Test-Path "$dest.previous"){throw 'post-swap recovery blocked'}
 [IO.Directory]::Move($dest,"$dest.previous")
 & ./dlss5/setup-dlss5.ps1 @argsSetup
 if((Get-FileHash "$dest/manifest.txt").Hash -ne $installed){throw 'repair mismatch'}

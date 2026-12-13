@@ -27,6 +27,9 @@ Check(t.Get("present_effect")=="fsr3" && t.Get("unknown")=="43","preserve");
 Check(!t.GetBool("rrxx_dlss5",true),"off clears NR");
 Check(Dlss5.ReadStatus(Paths.Toml)==null,"bad status");
 Check(!Dlss5.Available,"old binary");
+try { Dlss5.SaveGraphics(t,"dlaa",true,"fsr",1.5); }
+catch (ArgumentException) { Console.Error.WriteLine("FSR conflict"); Environment.Exit(1); }
+Check(t.GetStr("rrxx_temporal","")=="off" && !t.GetBool("rrxx_dlss5",true),"FSR clears temporal");
 Console.WriteLine("graphics settings OK");
 '@ | Set-Content "$lab/Program.cs"
 dotnet run --project "$lab/test.csproj" -c Release

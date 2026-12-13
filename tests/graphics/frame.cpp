@@ -28,5 +28,6 @@ int main() {
     assert(!t.finish(9,5,5,true,2));
     assert(!t.delivered || t.delivered==1);
     assert(!proven("",Model::Fp16));
+    if (outputReady(false,false) || !outputReady(false,true) || !outputReady(true,false)) return 1;
     assert(!proven("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success",Model::Signed));
 }

@@ -10,16 +10,18 @@ void Host::stop() noexcept {
         CloseHandle(pipe);
         pipe = INVALID_HANDLE_VALUE;
     }
-    if (process) WaitForSingleObject(process,2000);
+    if (process && !cancelled()) WaitForSingleObject(process,2000);
     if (job) CloseHandle(job);
     if (event) CloseHandle(event);
     if (process) CloseHandle(process);
+    if (modelLock!=INVALID_HANDLE_VALUE) CloseHandle(modelLock);
+    modelLock = INVALID_HANDLE_VALUE;
     job = event = process = nullptr;
 }
 
 bool Host::transfer(void* data, DWORD bytes, bool write) {
     auto p = static_cast<BYTE*>(data);
-    while (bytes && alive() && GetTickCount64() < deadline) {
+    while (bytes && !cancelled() && alive() && GetTickCount64() < deadline) {
         OVERLAPPED io{};
         io.hEvent = event;
         ResetEvent(event);
@@ -27,9 +29,9 @@ bool Host::transfer(void* data, DWORD bytes, bool write) {
         BOOL ok = write ? WriteFile(pipe,p,bytes,&count,&io) : ReadFile(pipe,p,bytes,&count,&io);
         if (!ok) {
             if (GetLastError() != ERROR_IO_PENDING) return false;
-            HANDLE handles[]{event,process};
+            HANDLE handles[]{event,process,cancelledEvent};
             auto now = GetTickCount64();
-            if (WaitForMultipleObjects(2,handles,FALSE,now < deadline ? DWORD(deadline-now) : 0) != WAIT_OBJECT_0) {
+            if (WaitForMultipleObjects(3,handles,FALSE,now < deadline ? DWORD(deadline-now) : 0) != WAIT_OBJECT_0) {
                 CancelIoEx(pipe,&io);
                 GetOverlappedResult(pipe,&io,&count,TRUE);
                 return false;
@@ -43,13 +45,22 @@ bool Host::transfer(void* data, DWORD bytes, bool write) {
     return bytes == 0;
 }
 
-bool Host::start(Choice choice, LUID adapter, DWORD pid) {
-    if (choice.mode == Mode::Off || !pid || session.empty() || process) return false;
+fs::path reserveHost(const fs::path& base) {
+    for (unsigned i=0; i<1024; ++i) {
+        auto path = base;
+        if (i) path += "-" + std::to_string(i);
+        if (fs::create_directory(path)) return path/"host64";
+    }
+    return {};
+}
+
+bool Host::start(Choice choice, LUID adapter, DWORD pid, const std::string& signedDigest) {
+    if (choice.mode == Mode::Off || !pid || session.empty() || process || cancelled()) return false;
     deadline = GetTickCount64()+60000;
     auto root = session.parent_path().parent_path();
-    auto dir = session/(choice.model == Model::None ? "aa" : "nr")/"host64";
-    if (fs::exists(dir)) return false;
-    fs::create_directories(dir.parent_path());
+    fs::create_directories(session);
+    auto dir = directory = reserveHost(session/(choice.model == Model::None ? "aa" : "nr"));
+    if (dir.empty()) return false;
     fs::copy(root/"host",dir,fs::copy_options::recursive);
     if (choice.model != Model::None) {
         auto src = root/"models";
@@ -57,9 +68,9 @@ bool Host::start(Choice choice, LUID adapter, DWORD pid) {
         src /= "nvngx_dlssnr.dll";
         auto dest = dir/"nvngx_dlssnr.dll";
         fs::copy_file(src,dest);
-        auto hash = digest(dest);
-        if (hash.empty() || hash != digest(src) ||
-            (choice.model == Model::Fp16 && hash != fp16Hash)) return false;
+        modelLock = CreateFileW(dest.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
+        if (modelLock==INVALID_HANDLE_VALUE ||
+            !validModel(dest,choice.model,choice.model==Model::Fp16 ? fp16Hash : signedDigest)) return false;
         if (!WritePrivateProfileStringW(L"DlssNr",L"Enabled",L"true",(dir/"OptiScaler.ini").c_str())) return false;
     }
     auto exe = dir/"dlss5-feed-host64.exe";
@@ -83,7 +94,7 @@ bool Host::start(Choice choice, LUID adapter, DWORD pid) {
 
     char name[128];
     sprintf_s(name,FEED_PIPE_FMT,pid);
-    while (!cancel && alive() && GetTickCount64() < deadline) {
+    while (!cancelled() && alive() && GetTickCount64() < deadline) {
         pipe = CreateFileA(name,GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,
                            FILE_FLAG_OVERLAPPED|SECURITY_SQOS_PRESENT|SECURITY_IDENTIFICATION,nullptr);
         if (pipe != INVALID_HANDLE_VALUE) break;

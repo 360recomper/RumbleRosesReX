@@ -13,6 +13,18 @@ int wmain(int argc, wchar_t** argv) {
     assert(!validPeer(FEED_IPC_VERSION,{1,0},{2,0}));
     assert(validPeer(FEED_IPC_VERSION,{2,1},{2,1}));
     Host h;
+    Host pending;
+    if (pending.cancelled()) return 4;
+    pending.cancel();
+    if (!pending.cancelled()) return 5;
+    auto scratch=std::filesystem::temp_directory_path()/("rrxx-host-"+std::to_string(GetCurrentProcessId()));
+    auto first = reserveHost(scratch);
+    auto second = reserveHost(scratch);
+    if (first==second || !std::filesystem::is_directory(first.parent_path()) ||
+        !std::filesystem::is_directory(second.parent_path())) return 6;
+    std::filesystem::remove(first.parent_path());
+    std::filesystem::remove(second.parent_path());
+    std::filesystem::remove(scratch);
     assert(!h.start({}, {}, 0));
     assert(!h.submit({}));
     h.stop();
