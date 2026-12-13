@@ -9,6 +9,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Larger F4 menu on high-resolution displays** ([PR #10](https://github.com/360recomper/RumbleRosesReX/pull/10)). **Auto** follows window height and Windows display scaling, typically doubling the menu size at 4K. Choose **100%–300%** in F4 or **Settings → F4 menu scale** in the launcher. Both share your saved choice.
 - **F4 controller navigation** ([PR #11](https://github.com/360recomper/RumbleRosesReX/pull/11)). **Back + Start** opens Quick settings with controller buttons. **F4** opens it with mouse dropdowns. Press **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan. Quick settings keep focus when values change, even with the mouse pointer over the menu.
 - **Settings persistence** ([PR #12](https://github.com/360recomper/RumbleRosesReX/pull/12)). Reset settings stay saved after a restart and later edits. When settings are missing, the launcher shows the same 720p and 4× defaults as F4. It also preserves 8× filtering.
+- **F4 → Game options** ([PR #13](https://github.com/360recomper/RumbleRosesReX/pull/13)). In the base game, skip or swap entrances, use the Fantasia entrance in Queen’s Match, or select Non-Non (Black Belt Demon) and Sebastian (Mistress) in Exhibition. All five options start off, save independently and show the gamepad shortcut. Unlock the corresponding wrestler first or enable **Unlock everything**.
 - **Launcher build.** Fixed two build errors in the optional DLSS 5 add-on code and updated the existing launcher smoke tests.
 
 ---
