@@ -3112,7 +3112,7 @@ index 4ede107..968c1bd 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,402 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,409 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3277,9 +3277,16 @@ index 4ede107..968c1bd 100644
 +      auto addon = GetModuleHandleW(L"rrxx_graphics.addon64");
 +      auto status = addon ? reinterpret_cast<const char* (*)()>(
 +          GetProcAddress(addon,"RRXXTemporalStatus")) : nullptr;
-+      ImGui::TextDisabled("%s", !installed ? "Install graphics components in the launcher." :
++      const char* output = !installed ? "Install graphics components in the launcher." :
 +          !status ? "Graphics client unavailable. Check setup." :
-+          scale == "fsr" ? "Select Auto or Bilinear to enable DLAA." : status());
++          scale == "fsr" ? "FSR disables Temporal. Choose Auto or Bilinear." : status();
++      if (aa || scale == "fsr") {
++        const bool live = std::string_view(output) == (nr ? "DLAA + DLSS 5 active" : "DLAA active");
++        ImGui::TextColored(live ? ImVec4(0.45f,1,0.45f,1) : ImVec4(1,0.82f,0.3f,1),
++                           "%s%s", live ? "LIVE   " : "", output);
++      } else {
++        ImGui::TextDisabled("%s", output);
++      }
 +      if (aa && installed && status && scale != "fsr" && rex::cvar::GetFlagInfo("rrxx_nr_strength")) {
 +        auto slider = [&](const char* label, const char* key, int limit, bool rebuild = false) {
 +          int value = std::atoi(rex::cvar::GetFlagByName(key).c_str());
@@ -3305,7 +3312,7 @@ index 4ede107..968c1bd 100644
 +        slider("DLAA sharpness", "rrxx_nr_sharpness", 100);
 +        if (nr) {
 +          ImGui::Separator();
-+          ImGui::TextUnformatted("DLSS 5");
++          ImGui::TextUnformatted("DLSS 5     Release model sliders to apply");
 +          combo("Style", "rrxx_nr_style", {{"Standard",0},{"Natural",1},{"Cinematic",2}});
 +          slider("Strength", "rrxx_nr_strength", 200);
 +          slider("Intensity", "rrxx_nr_intensity", 200, true);

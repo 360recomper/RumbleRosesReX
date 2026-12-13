@@ -47,3 +47,20 @@ index 930c71b..1e9e6da 100644
 +    last = t;
 +    return true;
 +}
+diff --git a/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp b/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
+index d38e1e3..be8c538 100644
+--- a/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
++++ b/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
+@@ -80,8 +80,10 @@ void DlssNr_Dx12::State::EndGpuTiming(ID3D12GraphicsCommandList* cmdList)
+     if (lastGpuTime && lastNgxTime)
+         vitals.Push(*lastGpuTime, *lastNgxTime);
+-    if (lastGpuTime && lastNgxTime && frames - lastSplitLog > 600)
++    if (lastGpuTime && lastNgxTime && (lastSplitLog ? frames - lastSplitLog > 600 : frames >= 256))
+     {
+-        lastSplitLog = frames;
+         const auto window = vitals.Read();
++        // RRXX needs one complete model timing window before it can show neural output.
++        if (window.samples < 256) return;
++        lastSplitLog = frames;
+         LOG_INFO("DLSS-NR GPU window: {} samples, total mean {:.2f} / p99 {:.2f} ms, model mean {:.2f} / p99 {:.2f} ms",
+                  window.samples, window.totalMean, window.totalP99, window.modelMean, window.modelP99);

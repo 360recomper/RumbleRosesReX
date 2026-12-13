@@ -62,7 +62,7 @@ struct Timeline {
 inline bool proven(std::string_view log, Model m) {
     if (!log.contains("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success")) return false;
     if (m == Model::None) return true;
-    if (!log.contains("DLSS-NR GPU window:")) return false;
+    if (!log.contains("DLSS-NR GPU window: 256 samples,")) return false;
     if (m == Model::Fp16) return log.contains(fp16Hash) &&
         log.contains("NR compatibility: CreateFeature(18) result=0x00000001");
     return !log.contains("NR compatibility:") &&

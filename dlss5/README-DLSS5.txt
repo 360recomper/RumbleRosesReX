@@ -12,7 +12,11 @@ preserves imported runtimes. Launcher settings apply at launch. Use F4
 to switch live between Off, DLAA and DLAA + DLSS 5. The optional client
 loads at native startup when installed, including when Temporal is Off.
 The helper starts only when needed. Switching uses stock frames while a
-fresh helper warms up. Check the status under Temporal before comparing.
+fresh helper warms up. Choose Auto or Bilinear and leave Temporal on
+DLAA + DLSS 5 until the green LIVE label appears. Switching Temporal
+restarts warmup. FSR turns Temporal off. During startup F4 saves changes
+but the game still shows stock graphics. Compare Strength at 0% and 100%
+while LIVE stays green to see just the neural rendering change.
 With DLAA enabled, F4 offers a model preset and RCAS sharpness. With
 DLSS 5 also enabled, adjust Strength to mix the model's changes into the
 image. 100% applies the full change. Higher values amplify it. Colour

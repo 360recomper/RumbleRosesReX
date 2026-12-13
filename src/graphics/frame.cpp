@@ -341,9 +341,18 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
         }
         auto prior = current->delivered.load();
         current->process({rt->get_command_queue(),list,back,depth,motion,p.frame},requested.tuning);
-        state = current->delivered == prior ? (prior ? "Stock (frame skipped)" : "Stock (warming up)") :
-                current->transport ? "Transport test" : current->neural ? "DLAA + DLSS 5 active" :
-                req.nr ? "DLAA active (DLSS 5 unavailable)" : "DLAA active";
+        if (current->delivered != prior) {
+            state = current->transport ? "Transport test" : current->neural ? "DLAA + DLSS 5 active" :
+                    req.nr ? "DLAA only. DLSS 5 unavailable." : "DLAA active";
+        } else if (!current->ready) {
+            state = "Stock | Starting helper. Changes queued.";
+        } else if (!current->verified) {
+            state = "Stock | Verifying output. Keep Temporal selected and wait for LIVE.";
+        } else if (!current->warm || !prior) {
+            state = "Stock | Warming up. Wait for LIVE to compare.";
+        } else {
+            state = "Stock (frame skipped)";
+        }
     } catch (...) {
         if (current) current->failed = true;
         live.disabled = true;

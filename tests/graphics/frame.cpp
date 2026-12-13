@@ -58,6 +58,11 @@ int main() {
     assert(!t.finish(9,5,5,true,2));
     assert(!t.delivered || t.delivered==1);
     assert(!proven("",Model::Fp16));
+    const auto started = std::string("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success\n") +
+        fp16Hash + "\nNR compatibility: CreateFeature(18) result=0x00000001\n";
+    assert(!proven(started + "DLSS-NR GPU window: 25 samples,",Model::Fp16));
+    assert(proven(started + "DLSS-NR GPU window: 256 samples,",Model::Fp16));
+    assert(!proven(started + "DLSS-NR GPU window: 256 samples,",Model::Signed));
     if (outputReady(false,false) || !outputReady(false,true) || !outputReady(true,false)) return 1;
     assert(!proven("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success",Model::Signed));
 }

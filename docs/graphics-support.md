@@ -12,6 +12,8 @@ Private 720p input test (PID 68924) used simulated mouse clicks in F4. The first
 
 ### Private tuning build
 
+F4 shows green LIVE only when the selected mode delivers a frame. Amber indicates startup, verification, warmup or fallback. The patched helper reports the first complete 256-sample neural GPU window as soon as it fills. Later reports keep the original cadence. Check the startup message before comparing slider values. Mode switches discard pending output.
+
 Private 1440p RTX 4090 FP16 run (game PID 124572, helper PID 110044) exercised all 11 F4 controls and reset using simulated mouse input. The model changed from 1280×720 to 640×360 and back. The helper recorded 1,325 delivered frames and 13 timeouts by submission 2,400, including warmup. It stayed active through the final reset. Earlier attempts fell back to DLAA. This verifies settings delivery only. Skin appearance and sustained performance still need review.
 
 The private F4 tuning build uses Feeder protocol `5252000C`. Each frame carries a validated snapshot of the controls. The helper applies it on the NGX thread. Model changes can require a fresh history. F4 commits those sliders on release. Stock frames are shown while the profile warms up. The normal 12 ms limit and three consecutive misses rule still apply to active frames.
