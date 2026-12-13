@@ -31,6 +31,12 @@ Directory.CreateDirectory(Paths.Assets);
 var exe = Path.Combine(Paths.Assets, "default.xex");
 File.WriteAllText(Paths.GameExe, "native: renderer on (");
 Check(!Paths.IsInstalled, "Missing XEX");
+var orphan = Path.Combine(Paths.Assets, "pac/_startup_jpn.pac");
+Directory.CreateDirectory(Path.GetDirectoryName(orphan)!);
+File.WriteAllText(orphan, "keep");
+Reject(() => Setup.ImportIso(Iso("US"), progress, new CancellationToken(true)));
+Check(!File.Exists(Paths.ImportMarker) && File.ReadAllText(orphan) == "keep", "Foreign repair modified assets");
+File.Delete(orphan);
 foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     using var disc = new Xgd(Iso(region == DiscRegion.Usa ? "US" : "JP"));
     using (var output = File.Create(exe)) disc.CopyEntry(disc.Find("default.xex"), output, ct);
@@ -62,8 +68,15 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
             File.Delete(credits);
             Check(Setup.MediaWarning()?.Contains("Setup") == true, "Missing damaged cache warning");
         } else {
+            Check(Setup.MediaWarning()?.Contains("sound.pac") == true, "Missing Japanese voice bank");
+            var bank = Path.Combine(Paths.Assets, "pac/sound.pac");
+            Directory.CreateDirectory(Path.GetDirectoryName(bank)!);
+            using (var file = File.Create(bank)) disc.CopyEntry(disc.Find("pac/sound.pac"), file, ct);
+            Check(Setup.MediaWarning() == null, "Valid Japanese voice bank rejected");
             Check(Setup.ChangeVoices(false, null, progress, ct), "Disable on Japan");
             Check(Setup.ChangeVoices(true, null, progress, ct), "Japan asked for second disc");
+            using (var file = File.Open(bank, FileMode.Open)) { int b = file.ReadByte(); file.Position = 0; file.WriteByte((byte)(b ^ 1)); }
+            Check(Setup.MediaWarning()?.Contains("repair", StringComparison.OrdinalIgnoreCase) == true, "Damaged Japanese bank");
         }
     }
     File.WriteAllText(Paths.ImportMarker, region.ToString());
@@ -72,6 +85,7 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
 }
 File.WriteAllText(exe, "unknown");
 Reject(() => Disc.Installed(Paths.Assets));
+Check(!Paths.IsInstalled, "Unknown executable allowed Play");
 File.Delete(Paths.GameExe);
 Check(!Paths.IsInstalled, "Missing game program");
 Console.WriteLine("PASS " + args[0]);

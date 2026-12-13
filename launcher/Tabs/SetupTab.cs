@@ -65,7 +65,8 @@ public class SetupTab : ILauncherTab
     public void OnShown()
     {
         if (cts != null) return;
-        status.Text = Paths.IsInstalled ? "Game files installed." : "Choose your game ISO to begin.";
+        if (status.Text.Length == 0)
+            status.Text = Paths.IsInstalled ? "Game files installed." : "Choose your game ISO to begin.";
         RefreshMedia();
     }
 

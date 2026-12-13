@@ -44,6 +44,5 @@ public static class Paths
 
     public static void InvalidateRegion() => cached = null;
 
-    /// <summary>Exe + xex present and no unfinished-import marker (written before extraction, removed after it succeeds).</summary>
-    public static bool IsInstalled => File.Exists(GameExe) && File.Exists(Path.Combine(Assets, "default.xex")) && !File.Exists(ImportMarker);
+    public static bool IsInstalled => File.Exists(GameExe) && !File.Exists(ImportMarker) && InstalledRegion.HasValue;
 }

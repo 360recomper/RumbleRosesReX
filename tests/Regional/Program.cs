@@ -103,7 +103,8 @@ try
                     var mods = Directory.CreateDirectory(Path.Combine(game, "other-mods", "pac"));
                     File.WriteAllText(Path.Combine(mods.FullName, "sound_e.pac"), "other");
                     Equal(true, JapaneseMedia.CheckLaunch(game, DiscRegion.Japan, mods.Parent!.FullName)!.Contains("sound_e.pac"));
-                    Equal(null, JapaneseMedia.CheckLaunch(game, DiscRegion.Japan, null));
+                    Equal(true, JapaneseMedia.CheckLaunch(game, DiscRegion.Japan, null)?.Contains("sound.pac") == true);
+                    Throws<InvalidDataException>(() => JapaneseMedia.Select(game, DiscRegion.Japan, true));
                     Throws<InvalidDataException>(() => JapaneseMedia.Select(game, DiscRegion.Japan, true, mods.Parent.FullName));
                     Equal("bogus", File.ReadAllText(Path.Combine(game, "japanese-voices.txt")));
                 }

@@ -58,10 +58,13 @@ public static class Setup
                 Disc.CheckRepair(DiscRegion.Usa, incoming); // Older interrupted imports were USA only.
         }
         if (File.Exists(xex)) Disc.CheckRepair(Disc.Installed(Paths.Assets), incoming);
+        if (File.Exists(Path.Combine(Paths.Assets, "pac/_startup_usa.pac"))) Disc.CheckRepair(DiscRegion.Usa, incoming);
+        if (File.Exists(Path.Combine(Paths.Assets, "pac/_startup_jpn.pac"))) Disc.CheckRepair(DiscRegion.Japan, incoming);
         ct.ThrowIfCancellationRequested();
+        repair |= Directory.Exists(Paths.Assets);
         Paths.InvalidateRegion();
         File.WriteAllText(Paths.ImportMarker, incoming.ToString());
-        xgd.ExtractAll(Paths.Assets, progress, ct, repair || File.Exists(xex));
+        xgd.ExtractAll(Paths.Assets, progress, ct, repair);
         if (Disc.Installed(Paths.Assets) != incoming)
             throw new InvalidDataException("Installed game version differs from the selected disc.");
         Paths.InvalidateRegion();

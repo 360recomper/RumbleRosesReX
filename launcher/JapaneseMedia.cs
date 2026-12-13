@@ -35,8 +35,15 @@ public static class JapaneseMedia
 
     public static string? CheckLaunch(string gameDir, DiscRegion region, string? enabledModsRoot)
     {
-        if (!Selected(gameDir, region)) return null;
+        return Selected(gameDir, region) ? CheckMedia(gameDir, region, enabledModsRoot) : null;
+    }
+
+    static string? CheckMedia(string gameDir, DiscRegion region, string? enabledModsRoot)
+    {
         if (Conflict(region, enabledModsRoot) is { } reason) return reason;
+        var bank = Files[0];
+        if (region == DiscRegion.Japan && !Matches(Path.Combine(gameDir, "assets", bank.Path), bank.Size, bank.Hash))
+            return $"Missing or damaged {bank.Path}. Repair the game in Setup with your Japanese ISO.";
         if (region == DiscRegion.Usa && InvalidFile(gameDir) is { } path)
             return $"Japanese media is missing or damaged at {path}. Turn Japanese voices off and back on in Setup to reimport.";
         return null;
@@ -44,12 +51,8 @@ public static class JapaneseMedia
 
     public static void Select(string gameDir, DiscRegion region, bool enabled, string? enabledModsRoot = null)
     {
-        if (enabled)
-        {
-            if (Conflict(region, enabledModsRoot) is { } reason) throw new InvalidDataException(reason);
-            if (region == DiscRegion.Usa && !Ready(gameDir))
-                throw new InvalidDataException("Import Japanese media first.");
-        }
+        if (enabled && CheckMedia(gameDir, region, enabledModsRoot) is { } reason)
+            throw new InvalidDataException(reason);
         var file = Path.Combine(gameDir, ChoiceFile);
         string temp = file + "." + Guid.NewGuid().ToString("N");
         try
