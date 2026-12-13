@@ -12,3 +12,6 @@ set(RRXX_FEEDER_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../out/graphics/feeder" CAC
 add_executable(host host.cpp ${src}/host.cpp ${src}/policy.cpp)
 target_include_directories(host PRIVATE "${RRXX_FEEDER_ROOT}/src")
 add_test(NAME host COMMAND host)
+add_executable(frame frame.cpp)
+target_include_directories(frame PRIVATE "${RRXX_FEEDER_ROOT}/src")
+add_test(NAME frame COMMAND frame)

@@ -1,0 +1,43 @@
+#pragma once
+#include "host.h"
+#include <string_view>
+
+namespace rrxx::graphics {
+struct Warmup {
+    unsigned fast{};
+    bool sample(int64_t ms) {
+        if (fast < 3) fast = ms <= 12 ? fast+1 : 0;
+        return fast == 3;
+    }
+};
+struct Timeline {
+    uint64_t sequence{}, serial{}, delivered{}, generation{1};
+    bool pending{}, reset{true}, cold{true};
+    bool begin(uint64_t frame) {
+        if (pending || frame <= serial) return false;
+        reset = reset || frame != serial+1;
+        pending = true;
+        serial = frame;
+        ++sequence;
+        return true;
+    }
+    bool finish(uint64_t current, uint64_t n, uint64_t fence, bool alive, uint64_t epoch = 1) {
+        if (!pending || generation != epoch || n != sequence) return false;
+        pending = false;
+        bool ok = completed(n,fence,alive);
+        reset = !ok || cold || current != serial;
+        if (ok) cold = false;
+        if (!reset) ++delivered;
+        return !reset;
+    }
+};
+inline bool proven(std::string_view log, Model m) {
+    if (!log.contains("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success")) return false;
+    if (m == Model::None) return true;
+    if (!log.contains("DLSS-NR GPU window:")) return false;
+    if (m == Model::Fp16) return log.contains(fp16Hash) &&
+        log.contains("NR compatibility: CreateFeature(18) result=0x00000001");
+    return !log.contains("NR compatibility:") &&
+           log.contains("NR diagnostic CreateFeature(18): result=0x00000001");
+}
+}

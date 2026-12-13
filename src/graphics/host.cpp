@@ -83,7 +83,7 @@ bool Host::start(Choice choice, LUID adapter, DWORD pid) {
 
     char name[128];
     sprintf_s(name,FEED_PIPE_FMT,pid);
-    while (alive() && GetTickCount64() < deadline) {
+    while (!cancel && alive() && GetTickCount64() < deadline) {
         pipe = CreateFileA(name,GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,
                            FILE_FLAG_OVERLAPPED|SECURITY_SQOS_PRESENT|SECURITY_IDENTIFICATION,nullptr);
         if (pipe != INVALID_HANDLE_VALUE) break;

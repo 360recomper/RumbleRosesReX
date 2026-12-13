@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <feed_ipc.h>
 #include <optional>
+#include <atomic>
 
 namespace rrxx::graphics {
 static_assert(FEED_IPC_VERSION == 0x5252000Bu);
@@ -18,6 +19,7 @@ class Host {
     bool transfer(void*, DWORD, bool);
 public:
     std::filesystem::path session;
+    std::atomic_bool cancel{};
     Host() = default;
     Host(const Host&) = delete;
     Host& operator=(const Host&) = delete;
