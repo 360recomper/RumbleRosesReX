@@ -4,6 +4,7 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
+- **Fork updates.** The launcher checks this fork for game releases. Optional DLSS add-on downloads still use upstream. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15)). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.

@@ -14,9 +14,10 @@ namespace RRXXLauncher;
 /// </summary>
 public static class Updater
 {
-    public const string Repo = "360recomper/RumbleRosesReX";
+    public const string Repo = "fjdiazt/RumbleRosesReX";
+    const string AddonRepo = "360recomper/RumbleRosesReX";
+    public const string AddonPage = "https://github.com/" + AddonRepo + "/releases/latest";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
-    const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
     public const string LauncherName = "RRXX Launcher.exe";
     public static string BackupRoot => Path.Combine(Paths.Root, "update-backups");
     static string DownloadDir => Path.Combine(Paths.Root, "update-download");
@@ -48,11 +49,19 @@ public static class Updater
         return h;
     }
 
-    public static async Task<Release> FetchLatest(CancellationToken ct = default)
+    public static Task<Release> FetchLatest(CancellationToken ct = default) => Fetch(Repo, ct);
+    public static Task<Release> FetchLatestAddon(CancellationToken ct = default) => Fetch(AddonRepo, ct);
+
+    static async Task<Release> Fetch(string repo, CancellationToken ct)
     {
         using var http = Http(TimeSpan.FromSeconds(15));
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(Api, ct));
+        using var response = await http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
+        // GitHub returns 404 until the fork publishes its first release.
+        if (repo == Repo && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return new Release(AppVersion.Installed, "No releases yet", ReleasesPage, null);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var r = doc.RootElement;
         Asset? game = null, dlss5Addon = null;
         foreach (var a in r.GetProperty("assets").EnumerateArray())

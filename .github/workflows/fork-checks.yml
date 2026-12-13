@@ -1,0 +1,73 @@
+name: Fork checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.repository == 'fjdiazt/RumbleRosesReX' && github.ref == 'refs/heads/main'
+    name: Launcher, camera and SDK patch
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@c2fa09f4bde5ebb9d1777cf28262a3eb3db3ced7 # v5.2.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish launcher and compare versions
+        run: |
+          dotnet publish launcher/RRXXLauncher.csproj -c Release -o "$env:RUNNER_TEMP/pub"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Get-Content launcher/AppVersion.cs -Raw
+          if ($app -notmatch 'const string Launcher = "([\d.]+)"') { throw 'Missing launcher version' }
+          $project = [xml](Get-Content launcher/RRXXLauncher.csproj -Raw)
+          $exe = Get-Item "$env:RUNNER_TEMP/pub/RRXX Launcher.exe"
+          $versions = foreach ($v in $Matches[1], $project.Project.PropertyGroup.Version, $exe.VersionInfo.FileVersion) {
+            $parts = ([version]$v).ToString().Split('.')
+            ($parts + @('0') * (4 - $parts.Count)) -join '.'
+          }
+          if (@($versions | Select-Object -Unique).Count -ne 1) { throw "Versions disagree: $versions" }
+          $versions[0]
+
+      - name: Launcher smoke tests
+        shell: powershell
+        run: |
+          ./launcher/tests/native-test.ps1 -Launcher "$env:RUNNER_TEMP/pub/RRXX Launcher.exe" -Work "$env:RUNNER_TEMP/smoke"
+
+      - name: Check fork update feed
+        run: |
+          $updater = Get-Content launcher/Updater.cs -Raw
+          if (!$updater.Contains('Repo = "fjdiazt/RumbleRosesReX"') -or
+              !$updater.Contains('AddonRepo = "360recomper/RumbleRosesReX"') -or
+              !(Select-String -Quiet -Path launcher/Dlss5.cs -Pattern 'Updater\.FetchLatestAddon\(') -or
+              !(Select-String -Quiet -Path launcher/Tabs/PlayTab.cs -Pattern 'Updater\.FetchLatest\(')) {
+            throw 'Unexpected update destinations'
+          }
+          $check = Start-Process "$env:RUNNER_TEMP/pub/RRXX Launcher.exe" -ArgumentList '--update --check-only' -Wait -PassThru
+          if ($check.ExitCode -or (Test-Path "$env:RUNNER_TEMP/pub/update-download")) {
+            Get-Content "$env:RUNNER_TEMP/pub/update-backups/cli-log.txt"
+            throw 'Update check failed'
+          }
+
+      - name: Free camera test
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          clang++ -std=c++23 -Isrc tests\free_camera_test.cpp src\free_camera.cpp -o "%RUNNER_TEMP%\camera.exe" || exit /b 1
+          "%RUNNER_TEMP%\camera.exe"
+
+      - name: Check ReXGlue patch
+        run: |
+          $sdk = "$env:RUNNER_TEMP/sdk"
+          git -c core.autocrlf=false clone --no-checkout https://github.com/rexglue/rexglue-sdk.git $sdk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C $sdk -c core.autocrlf=false checkout --detach c94f5ebdcb3c9d1a460ca48e04f9758448f8d518
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C $sdk apply --check "$PWD/sdk-patch/rexglue-sdk-v0.10-all-fixes.patch"

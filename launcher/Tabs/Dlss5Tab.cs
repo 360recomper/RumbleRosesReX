@@ -28,7 +28,7 @@ public class Dlss5Tab : ILauncherTab
 
         dlBtn = Ui.AutoBtn("Download add-on", async (_, _) => await Busy(DownloadAddon));
         zipBtn = Ui.AutoBtn("Install from zip...", (_, _) => InstallZip());
-        addonRow.Controls.AddRange(new Control[] { dlBtn, zipBtn, Ui.AutoBtn("Release page", (_, _) => Open(Updater.ReleasesPage)) });
+        addonRow.Controls.AddRange(new Control[] { dlBtn, zipBtn, Ui.AutoBtn("Release page", (_, _) => Open(Updater.AddonPage)) });
         col.Controls.Add(addonRow);
 
         setupBtn = Ui.AutoBtn("Set up DLSS 5...", async (_, _) => await Busy(Setup));
