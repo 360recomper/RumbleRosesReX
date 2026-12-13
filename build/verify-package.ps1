@@ -23,8 +23,8 @@ foreach ($name in 'rexruntime.dll','rexgpu-xenos.dll') {
         throw "Mismatched SDK runtime: $name"
     }
 }
-foreach ($name in 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
-    $expected["game/$name"] = $null
+foreach ($file in & "$PSScriptRoot\get-vc-runtime.ps1") {
+    $expected["game/$([IO.Path]::GetFileName($file))"] = $file
 }
 foreach ($file in Get-ChildItem "$root\licenses" -File | Where-Object Name -ne 'Tracy-dev-only.txt') {
     $expected["licenses/$($file.Name)"] = $file.FullName
@@ -59,11 +59,9 @@ try {
             continue
         }
         if (!$entry.Length -or !$expected.ContainsKey($rel)) { throw "Unexpected package file: $path" }
-        if ($expected[$rel]) {
-            $stream = $entry.Open()
-            try { $hash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
-            if ($hash -ne (Get-FileHash -LiteralPath $expected[$rel]).Hash) { throw "Hash mismatch: $rel" }
-        }
+        $stream = $entry.Open()
+        try { $hash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+        if ($hash -ne (Get-FileHash -LiteralPath $expected[$rel]).Hash) { throw "Hash mismatch: $rel" }
         $expected.Remove($rel)
     }
     if (!$seen.Contains($prefix + 'game/RumbleRosesReX.toml')) { throw 'Missing default settings' }
