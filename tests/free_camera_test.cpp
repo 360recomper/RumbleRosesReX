@@ -75,10 +75,10 @@ void TestButtons() {
   s.Poll({}, 1);
   s.Poll({.r3 = true}, 2);
   s.Poll({.r3 = true}, 3);
-  assert(s.Active() && !s.Frozen());
+  assert(s.Active() && s.Hidden() && !s.Frozen());
   s.Poll({.l3 = true}, 4);
   s.Poll({.l3 = true}, 5);
-  assert(s.Hidden() && !s.Frozen());
+  assert(!s.Hidden() && !s.Frozen());
   s.Poll({.back = true}, 6);
   s.Poll({.a = true}, 7);
   assert(s.Frozen() && s.TakePhoto() && !s.TakePhoto());
@@ -100,6 +100,37 @@ void TestButtons() {
   s.Poll({}, 16);
   s.Poll({.right = true}, 17);
   assert(s.WantsTargets() && !s.AllowTick());
+}
+
+void TestCameraHud() {
+  for (bool hidden : {false, true}) {
+    Session s;
+    int time = 0;
+    auto tap = [&](Pad pad) {
+      s.Poll(pad, time++);
+      s.Poll({}, time++);
+    };
+    if (hidden) tap({.l3 = true});
+    assert(s.Hidden() == hidden);
+    tap({.r3 = true});
+    assert(s.Hidden());
+    tap({.r3 = true});
+    assert(s.Hidden() == hidden);
+    tap({.r3 = true});
+    tap({.l3 = true});
+    tap({.back = true});
+    tap({.x = true});
+    s.SuspendInput();
+    s.SetInputAvailable(true);
+    s.Poll({}, time++);
+    assert(s.Active() && !s.Hidden() && s.Frozen());
+    tap({.r3 = true});
+    assert(s.Hidden() == hidden && s.Frozen());
+    tap({.r3 = true});
+    assert(s.Hidden() && s.Frozen());
+    s.EndScene();
+    assert(!s.Hidden());
+  }
 }
 
 void TestOrbit() {
@@ -327,6 +358,7 @@ int main() {
   TestSceneLoss();
   TestViewMatrix();
   TestCamera();
+  TestCameraHud();
   TestButtons();
   TestOrbit();
   TestStepping();
