@@ -607,7 +607,7 @@ index 11b83bea..dbd27c15 100644
                                uint8_t* output_buffer) {
    // Loop through every sample, convert and drop it into the output array.
 diff --git a/src/core/cvar.cpp b/src/core/cvar.cpp
-index 228728de..14d94f82 100644
+index 228728de..67f9ffe2 100644
 --- a/src/core/cvar.cpp
 +++ b/src/core/cvar.cpp
 @@ -20,6 +20,7 @@
@@ -713,7 +713,15 @@ index 228728de..14d94f82 100644
    }
  }
  
-@@ -700,12 +731,12 @@ void SaveConfig(const std::filesystem::path& config_path) {
+@@ -693,19 +724,15 @@ bool IsFinalized() {
+ void SaveConfig(const std::filesystem::path& config_path) {
+   std::string content = SerializeToTOML();
+-  if (content.empty()) {
+-    REXLOG_DEBUG("SaveConfig: no modified flags to save");
+-    return;
+-  }
+-
++  // Saving the last option at its default must clear the previous value on disk.
    try {
      std::ofstream file(config_path);
      if (!file) {
@@ -3010,7 +3018,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..93d7fe3e 100644
+index 4ede1074..878bd1a5 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3089,7 +3097,7 @@ index 4ede1074..93d7fe3e 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,291 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,319 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3270,6 +3278,34 @@ index 4ede1074..93d7fe3e 100644
 +  checkbox("Unlock everything", "unlock_all");
 +  checkbox("Infinite money", "infinite_money");
 +
++  if (ImGui::CollapsingHeader("Game options")) {
++    checkbox("Skip entrances", "skip_entrances");
++    ImGui::TextDisabled("Press START during each entrance to skip it.");
++    checkbox("Swap entrances", "swap_entrances");
++    ImGui::TextDisabled("Hold LT and press A to confirm the match.");
++    checkbox("Fantasia entrance", "fantasia_entrance");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Queen's Match)");
++    ImGui::TextDisabled("Hold RT and press A to confirm the match.");
++    checkbox("Non-Non", "select_non_non");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Black Belt Demon)");
++    ImGui::TextDisabled("Hold LT and press A to select Black Belt Demon.");
++    checkbox("Sebastian", "select_sebastian");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Mistress)");
++    ImGui::TextDisabled("Hold LT and press A to select Mistress.");
++    ImGui::TextWrapped("Unlock the corresponding wrestler first, or enable \"Unlock everything\".");
++    checkbox("Unlock sliders", "unlock_sliders");
++    ImGui::TextWrapped("Enable locked tabs and wrestler height. Standard range is 0 to 100%% and 165 to 180 cm.");
++    checkbox("Unlock range", "extended_sliders");
++    ImGui::TextWrapped("Body and muscle sliders have no percentage limits. Height is 155 to 190 cm. "
++                       "Reopen Customize to apply. Extreme edits can distort models, affect abilities and persist in saves.");
++    checkbox("Unlock visual clamping", "unlock_visual_clamping");
++    ImGui::TextWrapped("Show values below 0%% and above 100%% the next time the character loads. "
++                       "This option only changes appearance.");
++  }
++
 +  {
 +    ImGui::Spacing();
 +    ImGui::TextUnformatted("Saves");
@@ -3382,7 +3418,7 @@ index 4ede1074..93d7fe3e 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +533,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +561,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3403,7 +3439,7 @@ index 4ede1074..93d7fe3e 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +631,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +659,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

@@ -43,6 +43,26 @@ REXCVAR_DEFINE_BOOL(infinite_money, false, "Game",
                     "Keep RR money topped up at 9,999,999")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(skip_entrances, false, "Game",
+                    "Skip entrances without changing the saved match rules")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(swap_entrances, false, "Game",
+                    "Request swapped entrances as if holding LT at the VS screen")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(fantasia_entrance, false, "Game",
+                    "Request the Fantasia entrance in Queen's Match as if holding RT")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(select_non_non, false, "Game",
+                    "Select Non-Non when confirming Black Belt Demon in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(select_sebastian, false, "Game",
+                    "Select Sebastian when confirming Mistress in Exhibition")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
                     "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
                     "for human players")
@@ -197,4 +217,16 @@ REXCVAR_DEFINE_INT32(selftest_corner, 0, "Debug",
 
 REXCVAR_DEFINE_BOOL(log_music_scenes, false, "Debug",
                     "R7-MUSIC-BGM-b: log every music scene switch (sub_820828B8: scene, caller) and the rematch check")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(unlock_sliders, false, "Game",
+                    "Unlock all Customize sliders, including locked tabs and wrestler height")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(extended_sliders, false, "Game",
+                    "Remove Customize percentage limits and extend height to 155 through 190 cm")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(unlock_visual_clamping, false, "Game",
+                    "Show extended body and muscle values on the next character load")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);

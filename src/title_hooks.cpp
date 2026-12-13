@@ -2,6 +2,8 @@
 
 #include "generated/default/rumble_roses_xx_init.h"
 
+#include "customization_sliders.h"
+
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -9,6 +11,8 @@
 #include <rex/system/thread_state.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <atomic>
@@ -2151,6 +2155,42 @@ static uint32_t LoadBE16(const uint8_t* p) {
   return (uint32_t(p[0]) << 8) | p[1];
 }
 
+// sub_8216DFB0 returns the match state. Its first word is zero for offline play.
+static bool OfflineMatch() {
+  return XexMatches() && GuestU32(0x828302A8) == 0;
+}
+
+void RRXX_SkipEntrances(PPCRegister& r8) {
+  if (REXCVAR_QUERY(bool, skip_entrances) && OfflineMatch()) {
+    r8.u64 = 0;
+  }
+}
+
+void RRXX_SwapEntrances(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, swap_entrances) && OfflineMatch()) {
+    r3.u64 = 1;
+  }
+}
+
+// sub_820E9C50 reads the match type. The stage byte can still refer to the previous match at VS.
+void RRXX_FantasiaEntrance(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
+    r3.u64 = 1;
+  }
+}
+
+void RRXX_SelectNonNon(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_non_non) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
+void RRXX_SelectSebastian(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_sebastian) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
 // POST-REL-PROPS-2P: event op 0x72 NN attaches an object to participant NN (r8 = table[NN], about to go to state+76;
 // r9 = NN*4, r18 = table 0x82720D8C, r27 = event object). Solo entrance data says `72 00`, but a diva entering as 2P is
 // participant 1, so her prop stuck to 1P. A prop's participant 0 in a solo entrance now means the entrant.
@@ -2711,4 +2751,302 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
   REXLOG_INFO("selftest: start #{} {} act {} att {:08X} (act {} var {}) foe {:08X} (act {} var {}){}", ++count, kind, act,
               att, GuestU32(att + 184), GuestU32(att + 188), foe, GuestU32(foe + 184), GuestU32(foe + 188),
               REXCVAR_GET(selftest_foe_down) ? " foe downed first" : "");
+}
+
+// The title already copied the signed record. Only the stat arguments narrow to bytes.
+void RRXX_SliderStats(PPCRegister& kg, PPCRegister& mean) {
+  if (OfflineMatch()) {
+    const auto stats = rrxx::sliders::ForStats(kg.s32, mean.s32);
+    kg.s32 = stats.kg;
+    mean.s32 = stats.mean;
+  }
+}
+
+namespace {
+struct SliderSession {
+  uint32_t builder = 0;
+  uint32_t height_widget = 0;
+  bool unlock = false;
+  std::optional<rrxx::sliders::Range> limits, height;
+  std::array<uint32_t, 9> widgets{};
+
+  bool active() const {
+    return builder && OfflineMatch() && builder == GuestU32(kCharBuilderPtr);
+  }
+};
+
+thread_local SliderSession sliders;
+
+void WriteSliderBounds(uint8_t* p, rrxx::sliders::Range limits) {
+  StoreBE32(p + 0x34, limits.low);
+  StoreBE32(p + 0x38, limits.high);
+  StoreBE32(p + 0x44, limits.low);
+  StoreBE32(p + 0x48, limits.high);
+}
+
+void SetSliderBounds(uint32_t widget, std::optional<rrxx::sliders::Range> limits) {
+  if (!sliders.active() || !IsLikelyGuestPointer(widget) || (widget & 3) ||
+      widget > kMaximumGuestPointer - 0x4C) {
+    return;
+  }
+  for (auto& address : sliders.widgets) {
+    if (!address || address == widget) {
+      address = widget;
+      break;
+    }
+  }
+  if (limits) {
+    auto* p = GuestBase() + widget;
+    if (*limits == rrxx::sliders::Unbounded) {
+      limits = rrxx::sliders::Expand({0, 100}, int32_t(LoadBE32(p + 0x3C)));
+    }
+    WriteSliderBounds(p, *limits);
+  }
+}
+}  // namespace
+
+void RRXX_SliderBegin(PPCRegister& builder) {
+  sliders = {};
+  if (OfflineMatch() && IsLikelyGuestPointer(builder.u32)) {
+    sliders.builder = builder.u32;
+    const bool unlock = REXCVAR_QUERY(bool, unlock_sliders);
+    const bool extended = REXCVAR_QUERY(bool, extended_sliders);
+    sliders.unlock = unlock;
+    sliders.limits = rrxx::sliders::Limits(unlock, extended);
+    sliders.height = rrxx::sliders::HeightLimits(unlock, extended);
+  }
+}
+
+bool RRXX_SliderUnlocked() {
+  return sliders.unlock && sliders.active();
+}
+
+void RRXX_SliderBounds(PPCRegister& widget) {
+  SetSliderBounds(widget.u32, sliders.limits);
+}
+
+void RRXX_SliderHeight(PPCRegister& widget) {
+  sliders.height_widget = widget.u32;
+  SetSliderBounds(widget.u32, sliders.height);
+}
+
+// Select the existing Lambda layout only in the body page's temporary comparisons.
+void RRXX_SliderHeightLayout(PPCRegister& mode) {
+  if (mode.u32 == 1 && RRXX_SliderUnlocked()) {
+    mode.u32 = 0;
+  }
+}
+
+void RRXX_SliderStep(PPCRegister& widget, PPCRegister& value) {
+  const auto& known = sliders.widgets;
+  if (widget.u32 && std::find(known.begin(), known.end(), widget.u32) != known.end() &&
+      sliders.active()) {
+    auto* p = GuestBase() + widget.u32;
+    const int32_t current = int32_t(LoadBE32(p + 0x3C));
+    const rrxx::sliders::Range bar{int32_t(LoadBE32(p + 0x44)), int32_t(LoadBE32(p + 0x48))};
+    const bool unbounded = sliders.limits == rrxx::sliders::Unbounded &&
+                           widget.u32 != sliders.height_widget;
+    value.s32 = rrxx::sliders::Step(current, value.s32, unbounded ? rrxx::sliders::Unbounded : bar);
+    if (unbounded) {
+      const auto expanded = rrxx::sliders::Expand(bar, value.s32);
+      if (expanded != bar) WriteSliderBounds(p, expanded);
+    }
+  }
+}
+
+// Model visuals. The title builds a composite before its parts load. Copy only
+// eligibility, never pointers into the temporary record or the editor page.
+namespace {
+struct SliderModel {
+  uint32_t composite = 0;
+  uint32_t part = 0;
+  std::array<bool, 5> body{};
+  std::array<bool, 3> muscle{};
+};
+
+std::mutex slider_mutex;
+std::array<SliderModel, 16> slider_models{};
+size_t next_slider_model = 0;
+
+SliderModel* FindSliderModel(uint32_t composite) {
+  for (auto& model : slider_models) {
+    if (model.composite == composite) return &model;
+  }
+  return nullptr;
+}
+
+template <size_t N>
+void ReadSliderMask(std::array<bool, N>& mask, uint32_t first) {
+  for (size_t i = 0; i < N; ++i) {
+    mask[i] = rrxx::sliders::Extrapolate(true, int32_t(GuestU32(first + 4 * i)));
+  }
+}
+
+// The curve and its clamp execute synchronously within each part load.
+template <size_t N>
+struct SliderCurve {
+  std::array<bool, N> mask{};
+  std::array<float, N> values{};
+  uint32_t source = 0;
+
+  void Capture(uint32_t p) {
+    source = 0;
+    if (!IsLikelyGuestPointer(p) || !OfflineMatch()) return;
+    for (size_t i = 0; i < N; ++i) {
+      if (!mask[i]) continue;
+      const float v = GuestF32(p + 4 * i);
+      if (std::isfinite(v) && (v < 0 || v > 1)) {
+        source = p;
+        values[i] = v;
+      } else {
+        mask[i] = false;
+      }
+    }
+  }
+
+  void Restore(uint32_t p, const std::array<PPCRegister*, N>& regs = {}) {
+    if (p == source && source) {
+      for (size_t i = 0; i < N; ++i) {
+        if (!mask[i]) continue;
+        StoreBE32(GuestBase() + p + 4 * i, std::bit_cast<uint32_t>(values[i]));
+        if (regs[i]) regs[i]->f64 = values[i];
+      }
+    }
+    mask = {};
+    source = 0;
+  }
+};
+
+thread_local SliderCurve<3> muscle_curve;
+thread_local SliderCurve<5> body_curve;
+thread_local uint32_t body_remap_stack = 0;
+thread_local bool slider_bake = false;
+}  // namespace
+
+void RRXX_SliderModel(PPCRegister& composite, PPCRegister& record) {
+  if (!IsLikelyGuestPointer(composite.u32)) return;
+  const auto p = record.u32;
+  const bool enabled = OfflineMatch() && REXCVAR_QUERY(bool, unlock_visual_clamping) &&
+                       IsLikelyGuestPointer(p) && GuestU32(p) <= 1 && GuestU32(p + 4) < 30;
+  std::lock_guard lock(slider_mutex);
+  auto* model = FindSliderModel(composite.u32);
+  if (!enabled) {
+    if (model) *model = {};
+    return;
+  }
+  if (!model) model = &slider_models[next_slider_model++ % slider_models.size()];
+  model->composite = composite.u32;
+  model->part = 0;
+  ReadSliderMask(model->body, p + 16);
+  ReadSliderMask(model->muscle, p + 100);
+}
+
+void RRXX_SliderMusclePreview(PPCRegister& composite, PPCRegister& page) {
+  if (!sliders.active() || !IsLikelyGuestPointer(page.u32)) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    ReadSliderMask(model->muscle, page.u32 + 0x124);
+  }
+}
+
+void RRXX_SliderMuscleSource(PPCRegister& composite, PPCRegister& slot) {
+  muscle_curve = {};
+  if (slot.u32 != 1) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    model->part = GuestU32(composite.u32 + 8);
+    muscle_curve.mask = model->muscle;
+  }
+}
+
+void RRXX_SliderMuscleCapture(PPCRegister& part) {
+  muscle_curve.Capture(part.u32 + 0x33C);
+}
+
+void RRXX_SliderMuscleRestore(PPCRegister& part) {
+  muscle_curve.Restore(part.u32 + 0x33C);
+}
+
+void RRXX_SliderBodySource(PPCRegister& composite) {
+  body_curve = {};
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) body_curve.mask = model->body;
+}
+
+void RRXX_SliderBodyPreview(PPCRegister& composite, PPCRegister& page) {
+  body_curve = {};
+  if (!sliders.active() || !IsLikelyGuestPointer(page.u32)) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    ReadSliderMask(model->body, page.u32 + 0x128);
+    body_curve.mask = model->body;
+  }
+}
+
+void RRXX_SliderBodyCapture(PPCRegister& stack) {
+  body_curve.Capture(stack.u32 + 0x74);
+}
+
+void RRXX_SliderBodyRestore(PPCRegister& stack, PPCRegister& bust, PPCRegister& body,
+                            PPCRegister& hip, PPCRegister& arms, PPCRegister& legs) {
+  body_remap_stack = body_curve.source == stack.u32 + 0x74 ? stack.u32 : 0;
+  body_curve.Restore(stack.u32 + 0x74, {&bust, &body, &hip, &arms, &legs});
+}
+
+// Roster models clamp again after applying each bone's character-specific curve.
+// Use the same channel table as 0x82277E5C. Channel zero belongs to height.
+bool RRXX_SliderBodyRemap(PPCRegister& stack, PPCRegister& offset, PPCRegister& factor) {
+  if (!body_remap_stack || body_remap_stack != stack.u32 || offset.u32 >= 22 * 4 ||
+      (offset.u32 & 3) || !OfflineMatch()) {
+    return false;
+  }
+  return rrxx::sliders::ExtrapolateRemap(GuestU32(0x824B0F68 + offset.u32), factor.f64);
+}
+
+// At this point r4 still names the part's muscle tuple. The following
+// instructions replace it with the DDS address before the bake call.
+void RRXX_SliderBakeSource(PPCRegister& tuple, PPCRegister& kind, PPCRegister& factor) {
+  slider_bake = false;
+  if ((factor.f64 >= 0 && factor.f64 <= 1) || !OfflineMatch()) return;
+  const unsigned channel = kind.u32 == 'a' ? 0 : kind.u32 == 's' ? 1 : kind.u32 == 't' ? 2 : 3;
+  if (channel >= 3) return;
+  std::lock_guard lock(slider_mutex);
+  for (const auto& model : slider_models) {
+    if (model.part && model.muscle[channel] && model.part + 0x338 == tuple.u32) {
+      slider_bake = true;
+      break;
+    }
+  }
+}
+
+// This call bakes an in-place muscle normal map. The title truncates RGB
+// to bytes, causing wrap on extrapolation. Keep alpha and all other bakes native.
+bool RRXX_SliderBake(PPCRegister& texture, PPCRegister& size, PPCRegister& factor) {
+  if (!slider_bake) return false;
+  slider_bake = false;
+  const float v = float(factor.f64);
+  if ((v >= 0 && v <= 1) || !std::isfinite(v) || !OfflineMatch()) return false;
+  const auto p = texture.u32;
+  const auto n = size.u32;
+  auto* base = GuestBase();
+  if (!IsLikelyGuestPointer(p) || n <= 128 || n > 0x1000000 || n % 4 ||
+      n > kMaximumGuestPointer - p || REX_LOAD_U32(p) != 0x20534444 ||
+      REX_LOAD_U32(p + 80) != 65 || REX_LOAD_U32(p + 88) != 32) {
+    factor.f64 = std::clamp(v, 0.0f, 1.0f);
+    return false;
+  }
+  // Same interpolation as sub_8227FE88, with saturation before packing.
+  uint8_t xy[256], z[256];
+  for (int i = 0; i < 256; ++i) {
+    xy[i] = rrxx::sliders::Channel(std::fma(128.f - i, v, float(i)));
+    z[i] = rrxx::sliders::Channel(std::fma(255.f - i, v, float(i)));
+  }
+  auto* data = REX_RAW_ADDR(p);
+  for (uint32_t i = 128; i < n; i += 4) {
+    data[i + 1] = xy[data[i + 1]];
+    data[i + 2] = xy[data[i + 2]];
+    data[i + 3] = z[data[i + 3]];
+  }
+  texture.u32 = 0;
+  return true;
 }
