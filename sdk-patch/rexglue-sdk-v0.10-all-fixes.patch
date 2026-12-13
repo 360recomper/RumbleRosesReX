@@ -3011,7 +3011,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..c1e2fc36 100644
+index 4ede1074..658fb800 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3090,7 +3090,7 @@ index 4ede1074..c1e2fc36 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,288 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,294 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3337,12 +3337,18 @@ index 4ede1074..c1e2fc36 100644
 +    }
 +  }
 +
-+  if (on_quit_) {
-+    ImGui::Spacing();
-+    if (ImGui::Button("Quit game", ImVec2(140.0f, 0)))
-+      on_quit_();
++  ImGui::Spacing();
++  if (on_close_) {
++    if (ImGui::Button("Close menu", ImVec2(140.0f, 0)))
++      on_close_();
++    if (on_quit_)
++      ImGui::SameLine();
++  }
++  if (on_quit_ && ImGui::Button("Quit game", ImVec2(140.0f, 0)))
++    on_quit_();
++  if (on_close_) {
 +    ImGui::SameLine();
-+    ImGui::TextDisabled("F4 closes this menu");
++    ImGui::TextDisabled("F4 or Back + Start closes this menu");
 +  }
 +  ImGui::Spacing();
 +}
@@ -3380,7 +3386,7 @@ index 4ede1074..c1e2fc36 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +530,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +536,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3401,7 +3407,7 @@ index 4ede1074..c1e2fc36 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +628,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +634,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {
@@ -3411,7 +3417,7 @@ index 4ede1074..c1e2fc36 100644
      if (!searching) {
        if (!category_matches(entry.category)) {
 diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
-index b94fe9e4..3f3e03bb 100644
+index b94fe9e4..fd883e69 100644
 --- a/src/ui/rex_app.cpp
 +++ b/src/ui/rex_app.cpp
 @@ -105,6 +105,13 @@ bool ReXApp::OnInitialize() {
@@ -3452,7 +3458,7 @@ index b94fe9e4..3f3e03bb 100644
    }
  
    rex::InitLogging(log_config);
-@@ -252,10 +265,35 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+@@ -252,10 +265,37 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
      auto* input_sys = static_cast<rex::input::InputSystem*>(runtime_->input_system());
      if (input_sys) {
        input_sys->SetActiveCallback([this]() {
@@ -3468,9 +3474,12 @@ index b94fe9e4..3f3e03bb 100644
 +        const uint16_t b = pad.buttons;
 +        constexpr uint16_t kCombo =
 +            rex::input::X_INPUT_GAMEPAD_BACK | rex::input::X_INPUT_GAMEPAD_START;
-+        const bool combo = (b & kCombo) == kCombo;
-+        const bool was_combo = pad_combo_down_.exchange(combo);
-+        if (combo && !was_combo && toggle_settings_) {
++        // Keep the shortcut captured until both buttons are up so releasing
++        // Back first doesn't send Start to the game as the menu closes.
++        const uint16_t pressed = b & kCombo;
++        if (pressed == 0) {
++          pad_combo_down_.store(false);
++        } else if (pressed == kCombo && !pad_combo_down_.exchange(true) && toggle_settings_) {
 +          REXLOG_INFO("Pad: Back+Start toggles settings overlay");
 +          app_context().CallInUIThreadDeferred([this] {
 +            toggle_settings_();
@@ -3478,18 +3487,17 @@ index b94fe9e4..3f3e03bb 100644
 +              settings_overlay_->set_pad_mode(true);
 +          });
 +        }
++        const bool combo = pad_combo_down_.load();
 +        const bool open = settings_overlay_ != nullptr;
 +        if (open) {
 +          imgui_drawer_->SetGamepadInput(true, combo ? 0 : b, pad.thumb_lx, pad.thumb_ly);
 +        }
-+        // Hide the pad while open and while the combo is held (so the game
-+        // never sees Back/Start of the toggle press).
 +        return open || combo;
 +      });
      }
    }
  
-@@ -370,9 +408,10 @@ bool ReXApp::SetupPresentation() {
+@@ -370,9 +410,10 @@ bool ReXApp::SetupPresentation() {
        }
      }
      window_->SetPresenter(presenter);
@@ -3502,7 +3510,7 @@ index b94fe9e4..3f3e03bb 100644
      immediate_drawer_ = OnCreateImmediateDrawer();
      if (immediate_drawer_) {
        SetupOverlays(/*presenter=*/nullptr, immediate_drawer_.get());
-@@ -409,12 +448,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
+@@ -409,12 +450,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
        console_overlay_ = std::make_unique<ui::ConsoleDialog>(imgui_drawer_.get(), log_sink_);
      }
    });
@@ -3526,7 +3534,7 @@ index b94fe9e4..3f3e03bb 100644
 +        // Deferred: the dialog must not be destroyed while it is drawing.
 +        app_context().CallInUIThreadDeferred([this] {
 +          if (settings_overlay_) {
-+            REXLOG_INFO("Pad: B closes settings overlay");
++            REXLOG_INFO("Closing settings overlay");
 +            settings_overlay_.reset();
 +            imgui_drawer_->SetGamepadInput(false, 0, 0, 0);
 +          }
@@ -3542,7 +3550,7 @@ index b94fe9e4..3f3e03bb 100644
    });
    rex::ui::RegisterBind("bind_achievements", "F7", "Toggle achievements overlay", [this] {
      if (achievements_overlay_) {
-@@ -561,6 +625,7 @@ void ReXApp::OnDestroy() {
+@@ -561,6 +627,7 @@ void ReXApp::OnDestroy() {
    rex::ui::UnregisterBind("bind_debug_overlay");
    rex::ui::UnregisterBind("bind_console");
    rex::ui::UnregisterBind("bind_settings");
