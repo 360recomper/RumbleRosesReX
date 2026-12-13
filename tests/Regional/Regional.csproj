@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../launcher/Xgd.cs;../../launcher/DiscRegion*.cs" />
+    <Compile Include="../../launcher/Xgd.cs;../../launcher/DiscRegion.cs" />
   </ItemGroup>
 </Project>

@@ -48,6 +48,11 @@ static class Program
     static int ShaderCacheCli(string[] args)
     {
         NativeRenderer.Log("--shader-cache " + string.Join(' ', args.Skip(1)));
+        if (Paths.InstalledRegion == DiscRegion.Japan)
+        {
+            NativeRenderer.Log("--shader-cache: Japanese discs use the emulated renderer.");
+            return 2;
+        }
         if (!NativeRenderer.Available) { NativeRenderer.Log("--shader-cache: this build has no native renderer, nothing to build"); return 2; }
         var r = args.Contains("--force") ? ShaderCache.Build(Paths.Assets) : ShaderCache.EnsurePresent(Paths.Assets);
         NativeRenderer.Log("--shader-cache: " + (r.Ok ? "OK " : "FAILED ") + r.Message.Replace('\n', ' '));

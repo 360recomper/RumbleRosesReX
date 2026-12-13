@@ -206,6 +206,12 @@ public class PlayTab : ILauncherTab
         catch (Exception ex) { NativeRenderer.Log("could not add readback_resolve to the toml: " + ex.Message); }
         try
         {
+            if (Paths.InstalledRegion == DiscRegion.Japan)
+            {
+                Started = NativeRenderer.LaunchEmulated();
+                StartedNative = false;
+                return true;
+            }
             if (NativeRenderer.Selected)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);

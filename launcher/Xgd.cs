@@ -99,6 +99,27 @@ public class Xgd : IDisposable
         return Convert.ToHexString(sha.Hash!).ToLowerInvariant();
     }
 
+    public void CopyEntry(Entry entry, Stream destination, CancellationToken ct) =>
+        CopyEntry(entry, destination, ct, new byte[1 << 20], null);
+
+    void CopyEntry(Entry entry, Stream destination, CancellationToken ct, byte[] buffer, Action<int>? report)
+    {
+        long offset = checked(gameOffset + entry.Sector * Sector);
+        if (entry.IsDir || offset < gameOffset || entry.Size < 0 || entry.Size > fs.Length - offset)
+            throw new InvalidDataException("Invalid disc entry: " + entry.Path);
+        fs.Position = offset;
+        long left = entry.Size;
+        while (left > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            int n = fs.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+            if (n == 0) throw new EndOfStreamException("Image is truncated");
+            destination.Write(buffer, 0, n);
+            left -= n;
+            report?.Invoke(n);
+        }
+    }
+
     public void ExtractAll(string outRoot, IProgress<(string, double)> progress, CancellationToken ct, bool force = false)
     {
         var files = Entries.Where(e => !e.IsDir).ToList();
@@ -115,17 +136,7 @@ public class Xgd : IDisposable
             var tmp = dest + ".part";
             using (var o = new FileStream(tmp, FileMode.Create, FileAccess.Write))
             {
-                fs.Seek(gameOffset + e.Sector * Sector, SeekOrigin.Begin);
-                long left = e.Size;
-                while (left > 0)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    int n = fs.Read(buf, 0, (int)Math.Min(buf.Length, left));
-                    if (n <= 0) throw new EndOfStreamException("Image is truncated");
-                    o.Write(buf, 0, n);
-                    left -= n; done += n;
-                    progress.Report((e.Path, total == 0 ? 1 : (double)done / total));
-                }
+                CopyEntry(e, o, ct, buf, n => { done += n; progress.Report((e.Path, total == 0 ? 1 : (double)done / total)); });
             }
             File.Move(tmp, dest, true);
         }

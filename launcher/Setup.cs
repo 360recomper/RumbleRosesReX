@@ -7,18 +7,26 @@ public static class Setup
     public static void ImportIso(string iso, IProgress<(string, double)> progress, CancellationToken ct, bool repair = false)
     {
         using var xgd = new Xgd(iso);
-        var xex = xgd.Find("default.xex") ?? throw new InvalidDataException("default.xex not found: this is not a game disc.");
         progress.Report(("Checking game version...", 0));
-        var sha = xgd.Sha1(xex);
-        if (sha != Xgd.XexSha1)
-            throw new InvalidDataException(
-                "Wrong game version. The recomp is built for one specific release of Rumble Roses XX; this disc's default.xex is different.");
-        Directory.CreateDirectory(Paths.Game);
-        File.WriteAllText(Paths.ImportMarker, "ISO import not finished");
-        xgd.ExtractAll(Paths.Assets, progress, ct, repair);
-        // a half-copied install must never look finished: default.xex is verified again last
-        var dest = Path.Combine(Paths.Assets, "default.xex");
-        if (!File.Exists(dest)) throw new InvalidDataException("default.xex missing after copy.");
+        var incoming = Disc.Read(xgd);
+        if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
+        if (!File.Exists(Paths.GameExe)) throw new InvalidDataException("Install the game program first.");
+        var xex = Path.Combine(Paths.Assets, "default.xex");
+        if (File.Exists(Paths.ImportMarker))
+        {
+            if (Enum.TryParse<DiscRegion>(File.ReadAllText(Paths.ImportMarker), out var previous))
+                Disc.CheckRepair(previous, incoming);
+            else
+                Disc.CheckRepair(DiscRegion.Usa, incoming); // Older interrupted imports were USA only.
+        }
+        if (File.Exists(xex)) Disc.CheckRepair(Disc.Installed(Paths.Assets), incoming);
+        ct.ThrowIfCancellationRequested();
+        Paths.InvalidateRegion();
+        File.WriteAllText(Paths.ImportMarker, incoming.ToString());
+        xgd.ExtractAll(Paths.Assets, progress, ct, repair || File.Exists(xex));
+        if (Disc.Installed(Paths.Assets) != incoming)
+            throw new InvalidDataException("Installed game version differs from the selected disc.");
+        Paths.InvalidateRegion();
         File.Delete(Paths.ImportMarker);
     }
 

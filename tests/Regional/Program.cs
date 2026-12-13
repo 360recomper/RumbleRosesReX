@@ -27,6 +27,12 @@ try
                 Equal(DiscRegion.Japan, Disc.Identify("F2EAED0952654911835737B87A9D714EBE66329A"));
                 Throws<InvalidDataException>(() => Disc.Identify(new string('0', 40)));
                 break;
+            case "base":
+                Disc.CheckRepair(DiscRegion.Japan, DiscRegion.Japan);
+                Disc.CheckRepair(DiscRegion.Usa, DiscRegion.Usa);
+                Throws<InvalidDataException>(() => Disc.CheckRepair(DiscRegion.Usa, DiscRegion.Japan));
+                Throws<InvalidDataException>(() => Disc.CheckRepair(DiscRegion.Japan, DiscRegion.Usa));
+                break;
             case "stage-real":
                 using (var us = new Xgd(Image("RRXX_US_ISO")))
                 using (var japan = new Xgd(Image("RRXX_JP_ISO")))

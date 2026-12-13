@@ -49,6 +49,7 @@ public class Dlss5Tab : ILauncherTab
     {
         bool scripts = Dlss5.ScriptsPresent, ready = Dlss5.IsSetUp;
         status.Text = !Paths.IsInstalled ? "Install the game first (Setup tab)."
+            : Paths.InstalledRegion == DiscRegion.Japan ? "Japanese discs use the emulated renderer. Start from Play."
             : !scripts ? "DLSS 5 add-on: not installed. Download it here, or install the add-on zip from the release page."
             : !ready ? "DLSS 5 add-on: installed, not set up yet. Press \"Set up DLSS 5...\" and pick your nvngx_dlssnr.dll."
             : "DLSS 5: set up and ready.";
@@ -56,7 +57,7 @@ public class Dlss5Tab : ILauncherTab
         dlBtn.Enabled = zipBtn.Enabled = !busy;
         setupBtn.Enabled = !busy && scripts && Paths.IsInstalled;
         setupBtn.Text = ready ? "Set up again..." : "Set up DLSS 5...";
-        playBtn.Enabled = !busy && ready && Paths.IsInstalled;
+        playBtn.Enabled = !busy && ready && Paths.IsInstalled && Paths.InstalledRegion != DiscRegion.Japan;
         stopBtn.Visible = busy;
         folderBtn.Visible = scripts;
     }
