@@ -4,6 +4,8 @@
 
 #pragma once
 
+void RRXX_FreeCamFocus(bool focused);
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -237,9 +239,11 @@ class RumbleRosesXxApp : public rex::ReXApp {
 #endif
   // Alt-tab: mute audio and hide the pad from the game (no thread suspend).
   void OnWindowFocusChanged(bool focused) override {
+    if (!focused) RRXX_FreeCamFocus(false);
     const bool block = !focused && REXCVAR_GET(pause_on_focus_loss);
     rex::audio::g_audio_muted.store(block);
     rex::input::g_input_blocked.store(block);
+    if (focused) RRXX_FreeCamFocus(true);
     REXLOG_INFO("Window {}: audio {} / pad {}", focused ? "focused" : "unfocused",
                 block ? "muted" : "on", block ? "ignored" : "active");
   }
@@ -309,6 +313,7 @@ class RumbleRosesXxApp : public rex::ReXApp {
   }
   // void OnShutdown() override {}
   void OnShutdown() override {
+    RRXX_FreeCamFocus(false);
     *selftest_keys_alive_ = false;
 #if defined(RRXX_NATIVE_HOOKS)
     overlay_drawer_ = nullptr;

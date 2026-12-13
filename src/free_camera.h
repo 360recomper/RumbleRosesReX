@@ -1,0 +1,85 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+
+namespace rrxx::freecam {
+struct Pad {
+  bool back{}, l3{}, r3{}, a{}, b{}, x{}, y{};
+  bool leftBumper{}, rightBumper{}, up{}, down{}, left{}, right{};
+  float lx{}, ly{}, rx{}, ry{}, lt{}, rt{};
+};
+
+class Controls {
+ public:
+  void Poll(const Pad& pad, uint64_t nowMs);
+  bool Active() const { return active_; }
+  bool Frozen() const { return frozen_; }
+  bool Hidden() const { return hidden_; }
+  bool TakeReset();
+  bool TakeDetach();
+  bool TakePhoto();
+  int TakeCycle();
+  bool AllowTick();
+  void CancelInput();
+  void Clear();
+
+ private:
+  bool active_{}, frozen_{}, reset_{}, detach_{}, step_{};
+  bool hidden_{}, photo_{}, back_{};
+  int cycle_{};
+  Pad previous_{};
+  uint64_t repeatAt_{};
+};
+
+using Vec3 = std::array<float, 3>;
+using Targets = std::array<std::optional<Vec3>, 8>;
+struct Pose {
+  Vec3 eye, forward, up;
+  float verticalFovDeg;
+};
+
+class Camera {
+ public:
+  void Reset(const Pose& stock) { pose_ = stock; }
+  void Move(const Pad& pad, float elapsedSeconds, float sceneScale, const Vec3* target = nullptr);
+  void AimAt(const Vec3& target);
+  const Pose& View() const { return pose_; }
+
+ private:
+  Pose pose_{};
+  float distance_{}, framing_{}, height_{};
+};
+
+// Row-vector world-to-view matrix followed by the vertical field of view.
+using Matrix = std::array<float, 17>;
+Pose Decode(const Matrix& m);
+Matrix Encode(const Pose& pose);
+
+class Session {
+ public:
+  void SuspendInput();
+  void SetInputAvailable(bool available);
+  void EndScene();
+  void Poll(const Pad& pad, uint64_t nowMs);
+  bool Active() const { return controls_.Active(); }
+  bool Frozen() const { return controls_.Frozen(); }
+  bool AllowTick();
+  bool Hidden() const { return controls_.Hidden(); }
+  bool TakePhoto() { return controls_.TakePhoto(); }
+  bool WantsTargets() const { return target_ >= 0 || cycle_ != 0; }
+  bool Releasing() const { return releasing_; }
+  bool BlockGameplay(bool held);
+  bool OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode = 0,
+                    const Targets& targets = {});
+
+ private:
+  Controls controls_;
+  Camera camera_;
+  Pad pad_{};
+  uint32_t mode_{};
+  int target_{-1}, cycle_{};
+  bool inputAvailable_{true}, capture_{}, move_{}, releasing_{};
+};
+}  // namespace rrxx::freecam

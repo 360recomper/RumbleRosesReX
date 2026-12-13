@@ -6,7 +6,8 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 
 - **Optional Xbox 360 game update** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
-- **Pending in [PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14) — Free camera for the base game.** Press **R3** to fly the camera, **Back** to freeze or resume, and **D-pad Down** to step through a move. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach, **Y/B** to zoom and **X** to reset. **L3** toggles the HUD. **A** saves a clean photo to **Game Snapshot** without Title Update 2.
+- **Free camera in the base game** ([PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)). Press **R3** to fly the camera in a match, Locker Room or Photo Shoot. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach without moving the camera, **Y/B** to zoom and **X** to reset.
+- **Frame stepping and photos.** Press **Back** to freeze or resume and tap **D-pad Down** to advance one tick. Hold to repeat. **L3** toggles the HUD. With free camera active, **A** saves a HUD-free photo to **Game Snapshot**, even while frozen. These controls work without Title Update 2.
 - **Larger F4 menu on high-resolution displays** ([PR #10](https://github.com/360recomper/RumbleRosesReX/pull/10)). **Auto** follows window height and Windows display scaling, typically doubling the menu size at 4K. Choose **100%–300%** in F4 or **Settings → F4 menu scale** in the launcher. Both share your saved choice.
 - **F4 controller navigation** ([PR #11](https://github.com/360recomper/RumbleRosesReX/pull/11)). **Back + Start** opens Quick settings in controller mode. Press it again to close, or select **Close menu** beside **Quit game**. Releasing Back first no longer sends Start to the game. **F4** opens the menu with mouse dropdowns. Press **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan. Quick settings keep focus when values change, even with the mouse pointer over the menu.
 - **Settings persistence** ([PR #12](https://github.com/360recomper/RumbleRosesReX/pull/12)). Reset settings stay saved after a restart and later edits. When settings are missing, the launcher shows the same 720p and 4× defaults as F4. It also preserves 8× filtering.
@@ -61,6 +62,30 @@ With the game update and the Digital Camera, pause a match and press **Back**, t
 At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit smaller windows without
 forgetting your choice. Changes in F4 take effect immediately. You can also restore **Auto** under
 **Settings → F4 menu scale** in the launcher before starting the game.
+
+### Free camera (base game)
+
+Click **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
+
+| Controller | Action |
+|---|---|
+| R3 | Toggle camera control without changing freeze |
+| Back | Freeze or resume gameplay, with either camera |
+| L3 | Hide or show the HUD |
+| A | Save a HUD-free photo to Game Snapshot, even while frozen |
+| Y / B | Hold to zoom in / out by changing the field of view |
+| X | Reset to the game's current shot and return to free flight |
+| Left stick | Fly in free flight. In orbit, move closer or farther and frame left or right |
+| Right stick | Look around in free flight or rotate around the selected wrestler |
+| LT / RT | Lower / raise the camera or orbit center |
+| LB / RB | Hold for slow / fast movement |
+| D-pad Left / Right | Orbit the previous / next wrestler |
+| D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
+| D-pad Up | Leave orbit and keep the current view |
+
+A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
+
+Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
 
 ## Settings
 
