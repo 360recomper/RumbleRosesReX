@@ -4,11 +4,13 @@
 param(
   [Parameter(Mandatory = $true)][string]$GameBuild,
   [Parameter(Mandatory = $true)][string]$Tu2GameBuild,
-  [string]$Date = (Get-Date -Format 'yyyy-MM-dd')
+  [string]$Date = (Get-Date -Format 'yyyy-MM-dd'),
+  [string]$OutputName
 )
 $ErrorActionPreference = 'Stop'
 $rel = Split-Path -Parent $PSScriptRoot
-$name = "RRXX-Recomp-$Date"
+$name = if ($OutputName) { $OutputName } else { "RRXX-Recomp-$Date" }
+if ($name -cnotmatch '\ARRXX-Recomp-[A-Za-z0-9._-]+\z' -or $name.EndsWith('.')) { throw 'Invalid package name' }
 $out = Join-Path $rel "dist\$name"
 $zip = Join-Path $rel "dist\$name.zip"
 $baseExe = Join-Path $GameBuild 'rumble_roses_xx.exe'
@@ -24,7 +26,8 @@ foreach ($dll in 'rexruntime.dll', 'rexgpu-xenos.dll') {
 
 $nativeFiles = 'rrxx_shader_cache.exe', 'XenosRecomp.exe', 'rrxx_prelink.exe', 'pipelines_seed.bin'
 # Use the same executable marker as the launcher.
-if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $baseExe).Path)).Contains('native: renderer on (')) {
+$native = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $baseExe).Path)).Contains('native: renderer on (')
+if ($native) {
   foreach ($file in $nativeFiles + @('dxcompiler.dll', 'dxil.dll')) {
     if (-not (Test-Path -LiteralPath (Join-Path $GameBuild $file) -PathType Leaf)) {
       throw "Native game build is missing $file. Stage the native shader tools before packaging."
@@ -56,10 +59,10 @@ Copy-Item (Join-Path $rel 'launcher\publish\RRXX Launcher.exe') $out
 
 # Game exe + its runtime DLLs. Refuse dev-build leftovers.
 Copy-Item -LiteralPath $baseExe, $tu2Exe -Destination "$out\game"
-Get-ChildItem $GameBuild -Filter *.dll | ForEach-Object { Copy-Item $_.FullName "$out\game" }
-foreach ($file in $nativeFiles) {
-  $source = Join-Path $GameBuild $file
-  if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination "$out\game" }
+$files = @('rexruntime.dll','rexgpu-xenos.dll')
+if ($native) { $files += $nativeFiles + @('dxcompiler.dll','dxil.dll') }
+foreach ($file in $files) {
+  Copy-Item -LiteralPath (Join-Path $GameBuild $file) -Destination "$out\game"
 }
 # App-local VC++ runtime (redistributable), so players don't need the VC++ installer.
 Copy-Item -LiteralPath $runtimeFiles -Destination "$out\game"

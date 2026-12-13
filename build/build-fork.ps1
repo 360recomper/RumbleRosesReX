@@ -133,10 +133,17 @@ Invoke-Tool clang++ @('-std=c++23','-msse4.1','-D_DLL','-D_MT','-Xclang','--depe
     '-DNOMINMAX','-DWIN32_LEAN_AND_MEAN','-DSPDLOG_FMT_EXTERNAL',"-I$install\include",
     "$source\tests\input_system_test.cpp","$install\lib\rexruntime.lib",'-o',"$base\input_system_test.exe")
 Invoke-Tool "$base\input_system_test.exe"
+$name = "RRXX-Recomp-check-$($sha.Substring(0,12))"
+$package = @{ GameBuild = $base; Tu2GameBuild = $tu2 }
+& "$source\build\package.ps1" @package -OutputName $name *>> $log
+$zip = "$source\dist\$name.zip"
+$digest = & "$source\build\verify-package.ps1" @package -Zip $zip -Launcher $launcher
 [pscustomobject]@{
     Commit = $sha
     Source = $source
     BaseBuild = $base
     Tu2Build = $tu2
     Launcher = $launcher
+    Zip = $zip
+    Sha256 = $digest
 }

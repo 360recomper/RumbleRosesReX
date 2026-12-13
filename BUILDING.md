@@ -15,6 +15,8 @@ $build = ./build/build-fork.ps1 -Assets ../game/assets -WorkRoot "$env:TEMP/RRXX
 $build
 ```
 
+The verified ZIP is at $build.Zip under the private snapshot in source\dist. Compare its SHA-256 with $build.Sha256. A failed invocation returns no package result.
+
 Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, fetches pinned SDK and renderer sources and builds the shader tools. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
