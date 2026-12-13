@@ -33,6 +33,60 @@ try
                 Throws<InvalidDataException>(() => Disc.CheckRepair(DiscRegion.Usa, DiscRegion.Japan));
                 Throws<InvalidDataException>(() => Disc.CheckRepair(DiscRegion.Japan, DiscRegion.Usa));
                 break;
+            case "media":
+            case "media-real":
+            {
+                var root = Directory.CreateTempSubdirectory("rrxx-media-").FullName;
+                var progress = new Progress<(string, double)>();
+                var ct = CancellationToken.None;
+                try
+                {
+                    var cache = Path.Combine(root, "japanese-media");
+                    if (Environment.GetEnvironmentVariable("RRXX_TEST_LINK") is { } link)
+                        Throws<InvalidDataException>(() => JapaneseMedia.Import(link, root, progress, ct));
+                    var folder = Path.Combine(root, "disc");
+                    Directory.CreateDirectory(folder);
+                    Throws<InvalidDataException>(() => JapaneseMedia.Import(folder, root, progress, ct));
+                    Equal(false, Directory.Exists(cache));
+                    // Minimal XDVDFS table with one file whose range extends past EOF.
+                    var iso = Path.Combine(root, "short.iso");
+                    using (var stream = File.Create(iso))
+                    using (var w = new BinaryWriter(stream))
+                    {
+                        stream.Position = 32 * 2048;
+                        w.Write("MICROSOFT*XBOX*MEDIA"u8);
+                        w.Write(33); w.Write(32);
+                        stream.Position = 33 * 2048;
+                        w.Write(0); w.Write(34); w.Write(32);
+                        w.Write((byte)0); w.Write((byte)4); w.Write("test"u8);
+                        stream.SetLength(34 * 2048);
+                    }
+                    using (var bad = new Xgd(iso))
+                        Throws<InvalidDataException>(() => bad.CopyEntry(bad.Find("test")!, Stream.Null, ct));
+                    if (suite == "media") break;
+                    Throws<InvalidDataException>(() => JapaneseMedia.Import(Image("RRXX_US_ISO"), root, progress, ct));
+                    JapaneseMedia.Import(Image("RRXX_JP_ISO"), root, progress, ct);
+                    Equal(true, JapaneseMedia.Ready(root));
+                    Equal(3, Directory.GetFiles(cache, "*", SearchOption.AllDirectories).Length);
+                    Directory.Delete(folder);
+                    Directory.Move(cache, folder);
+                    using var stop = new CancellationTokenSource();
+                    Throws<OperationCanceledException>(() => JapaneseMedia.Import(folder, root, new CancelLast(stop), stop.Token));
+                    Equal(false, Directory.Exists(cache));
+                    JapaneseMedia.Import(folder, root, progress, ct);
+                    Equal(true, JapaneseMedia.Ready(root));
+                    var credits = Path.Combine(folder, "movies/movie001.wmv");
+                    using (var file = File.OpenWrite(credits)) file.WriteByte(0);
+                    File.Delete(Path.Combine(cache, "pac/sound.pac"));
+                    Throws<InvalidDataException>(() => JapaneseMedia.Import(folder, root, progress, ct));
+                    Equal(true, File.Exists(Path.Combine(cache, "movies/movie001.wmv")));
+                    File.WriteAllText(Path.Combine(cache, "keep.txt"), "other");
+                    Throws<InvalidDataException>(() => JapaneseMedia.Import(folder, root, progress, ct));
+                    Equal("other", File.ReadAllText(Path.Combine(cache, "keep.txt")));
+                }
+                finally { Directory.Delete(root, true); }
+                break;
+            }
             case "stage-real":
                 using (var us = new Xgd(Image("RRXX_US_ISO")))
                 using (var japan = new Xgd(Image("RRXX_JP_ISO")))
@@ -72,4 +126,12 @@ catch (Exception error)
 {
     Console.Error.WriteLine(error);
     return 1;
+}
+
+sealed class CancelLast(CancellationTokenSource stop) : IProgress<(string, double)>
+{
+    public void Report((string, double) value)
+    {
+        if (value.Item1.EndsWith("movie001.wmv")) stop.Cancel();
+    }
 }
