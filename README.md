@@ -26,7 +26,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
 - **Free camera in the base game** ([PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)). [Free camera demo (30 s, 720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4). Press **R3** to fly the camera in a match, Locker Room or Photo Shoot. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach without moving the camera, **Y/B** to zoom and **X** to reset.
 - **Frame stepping and photos.** Press **Back** to freeze or resume and tap **D-pad Down** to advance one tick. Hold to repeat. Free camera hides the HUD on entry. **L3** toggles it while framing a shot. **R3** restores the previous HUD setting on exit. With free camera active, **A** saves a HUD-free photo to **Game Snapshot**, even while frozen. These controls work without Title Update 2.
-  - **Pending in [PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)** — **F4 → Save PNG screenshots** is on by default. Press **A** in free camera to also save a full-resolution PNG in `screenshots/` beside `saves/`. Turn it off to keep only the Game Snapshot photo.
+  - **F4 → Save PNG screenshots** is on by default. Press **A** in free camera to also save a full-resolution PNG in `screenshots/` beside `saves/`. Turn it off to keep only the Game Snapshot photo.
 - **Larger F4 menu on high-resolution displays** ([PR #10](https://github.com/360recomper/RumbleRosesReX/pull/10)). **Auto** follows window height and Windows display scaling, typically doubling the menu size at 4K. Choose **100%–300%** in F4 or **Settings → F4 menu scale** in the launcher. Both share your saved choice.
 - **F4 controller navigation** ([PR #11](https://github.com/360recomper/RumbleRosesReX/pull/11)). **Back + Start** opens Quick settings in controller mode. Press it again to close, or select **Close menu** beside **Quit game**. Releasing Back first no longer sends Start to the game. **F4** opens the menu with mouse dropdowns. Press **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan. Quick settings keep focus when values change, even with the mouse pointer over the menu.
 - **Settings persistence** ([PR #12](https://github.com/360recomper/RumbleRosesReX/pull/12)). Reset settings stay saved after a restart and later edits. When settings are missing, the launcher shows the same 720p and 4× defaults as F4. It also preserves 8× filtering.
@@ -91,7 +91,7 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | R3 | Toggle camera control without changing freeze |
 | Back | Freeze or resume gameplay, with either camera |
 | L3 | Toggle the HUD in the current camera mode |
-| A | Save a HUD-free photo to Game Snapshot, even while frozen |
+| A | Save a HUD-free Game Snapshot, even while frozen, with an optional PNG copy |
 | Y / B | Hold to zoom in / out by changing the field of view |
 | X | Reset to the game's current shot and return to free flight |
 | Left stick | Fly in free flight. In orbit, move closer or farther and frame left or right |
@@ -102,7 +102,9 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
 
-Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering. Saved photos always exclude the HUD.
+Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
+
+**A** always saves a 1280×720 photo to **Game Snapshot**. By default, it also saves a lossless PNG in `screenshots\` beside `saves\` at the internal render resolution. For example, 3× rendering produces a 3840×2160 PNG even in a smaller window. To keep only the in-game photo, uncheck **Save PNG screenshots** in **F4**. Both copies exclude the HUD.
 
 A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
@@ -171,6 +173,7 @@ game\                 the game program and your copied game files
 mods\                 your mods
 modpacks\             installed mod packs (what they changed, for Uninstall)
 saves\                saves, installed DLC and the shader cache
+screenshots\          full-resolution PNGs from free camera
 save-backups\         backups made by the launcher or F4
 ```
 

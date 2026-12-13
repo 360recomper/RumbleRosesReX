@@ -3,6 +3,7 @@
 #include "rumble_roses_xx_init.h"
 
 #include "free_camera.h"
+#include "screenshot.h"
 
 #include <bit>
 #include <charconv>
@@ -3009,6 +3010,8 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
 #ifdef RRXX_TU2
 void RRXX_FreeCamFocus(bool) {}
 #else
+REXCVAR_DECLARE(bool, free_camera_screenshots);
+
 namespace {
 namespace fc = rrxx::freecam;
 using CameraClock = std::chrono::steady_clock;
@@ -3309,6 +3312,7 @@ bool SavePhoto(PhotoHeader& header, const uint8_t* jpeg, uint32_t length) {
 struct Shutter {
   uint32_t scratch{};
   int wait{};
+  bool savePng{};
   PhotoHeader header{};
 
   void Update(PPCContext& ctx, uint8_t* base) {
@@ -3317,6 +3321,7 @@ struct Shutter {
     if (!wait) {
       const auto device = GuestU32(0x82A81318);
       if (!IsLikelyGuestPointer(device)) return;
+      savePng = REXCVAR_GET(free_camera_screenshots);
       header = PhotoInfo(ctx, base);
       std::memset(base + scratch, 0, 256);
       // Same texture descriptor as the game's sub_821D36C8.
@@ -3340,11 +3345,15 @@ struct Shutter {
       wait = 2;
       return;
     }
-    // Allow the queued resolve to reach the renderer before JPEG readback.
-    if (++wait < 7) return;
+    // The presenter reads the latest displayed guest frame. Keep the HUD out
+    // of the queued frames until readback. Native uses the gallery texture.
+    ++wait;
+    if (savePng && wait == 4 && fc::CaptureFromPresenter()) fc::SaveScreenshot(texture);
+    if (wait < 7) return;
     StoreBE32(base + encoder + 48, surface);
     ctx.r3.u64 = encoder;
     sub_82154598(ctx, base);
+    if (savePng && !fc::CaptureFromPresenter()) fc::SaveScreenshot(texture);
     const auto addr = GuestU32(encoder + 52);
     const auto size = GuestU32(encoder + 56);
     if (!IsLikelyGuestPointer(addr) || size < 4 || size > 4 * 1024 * 1024 || addr > UINT32_MAX - size ||
@@ -3375,6 +3384,8 @@ bool RRXX_FreeCamDraw(PPCRegister& r3, PPCRegister& r4) {
       }
     }
   }
-  return frame.ready && frame.session.Hidden() && !GuestU32(kMatchPause);
+  const bool cleanFrame = shutter.savePng && shutter.wait >= 2 && shutter.wait < 4 &&
+                          fc::CaptureFromPresenter();
+  return frame.ready && (frame.session.Hidden() || cleanFrame) && !GuestU32(kMatchPause);
 }
 #endif  // RRXX_TU2

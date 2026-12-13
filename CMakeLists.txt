@@ -20,6 +20,7 @@ set(RUMBLEROSESXX_SOURCES
     src/main.cpp
     src/rumble_roses_xx_flags.cpp
     src/free_camera.cpp
+    src/screenshot.cpp
     src/title_hooks.cpp
 )
 
@@ -30,6 +31,7 @@ else()
 endif()
 
 rexglue_setup_target(rumble_roses_xx GPU_PLUGINS xenos)
+target_link_libraries(rumble_roses_xx PRIVATE windowscodecs shlwapi ole32)
 
 if(RRXX_TU2)
     target_compile_definitions(rumble_roses_xx PRIVATE RRXX_TU2=1)
