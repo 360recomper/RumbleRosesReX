@@ -57,11 +57,13 @@ Open **Cheats** in launcher Settings or press **F4** in game. Changes save immed
 |---|---|
 | Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
 | Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
-| Prevent humiliation | Keeps the H-gauge empty. If both teams use it, neither can win a Pure Humiliation Match. |
-| Instant humiliation | Fills the opponent’s H-gauge on the first move that would raise it. |
-| Infinite submission endurance | Stops the submission timer from running out. Mash buttons to escape as usual. |
-| Instant submission escape | Escapes at the first hold check, with the normal release animation. |
-| Instant pin escape | Kicks out automatically as soon as the game allows it. |
+| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape. |
+| Humiliation gain | **Off** keeps normal gain. **x2** and **x4** multiply only the amount added to the opponent’s H-gauge. **Max** fills it on the first move that raises it. |
+| Prevent humiliation | Keeps your H-gauge empty, even against Max. With both teams protected, neither can win a Pure Humiliation Match. |
+| Prevent pinfall | Lets the referee count one and two, then kicks out if the pin would win. You can still escape earlier. |
+| Prevent submission | Escapes when the timer runs out. Infinite submission endurance keeps it from reaching that point. |
+| Instant pin escape | Kicks out at the first opportunity, before Prevent pinfall takes effect. |
+| Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
 
 If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
 

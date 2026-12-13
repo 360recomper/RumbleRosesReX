@@ -3010,7 +3010,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..fb263997 100644
+index 4ede1074..f2ad5c9b 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3089,7 +3089,7 @@ index 4ede1074..fb263997 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,312 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,315 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3130,7 +3130,7 @@ index 4ede1074..fb263997 100644
 +    if (pad_mode_) {
 +      // Pad navigation: popups swallow pad input, so A cycles to the next value.
 +      std::string text = std::string(preview) + "  >";
-+      bool clicked = ImGui::Button((text + "##cyc").c_str(), ImVec2(230.0f, 0));
++      bool clicked = ImGui::Button((text + "###cyc").c_str(), ImVec2(230.0f, 0));
 +      // D-pad right / A = next value, D-pad left = previous.
 +      int step = clicked ? 1 : 0;
 +      if (ImGui::IsItemFocused()) {
@@ -3280,11 +3280,14 @@ index 4ede1074..fb263997 100644
 +      };
 +      option("Infinite health", "infinite_health");
 +      option("Infinite finishing moves", "infinite_finishing_moves");
-+      option("Prevent humiliation", "prevent_humiliation");
-+      option("Instant humiliation", "instant_humiliation");
 +      option("Infinite submission endurance", "infinite_submission_endurance");
-+      option("Instant submission escape", "instant_submission_escape");
++      combo("Humiliation gain", (std::string(prefix) + "humiliation_gain").c_str(),
++            {{"Off", 0}, {"x2", 1}, {"x4", 2}, {"Max", 3}});
++      option("Prevent humiliation", "prevent_humiliation");
++      option("Prevent pinfall", "prevent_pinfall");
++      option("Prevent submission", "prevent_submission");
 +      option("Instant pin escape", "instant_pin_escape");
++      option("Instant submission escape", "instant_submission_escape");
 +      ImGui::TreePop();
 +    };
 +    draw_team("Player 1", "p1_");
@@ -3403,7 +3406,7 @@ index 4ede1074..fb263997 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +554,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +557,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3424,7 +3427,7 @@ index 4ede1074..fb263997 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +652,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +655,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

@@ -9,7 +9,7 @@ public class SettingsTab : ILauncherTab
     readonly ComboBox bloom = Combo("Off", "Reduced", "Original glow");
     readonly CheckBox blur = new DarkCheck { Text = "Background blur (on = like the original)", AutoSize = true };
     readonly ComboBox aniso = Combo("Off", "4x", "16x");
-    readonly Dictionary<string, CheckBox> cheats = new();
+    readonly List<Action<Toml>> loadCheats = new();
     readonly Label saved = Ui.Text("");
     // Native renderer (RR-NR-11): shown only when rumble_roses_xx.exe has it (NativeRenderer.Available).
     readonly FlowLayoutPanel nativeBox = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Bg };
@@ -107,9 +107,10 @@ public class SettingsTab : ILauncherTab
         void AddCheat(Control parent, string key, string label)
         {
             var check = new DarkCheck { Text = label, AutoSize = true };
-            cheats.Add(key, check);
+            loadCheats.Add(t => check.Checked = t.GetBool(key, false));
             parent.Controls.Add(check);
-            check.CheckedChanged += (_, _) => { if (!loading) SaveCheat(key, check); };
+            check.CheckedChanged += (_, _) =>
+                SaveCheat(t => t.Set(key, check.Checked), () => check.Checked = !check.Checked);
         }
 
         var group = AddGroup(col, "Cheats");
@@ -121,11 +122,31 @@ public class SettingsTab : ILauncherTab
             var team = AddGroup(group, title);
             AddCheat(team, prefix + "infinite_health", "Infinite health");
             AddCheat(team, prefix + "infinite_finishing_moves", "Infinite finishing moves");
-            AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation");
-            AddCheat(team, prefix + "instant_humiliation", "Instant humiliation");
             AddCheat(team, prefix + "infinite_submission_endurance", "Infinite submission endurance");
-            AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
+
+            string key = prefix + "humiliation_gain";
+            var gain = Combo("Off", "x2", "x4", "Max");
+            gain.AccessibleName = "Humiliation gain";
+            team.Controls.Add(Ui.Text("Humiliation gain", true));
+            team.Controls.Add(gain);
+            int previous = 0;
+            loadCheats.Add(t =>
+            {
+                int index = t.GetInt(key, 0);
+                gain.SelectedIndex = index >= 0 && index < gain.Items.Count ? index : 0;
+            });
+            gain.SelectedIndexChanged += (_, _) =>
+            {
+                if (gain.SelectedIndex < 0) return;
+                SaveCheat(t => t.Set(key, gain.SelectedIndex), () => gain.SelectedIndex = previous);
+                previous = gain.SelectedIndex;
+            };
+
+            AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation");
+            AddCheat(team, prefix + "prevent_pinfall", "Prevent pinfall");
+            AddCheat(team, prefix + "prevent_submission", "Prevent submission");
             AddCheat(team, prefix + "instant_pin_escape", "Instant pin escape");
+            AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
         }
         AddTeam("Player 1", "p1_");
         AddTeam("Player 2", "p2_");
@@ -161,8 +182,7 @@ public class SettingsTab : ILauncherTab
         blur.Checked = t.GetBool("blur", true);
         int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 5));
         aniso.SelectedIndex = i < 0 ? 2 : i;
-        foreach (var (key, check) in cheats)
-            check.Checked = t.GetBool(key, false);
+        foreach (var load in loadCheats) load(t);
         saved.Text = "";
         bool native = NativeRenderer.Available;
         nativeBox.Visible = native;
@@ -210,20 +230,21 @@ public class SettingsTab : ILauncherTab
         saved.Text = keep;
     }
 
-    // Save on tick, even if the player goes straight to Play. F4 may have changed other keys.
-    void SaveCheat(string key, CheckBox control)
+    // Read again on each change. F4 may have changed other keys.
+    void SaveCheat(Action<Toml> update, Action restore)
     {
+        if (loading) return;
         try
         {
             var t = new Toml();
-            t.Set(key, control.Checked);
+            update(t);
             t.Save();
             saved.Text = "Saved.";
         }
         catch (Exception ex)
         {
             loading = true;
-            control.Checked = !control.Checked;
+            restore();
             loading = false;
             saved.Text = "Could not save the settings: " + ex.Message;
         }
