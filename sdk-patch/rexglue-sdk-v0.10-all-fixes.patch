@@ -3028,7 +3028,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..93d7fe3e 100644
+index 4ede1074..c5527082 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3107,7 +3107,7 @@ index 4ede1074..93d7fe3e 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,291 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,298 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3285,6 +3285,13 @@ index 4ede1074..93d7fe3e 100644
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
++  if (rex::cvar::GetFlagInfo("free_camera_screenshots")) {
++    checkbox("Save PNG screenshots", "free_camera_screenshots");
++    ImGui::PushTextWrapPos(0.0f);
++    ImGui::TextDisabled("In free camera, A always saves to Game Snapshot. Enable this to also save "
++                        "a full-resolution PNG in the screenshots folder.");
++    ImGui::PopTextWrapPos();
++  }
 +  checkbox("Unlock everything", "unlock_all");
 +  checkbox("Infinite money", "infinite_money");
 +
@@ -3400,7 +3407,7 @@ index 4ede1074..93d7fe3e 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +533,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +540,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3421,7 +3428,7 @@ index 4ede1074..93d7fe3e 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +631,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +638,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

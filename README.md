@@ -45,7 +45,7 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | R3 | Toggle camera control without changing freeze |
 | Back | Freeze or resume gameplay, with either camera |
 | L3 | Toggle the HUD in the current camera mode |
-| A | Save a HUD-free photo to Game Snapshot, even while frozen |
+| A | Save a HUD-free Game Snapshot, even while frozen, with an optional PNG copy |
 | Y / B | Hold to zoom in / out by changing the field of view |
 | X | Reset to the game's current shot and return to free flight |
 | Left stick | Fly in free flight. In orbit, move closer or farther and frame left or right |
@@ -56,7 +56,9 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
 
-Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering. Saved photos always exclude the HUD.
+Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
+
+**A** always saves a 1280×720 photo to **Game Snapshot**. By default, it also saves a lossless PNG in `screenshots\` beside `saves\` at the internal render resolution. For example, 3× rendering produces a 3840×2160 PNG even in a smaller window. To keep only the in-game photo, uncheck **Save PNG screenshots** in **F4**. Both copies exclude the HUD.
 
 A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
@@ -102,6 +104,7 @@ game\                 the game program and your copied game files
 mods\                 your mods
 modpacks\             installed mod packs (what they changed, for Uninstall)
 saves\                saves, installed DLC and the shader cache
+screenshots\          full-resolution PNGs from free camera
 save-backups\         backups made by the launcher or F4
 ```
 
