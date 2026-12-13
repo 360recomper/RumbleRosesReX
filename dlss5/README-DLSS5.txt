@@ -8,8 +8,14 @@ downsample. Existing spatial FSR and sharpening remain separate.
 
 Close the game before setup. Use the DLSS tab with the matching pinned
 package. An empty package pin disables installation. Repair verifies and
-preserves imported runtimes. Select a mode in Settings or F4, restart and
-launch normally. Direct game launches use the same TOML. Off is the default.
+preserves imported runtimes. Launcher settings apply at launch. Use F4
+to switch live between Off, DLAA and DLAA + DLSS 5. The optional client
+loads at native startup when installed, including when Temporal is Off.
+The helper starts only when needed. Switching uses stock frames while a
+fresh helper warms up. Check the status under Temporal before comparing.
+Render resolution changes still need a restart. Background blur changes
+live and defaults to Off unless explicitly enabled. Direct game launches
+use the same TOML. Temporal defaults to Off.
 Do not install legacy launch scripts or swap rexruntime.dll.
 
 Model files are user supplied. DLAA needs no neural runtime.
@@ -25,14 +31,16 @@ OptiScaler and DLSS), models, manifest.txt, game.sha256, .lock and sessions.
 Each session has a PID, status.json, logs and private copies. Inspect
 client/ReShade.log, aa/host64 or nr/host64/OptiScaler.log and
 dlss5-feed-host.log. Status describes the last recorded session snapshot.
-Recreated hosts use numbered aa or nr directories. Setup checks cancellation
+Recreated hosts use numbered aa or nr directories. When switching, the old
+helper's private DLL copies are discarded after shutdown. A hard game exit
+can leave session files in place. Setup checks cancellation
 between downloads and before the swap. A swap in progress finishes first.
 Keep room for per-run copies, including the model. With all processes closed,
 old session directories may be removed. Repair can retain the previous
 installation in rrxx-stage-*/prior. The sibling .install file is a lock.
 Keep a .previous directory for interrupted repair recovery.
 
-Disable by selecting Off and restarting. To remove, close the game and
+Turn temporal processing off from F4. To unload the client, close the game and
 launcher and move rrxx-graphics aside. Preserve models and personal files.
 Restore by moving the folder back with its matching game build. Updates
 retain this folder. Repair with the matching package after a build change.

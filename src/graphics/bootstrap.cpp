@@ -9,6 +9,12 @@ namespace fs = std::filesystem;
 static std::mutex mutex;
 static PresentInfoV1 info{};
 static Request settings;
+static bool loadedClient{};
+
+void updateRequest(Request request) {
+    std::lock_guard guard(mutex);
+    settings = request;
+}
 
 #ifdef RRXX_GRAPHICS_TEST_MODES
 // One renderer thread. A mapped file survives the game's hard exit without per-frame I/O.
@@ -51,7 +57,7 @@ extern "C" void RRXXRecordPresent(unsigned w, unsigned h, unsigned fw, unsigned 
         data->frames[data->count++].tick = tick.QuadPart;
     }
 #endif
-    if (settings.mode == Mode::Off) return;
+    if (!loadedClient) return;
     std::lock_guard guard(mutex);
     info = {info.frame + 1, w,h,fw,fh,fsr};
 }
@@ -63,6 +69,7 @@ extern "C" __declspec(dllexport) bool RRXXGetPresentInfo(PresentInfoV1* out) {
 }
 extern "C" __declspec(dllexport) bool RRXXGetGraphicsRequest(uint32_t version, uint32_t* mode, bool* nr) {
     if (version != 1 || !mode || !nr) return false;
+    std::lock_guard guard(mutex);
     *mode = static_cast<uint32_t>(settings.mode);
     *nr = settings.nr;
     return true;
@@ -74,7 +81,7 @@ extern "C" __declspec(dllexport) const char RRXX_GRAPHICS_TEST_ONLY[] = "test";
 #endif
 
 bool startClient(const fs::path& root, Request request, bool native) noexcept try {
-    if (!allowClient || !native || request.mode == Mode::Off || !root.is_absolute()) return false;
+    if (!allowClient || !native || !root.is_absolute()) return false;
     auto game = root.parent_path() / "game";
     for (auto name : {"ReShade.ini","ReShade64.dll","dxgi.dll","d3d12.dll"})
         if (fs::exists(game / name)) return false;
@@ -102,12 +109,13 @@ bool startClient(const fs::path& root, Request request, bool native) noexcept tr
     for (size_t pos = 0; (pos = ini.find("@DLSS5@",pos)) != std::string::npos; pos += base.size())
         ini.replace(pos,7,base);
     if (!(std::ofstream(dir/"ReShade.ini",std::ios::binary) << ini)) return false;
-    settings = request;
+    updateRequest(request);
     const auto dll = dir / "ReShade64.dll";
     if (!SetEnvironmentVariableW(key,dir.c_str())) return false;
     auto loaded = LoadLibraryExW(dll.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     SetEnvironmentVariableW(key,nullptr);
-    if (!loaded) { settings = {}; CloseHandle(lock); }
-    return loaded != nullptr;
+    if (!loaded) { updateRequest({}); CloseHandle(lock); }
+    loadedClient = loaded != nullptr;
+    return loadedClient;
 } catch (...) { return false; }
 }

@@ -4,6 +4,14 @@
 
 ## D3D12 test runs
 
+### Live F4 controls
+
+The installed test client loads before native device creation, including when Temporal starts Off. Off stops the helper and keeps the client available. DLAA and DLSS 5 use a fresh helper and temporal history on each switch. Check the line below Temporal for actual output. Stock frames remain visible during startup. Initializing and verifying the model can take tens of seconds. Background blur defaults to Off and can be toggled independently.
+
+Private 720p input test (PID 68924) used simulated mouse clicks in F4. The first attempt timed out and fell back. A retry delivered DLAA and then FP16 in the same game process. Feature 18 and a 256-sample GPU window were recorded. Switching Off stopped the helper. Blur saved both true and false. A separate cancellation run (PID 81076) retired both helpers and removed their copied DLLs while keeping the logs. These checks establish live transitions only. The motion and pacing requirements below still apply.
+
+### Gameplay measurements
+
 RTX 4090, native bilinear 2560×1440 to 2560×1440, private desktop, scripted Singles. Each timing window starts after the first match check and ends before the second. The test build measures intervals at the renderer's native present pass. PresentMon required elevated trace privileges on this machine. These figures do not measure scanout or input latency. Raw artifacts stay local under `out/graphics/runs`.
 
 | Run | Active seconds | FPS | p95 ms | Max ms | Result |

@@ -5,6 +5,18 @@ using namespace rrxx::graphics;
 int main() {
     _set_abort_behavior(0,_WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _set_error_mode(_OUT_TO_STDERR);
+    LiveMode live;
+    Request aa{Mode::Dlaa,false}, nr{Mode::Dlaa,true};
+    assert(!live.select({}) && live.effective().mode == Mode::Off);
+    assert(live.select(aa) && !live.select(aa) && !live.effective().nr);
+    assert(live.select(nr) && live.effective().nr);
+    live.fail(true);
+    assert(!live.select(nr) && !live.effective().nr && live.effective().mode == Mode::Dlaa);
+    live.fail(false);
+    assert(live.effective().mode == Mode::Off);
+    assert(live.select({}) && live.select(nr) && live.effective().nr);
+    assert(live.select(aa) && !live.effective().nr);
+    assert(live.select({}) && live.effective().mode == Mode::Off);
     Warmup warm;
     for (int ms : {2200, 61, 38, 28, 13, 8, 9}) assert(!warm.sample(ms));
     for (int i=0; i<10; ++i) if (warm.sample(10)) return 1;

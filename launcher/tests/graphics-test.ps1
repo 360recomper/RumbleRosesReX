@@ -15,6 +15,10 @@ void Check(bool ok,string why) { if(!ok) throw new Exception(why); }
 Directory.CreateDirectory(Paths.Game);
 File.WriteAllText(Paths.Toml,"present_effect = \"fsr3\"\nunknown = 43\n");
 var t=new Toml();
+Check(!t.BackgroundBlur,"blur off by default");
+t.Set("blur",true);
+t.Save();
+Check(new Toml().BackgroundBlur,"explicit blur retained");
 Check(t.GetStr("rrxx_temporal","off")=="off","defaults");
 Dlss5.SaveGraphics(t,"dlaa",true,"auto",1.5);
 t.Save();

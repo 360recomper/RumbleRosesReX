@@ -4,6 +4,7 @@
 #include <feed_ipc.h>
 #include <optional>
 #include <atomic>
+#include <vector>
 
 namespace rrxx::graphics {
 static_assert(FEED_IPC_VERSION == 0x5252000Bu);
@@ -14,7 +15,15 @@ inline bool validPeer(uint32_t version, LUID game, LUID host) {
 inline bool completed(uint64_t n, uint64_t returned, bool alive) {
     return alive && n && returned != UINT64_MAX && returned == n;
 }
+class SessionCopies {
+    std::vector<std::filesystem::path> binaries;
+public:
+    void copy(const std::filesystem::path& source, const std::filesystem::path& dest);
+    void clear() noexcept;
+    ~SessionCopies() { clear(); }
+};
 class Host {
+    SessionCopies copies;
     HANDLE pipe = INVALID_HANDLE_VALUE, process{}, job{}, event{};
     HANDLE cancelledEvent = CreateEventW(nullptr,TRUE,FALSE,nullptr);
     HANDLE modelLock = INVALID_HANDLE_VALUE;

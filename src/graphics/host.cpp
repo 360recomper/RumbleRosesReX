@@ -5,6 +5,17 @@
 namespace rrxx::graphics {
 namespace fs = std::filesystem;
 
+void SessionCopies::copy(const fs::path& source, const fs::path& dest) {
+    fs::copy_file(source,dest); // Never take ownership of an existing file.
+    if (!_wcsicmp(dest.extension().c_str(),L".dll")) binaries.push_back(dest);
+}
+
+void SessionCopies::clear() noexcept {
+    // Keep logs, config and anything the helper created. Only discard our private DLL copies.
+    for (auto& file : binaries) DeleteFileW(file.c_str());
+    binaries.clear();
+}
+
 void Host::stop() noexcept {
     if (pipe != INVALID_HANDLE_VALUE) {
         CloseHandle(pipe);
@@ -12,10 +23,13 @@ void Host::stop() noexcept {
     }
     if (process && !cancelled()) WaitForSingleObject(process,2000);
     if (job) CloseHandle(job);
+    // A new mode uses the same per-game pipe. Let the old server release it first.
+    if (process && cancelled()) WaitForSingleObject(process,2000);
     if (event) CloseHandle(event);
     if (process) CloseHandle(process);
     if (modelLock!=INVALID_HANDLE_VALUE) CloseHandle(modelLock);
     modelLock = INVALID_HANDLE_VALUE;
+    copies.clear();
     job = event = process = nullptr;
 }
 
@@ -61,18 +75,27 @@ bool Host::start(Choice choice, LUID adapter, DWORD pid, const std::string& sign
     fs::create_directories(session);
     auto dir = directory = reserveHost(session/(choice.model == Model::None ? "aa" : "nr"));
     if (dir.empty()) return false;
-    fs::copy(root/"host",dir,fs::copy_options::recursive);
+    auto source = root/"host";
+    if (!fs::create_directory(dir)) return false;
+    for (const auto& file : fs::recursive_directory_iterator(source)) {
+        if (cancelled() || (GetFileAttributesW(file.path().c_str()) & FILE_ATTRIBUTE_REPARSE_POINT))
+            return false;
+        auto target = dir/file.path().lexically_relative(source);
+        if (file.is_directory()) fs::create_directory(target);
+        else copies.copy(file.path(),target);
+    }
     if (choice.model != Model::None) {
         auto src = root/"models";
         if (choice.model == Model::Fp16) src /= "fp16";
         src /= "nvngx_dlssnr.dll";
         auto dest = dir/"nvngx_dlssnr.dll";
-        fs::copy_file(src,dest);
+        copies.copy(src,dest);
         modelLock = CreateFileW(dest.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
         if (modelLock==INVALID_HANDLE_VALUE ||
             !validModel(dest,choice.model,choice.model==Model::Fp16 ? fp16Hash : signedDigest)) return false;
         if (!WritePrivateProfileStringW(L"DlssNr",L"Enabled",L"true",(dir/"OptiScaler.ini").c_str())) return false;
     }
+    if (cancelled()) return false;
     auto exe = dir/"dlss5-feed-host64.exe";
     auto cmd = L"\"" + exe.wstring() + L"\" " + std::to_wstring(pid) + L" --hide";
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};

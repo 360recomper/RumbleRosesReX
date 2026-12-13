@@ -12,7 +12,7 @@ It runs the original game code natively. It is not an emulator.
 - **Native renderer (v1.5c, default):** a native D3D12/Vulkan renderer, steady 60 fps in matches even on integrated GPUs
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
-- Bloom setting (off / reduced / original) and an option to turn off the background blur
+- Bloom setting (off / reduced / original) and live background blur control in F4
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
@@ -42,7 +42,7 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 |---|---|
 | Render scale | Internal resolution. 1 = 720p, 3 = 4K-class, 6 = 8K. Higher is sharper but slower. |
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
-| Background blur | Off makes the arena sharp; on matches the original |
+| Background blur | Off by default for a sharper arena. Turn on in F4 or the launcher for the original look. |
 | Anisotropic filtering | Texture sharpness at angles |
 | Unlock all | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |

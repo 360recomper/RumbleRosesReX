@@ -154,7 +154,7 @@ public class SettingsTab : ILauncherTab
             ? (int)Math.Round(Math.Clamp(stops,0,2)*2) : 2;
         temporal.SelectedIndex = t.GetStr("rrxx_temporal","off") == "dlaa" ? (t.GetBool("rrxx_dlss5",false) ? 2 : 1) : 0;
         upscale.SelectedIndex = e < 0 ? 0 : e;
-        blur.Checked = t.GetBool("blur", true);
+        blur.Checked = t.BackgroundBlur;
         int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 5));
         aniso.SelectedIndex = i < 0 ? 2 : i;
         unlock.Checked = t.GetBool("unlock_all", false);
@@ -187,7 +187,7 @@ public class SettingsTab : ILauncherTab
         temporal.Visible = modeInfo.Visible = native && Dlss5.Available && Dlss5.TestBuild;
         temporal.Enabled = Dlss5.Installed;
         modeInfo.Text = !Dlss5.Installed ? "Install components on the DLSS tab first." :
-            "Temporal mode (experimental). Match render size to output for DLAA. Higher scale downsamples. Restart to apply. " +
+            "Temporal mode (experimental). Match render size to output for DLAA. Higher scale downsamples. Use F4 to switch live. " +
             (Dlss5.HasModel(true) || Dlss5.HasModel(false) ? "" : "No model installed. DLSS 5 falls back to DLAA. ") + Dlss5.LastRun();
     }
 

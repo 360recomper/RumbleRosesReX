@@ -639,7 +639,7 @@ index 228728de..14d94f82 100644
 +    return it->second;
 +  }
 +  std::string value = entry.getter();
-+  if (value == entry.default_value) return std::nullopt;
++  if (value == entry.default_value && !(entry.source == Source::kRuntime && (entry.name == "blur" || entry.name == "rrxx_temporal" || entry.name == "rrxx_dlss5"))) return std::nullopt;
 +  return value;
 +}
 +
@@ -3112,7 +3112,7 @@ index 4ede107..968c1bd 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,343 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,348 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3268,14 +3268,18 @@ index 4ede107..968c1bd 100644
 +                    std::filesystem::is_regular_file(dir / "models/nvngx_dlssnr.dll",ec);
 +      bool aa = rex::cvar::GetFlagByName("rrxx_temporal") == "dlaa";
 +      bool nr = aa && rex::cvar::GetFlagByName("rrxx_dlss5") == "true";
-+      cycle("Temporal (restart)", nr ? "DLAA + DLSS 5" : aa ? "DLAA" : "Off", [&](int d) {
++      cycle("Temporal", nr ? "DLAA + DLSS 5" : aa ? "DLAA" : "Off", [&](int d) {
 +        auto next = rrxx_settings::next(nr ? "nr" : aa ? "dlaa" : "off",d,has_nr);
 +        if (!installed || scale == "fsr") next = "off";
 +        rex::cvar::SetFlagByName("rrxx_dlss5", next == "nr" ? "true" : "false");
 +        set("rrxx_temporal", next == "off" ? "off" : "dlaa");
 +      });
++      auto addon = GetModuleHandleW(L"rrxx_graphics.addon64");
++      auto status = addon ? reinterpret_cast<const char* (*)()>(
++          GetProcAddress(addon,"RRXXTemporalStatus")) : nullptr;
 +      ImGui::TextDisabled("%s", !installed ? "Install graphics components in the launcher." :
-+          "Match render size to display. Choose Auto or bilinear. Changes need restart.");
++          !status ? "Graphics client unavailable. Check setup." :
++          scale == "fsr" ? "Select Auto or Bilinear to enable DLAA." : status());
 +    }
 +#endif
 +  }
@@ -3340,6 +3344,7 @@ index 4ede107..968c1bd 100644
 +  combo("Texture sharpness", "anisotropic_override",
 +        {{"Off", 0}, {"4x", 3}, {"8x", 4}, {"16x (best)", 5}});
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
++  checkbox("Background blur", "blur");
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
 +  checkbox("Unlock everything", "unlock_all");
@@ -3457,7 +3462,7 @@ index 4ede107..968c1bd 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +581,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +586,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3478,7 +3483,7 @@ index 4ede107..968c1bd 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +679,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +684,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

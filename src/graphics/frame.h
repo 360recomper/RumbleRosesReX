@@ -3,6 +3,23 @@
 #include <string_view>
 
 namespace rrxx::graphics {
+struct LiveMode {
+    Request selected{};
+    bool fallback{}, disabled{};
+    bool select(Request next) {
+        if (selected.mode == next.mode && selected.nr == next.nr) return false;
+        selected = next;
+        fallback = disabled = false;
+        return true;
+    }
+    Request effective() const {
+        return disabled ? Request{} : Request{selected.mode,selected.nr && !fallback};
+    }
+    void fail(bool neural) {
+        if (neural && !fallback) fallback = true;
+        else disabled = true;
+    }
+};
 inline bool outputReady(bool transport, bool verified) { return transport || verified; }
 struct Warmup {
     unsigned fast{};

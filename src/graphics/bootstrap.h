@@ -10,4 +10,6 @@ inline bool eligible(PresentInfoV1 p, uint32_t w, uint32_t h, uint64_t last) {
            p.fitWidth == w && p.fitHeight == h;
 }
 bool startClient(const std::filesystem::path& root, Request request, bool native) noexcept;
+void updateRequest(Request request);
+extern "C" __declspec(dllexport) bool RRXXGetGraphicsRequest(uint32_t, uint32_t*, bool*);
 }

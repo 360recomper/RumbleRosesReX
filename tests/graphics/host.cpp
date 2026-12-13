@@ -1,5 +1,6 @@
 #include "host.h"
 #include <cassert>
+#include <fstream>
 #include <dxgi.h>
 #pragma comment(lib, "dxgi")
 using namespace rrxx::graphics;
@@ -22,6 +23,20 @@ int wmain(int argc, wchar_t** argv) {
     auto second = reserveHost(scratch);
     if (first==second || !std::filesystem::is_directory(first.parent_path()) ||
         !std::filesystem::is_directory(second.parent_path())) return 6;
+    auto source = first.parent_path()/"source.dll";
+    std::ofstream(source) << "private copy";
+    auto dest = first.parent_path()/"model.dll";
+    auto log = first.parent_path()/"session.log";
+    {
+        SessionCopies copies;
+        copies.copy(source,dest);
+        copies.copy(source,log);
+        if (!std::filesystem::exists(dest)) return 7;
+    }
+    if (std::filesystem::exists(dest) || !std::filesystem::exists(source) ||
+        !std::filesystem::exists(log)) return 8;
+    std::filesystem::remove(source);
+    std::filesystem::remove(log);
     std::filesystem::remove(first.parent_path());
     std::filesystem::remove(second.parent_path());
     std::filesystem::remove(scratch);

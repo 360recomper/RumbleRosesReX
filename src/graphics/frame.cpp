@@ -55,6 +55,7 @@ struct Session {
             if (!stop) failed = true;
             SetEvent(done);
             host.stop();
+            if (stop) status("Closed");
             retired = true;
         });
     }
@@ -165,7 +166,7 @@ struct Session {
                 status(!verified || !delivered ? "Pending" : transport ? "Transport" : neural ? "DLSS5" : "DLAA");
             }
         }
-        status(stop ? "Closed" : "HostLost");
+        if (!stop) status("HostLost");
     }
 
     void process(const FrameView& f) {
@@ -229,7 +230,11 @@ struct Session {
 static effect_runtime* active{};
 static Session* current{};
 static uint64_t last{};
-static bool disabled{}, fallback{};
+static LiveMode live;
+static std::atomic<const char*> state{"Stock"};
+extern "C" __declspec(dllexport) const char* RRXXTemporalStatus() {
+    return state.load();
+}
 static std::mutex mutex;
 static fs::path sessionPath() {
     HMODULE self{};
@@ -241,7 +246,7 @@ static fs::path sessionPath() {
 }
 void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resource_view) {
     std::unique_lock lock(mutex,std::try_to_lock);
-    if (!lock || disabled || !rtv.handle || (active && rt != active)) return;
+    if (!lock || !rtv.handle || (active && rt != active)) return;
     auto dev = rt->get_device();
     if (dev->get_api() != device_api::d3d12) return;
     static auto read = reinterpret_cast<bool(*)(PresentInfoV1*)>(
@@ -251,11 +256,39 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     PresentInfoV1 p{};
     auto back = dev->get_resource_from_view(rtv);
     auto desc = dev->get_resource_desc(back);
-    if (!read || !settings || !read(&p) || desc.texture.format != format::b8g8r8a8_unorm ||
-        !eligible(p,desc.texture.width,desc.texture.height,last)) return;
+    uint32_t mode{};
+    bool nr{};
+    if (!read || !settings || !read(&p) || !settings(1,&mode,&nr) || p.frame <= last ||
+        desc.texture.format != format::b8g8r8a8_unorm) return;
+    const bool fits = eligible(p,desc.texture.width,desc.texture.height,last);
+    if (!active && !fits) {
+        state = mode ? "Match render size to output for DLAA." : "Stock";
+        return;
+    }
+    const bool changed = live.select({Mode(mode),nr});
     last = p.frame;
     if (!active) reshade::log::message(reshade::log::level::info,"RRXX native D3D12 frame eligible");
     active = rt;
+    // Retire before checking guides. Off and a switch to FSR must also stop the helper.
+    if (current && (changed || current->stop || current->failed || !fits ||
+                    current->w != p.width || current->h != p.height)) {
+        if (!current->stop.exchange(true)) {
+            if (!changed && current->failed) live.fail(current->neural);
+            current->host.cancel();
+            SetEvent(current->wake);
+        }
+        state = "Stock (switching)";
+        if (!current->retired) return;
+        rt->get_command_queue()->wait_idle();
+        delete current;
+        current = nullptr;
+    }
+    const auto requested = live.effective();
+    if (requested.mode == Mode::Off) {
+        state = live.disabled ? "Stock (helper unavailable)" : "Stock";
+        return;
+    }
+    if (!fits) { state = "Match render size to output for DLAA."; return; }
     auto guide = [&](const char* name, format fmt) -> resource {
         auto var = rt->find_texture_variable("DLSS5_Feed.fx",name);
         resource_view view{},srgb{};
@@ -268,30 +301,22 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     };
     auto depth = guide("DLSS5_Depth",format::r32_float);
     auto motion = guide("DLSS5_MV",format::r16g16_float);
-    if (!depth.handle || !motion.handle) return;
+    if (!depth.handle || !motion.handle) { state = "Stock (waiting for shaders)"; return; }
     try {
-        if (current && (current->failed || current->w != p.width || current->h != p.height)) {
-            current->stop = true;
-            current->host.cancel();
-            if (!current->retired) return;
-            if (current->failed) {
-                if (current->neural && !fallback) fallback = true;
-                else disabled = true;
-            }
-            rt->get_command_queue()->wait_idle();
-            delete current;
-            current = nullptr;
-            if (disabled) return;
-        }
         if (!current) {
-            uint32_t mode{};
-            bool nr{};
-            if (!settings(1,&mode,&nr) || mode != uint32_t(Mode::Dlaa)) return;
             auto device = reinterpret_cast<ID3D12Device*>(dev->get_native());
-            current = new Session(sessionPath(),device,{Mode::Dlaa,nr && !fallback},p.width,p.height);
+            current = new Session(sessionPath(),device,requested,p.width,p.height);
         }
+        auto prior = current->delivered.load();
         current->process({rt->get_command_queue(),list,back,depth,motion,p.frame});
-    } catch (...) { disabled = true; }
+        state = current->delivered == prior ? (prior ? "Stock (frame skipped)" : "Stock (warming up)") :
+                current->transport ? "Transport test" : current->neural ? "DLAA + DLSS 5 active" :
+                nr ? "DLAA active (DLSS 5 unavailable)" : "DLAA active";
+    } catch (...) {
+        if (current) current->failed = true;
+        live.disabled = true;
+        state = "Stock (helper unavailable)";
+    }
 }
 
 void destroy(effect_runtime* rt) {
@@ -301,6 +326,8 @@ void destroy(effect_runtime* rt) {
     delete current;
     current = nullptr;
     active = nullptr;
+    state = "Stock";
+    live = {};
     last = 0;
 }
 }
