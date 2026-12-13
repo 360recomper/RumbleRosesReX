@@ -31,7 +31,19 @@ clean source trees into `out/us-src` and `out/jp-src`. Set `RRXX_US_ISO` and
 `RRXX_JP_ISO` locally, then run `dotnet run --project tests/Regional -- stage-real`.
 Run codegen in each copy with the same SDK and manifest. After building, run
 `pwsh -File tests/Regional/japan-runtime.ps1 -Build <build dir>` to compare the
-generated sources and check the original game files.
+generated sources and check the original game files. Add `-RunLog <game log>` to
+verify the Japanese executable passed the runtime hook check.
+
+With both ISO variables set, run the regional checks from the repo root.
+The VFS test needs a Visual Studio developer shell and a rebuilt SDK with the
+current patch. The Japanese edition uses the emulated renderer because native
+shader extraction depends on the USA startup pack.
+
+```powershell
+dotnet run --project tests/Regional -- disc discs-real base media media-real selection
+pwsh -File launcher/tests/regional-test.ps1 -Suite Media
+pwsh -File tests/run-media-vfs.ps1 -Sdk ..\sdk-install
+```
 
 Build the shared executable:
 

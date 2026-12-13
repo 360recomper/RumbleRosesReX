@@ -38,6 +38,34 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     Check(NativeRenderer.Available == (region == DiscRegion.Usa), "Native cache eligibility");
     Reject(() => Setup.ImportIso(Iso(region == DiscRegion.Usa ? "JP" : "US"), progress, ct, true));
     Check(!File.Exists(Paths.ImportMarker) && Disc.Installed(Paths.Assets) == region, "Repair changed region");
+    if (args[0] == "Media") {
+        Check(JapaneseMedia.Selected(Paths.Game, region) == (region == DiscRegion.Japan), "Default selection");
+        if (region == DiscRegion.Usa) {
+            Check(!Setup.ChangeVoices(true, null, progress, ct), "Missing donor should request a source");
+            Check(!JapaneseMedia.Selected(Paths.Game, region), "Picker cancellation changed selection");
+            Reject(() => Setup.ChangeVoices(true, Iso("US"), progress, ct));
+            Check(Setup.ChangeVoices(true, Iso("JP"), progress, ct), "Import failed");
+            Check(Setup.ChangeVoices(false, null, progress, ct), "Disable failed");
+            Check(Setup.ChangeVoices(true, null, progress, ct), "Offline enable failed");
+            Check(Setup.MediaWarning() == null, "Unexpected warning");
+            Directory.CreateDirectory(Path.Combine(Paths.Mods, "pac"));
+            var mod = Path.Combine(Paths.Mods, "pac/sound_e.pac");
+            File.WriteAllText(mod, "keep");
+            Check(Setup.MediaWarning()?.Contains("sound_e.pac") == true, "Missing mod warning");
+            File.WriteAllText(Paths.Toml, "mods_enabled = false");
+            Check(Setup.MediaWarning() == null, "Ignored mods blocked selection");
+            Check(File.ReadAllText(mod) == "keep", "Mod changed");
+            var credits = Path.Combine(Paths.Game, "japanese-media/movies/movie001.wmv");
+            using (var file = File.OpenWrite(credits)) file.WriteByte(0);
+            Check(Setup.MediaWarning()?.Contains("movie001.wmv") == true, "Same-size corruption not reported");
+            Check(JapaneseMedia.Selected(Paths.Game, region), "Fallback changed selection");
+            File.Delete(credits);
+            Check(Setup.MediaWarning()?.Contains("Setup") == true, "Missing damaged cache warning");
+        } else {
+            Check(Setup.ChangeVoices(false, null, progress, ct), "Disable on Japan");
+            Check(Setup.ChangeVoices(true, null, progress, ct), "Japan asked for second disc");
+        }
+    }
     File.WriteAllText(Paths.ImportMarker, region.ToString());
     Check(!Paths.IsInstalled, "Interrupted setup allowed Play");
     File.Delete(Paths.ImportMarker);
@@ -48,5 +76,11 @@ File.Delete(Paths.GameExe);
 Check(!Paths.IsInstalled, "Missing game program");
 Console.WriteLine("PASS " + args[0]);
 '@ | Set-Content "$work/Program.cs"
-dotnet run --project "$work/Check.csproj" -p:NuGetAudit=false -- $Suite
-if ($LASTEXITCODE) { throw 'Regional checks failed' }
+try {
+    dotnet run --project "$work/Check.csproj" -p:NuGetAudit=false -- $Suite
+    if ($LASTEXITCODE) { throw 'Regional checks failed' }
+} finally {
+    if ((Resolve-Path -LiteralPath $work).Path -eq $work) {
+        Remove-Item -LiteralPath $work -Recurse -Force
+    }
+}

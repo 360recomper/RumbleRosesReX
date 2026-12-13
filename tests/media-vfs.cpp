@@ -17,7 +17,7 @@ void MakeFile(const fs::path& path, size_t length) {
 
 int main() try {
   auto root = fs::current_path();
-  auto assets = root / "assets";
+  auto assets = root / "external" / "assets";
   auto cache = root / "japanese-media";
   auto mods = root / "custom";
   MakeFile(assets / "pac/sound_e.pac", 11);
@@ -39,7 +39,7 @@ int main() try {
     vfs.RegisterDevice(std::move(mount));
     vfs.RegisterSymbolicLink("game:", "\\Device\\Test");
     vfs.RegisterSymbolicLink("d:", "\\Device\\Test");
-    rrxx::ConfigureJapaneseMedia(vfs, assets, japan);
+    rrxx::ConfigureJapaneseMedia(vfs, assets, root, japan);
     auto entry = [&](const char* path) {
       auto e = dynamic_cast<HostPathEntry*>(vfs.ResolvePath(path));
       Check(e != nullptr, path);
@@ -63,6 +63,9 @@ int main() try {
   run(false, "usa:on", true, 17, false);
   run(true, "japan:on", true, 17, false);
   run(false, "usa:on", false, 128059392, true);
+  _putenv_s("RRXX_SKIP_JAPANESE_MEDIA", "1");
+  run(false, "usa:on", false, 11, false);
+  _putenv_s("RRXX_SKIP_JAPANESE_MEDIA", "");
   fs::resize_file(cache / "movies/movie001.wmv", 1);
   run(false, "usa:on", false, 11, false);
   Check(fs::file_size(assets / "pac/sound_e.pac") == 11, "stock changed");

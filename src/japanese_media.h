@@ -4,7 +4,7 @@
 #include <rex/filesystem/vfs.h>
 #include <rex/logging.h>
 
-#include <array>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -14,10 +14,12 @@ namespace rrxx {
 // The game looks up individual children of the PAC and movie directories.
 // Bind their backing files after the mods overlay, before the first guest open.
 inline void ConfigureJapaneseMedia(rex::filesystem::VirtualFileSystem& vfs,
-                                   const std::filesystem::path& assets, bool japan) {
+                                   const std::filesystem::path& assets,
+                                   const std::filesystem::path& game, bool japan) {
   namespace fs = std::filesystem;
   using rex::filesystem::HostPathEntry;
-  const auto game = assets.parent_path();
+  size_t skip = 0;
+  if (getenv_s(&skip, nullptr, 0, "RRXX_SKIP_JAPANESE_MEDIA") == 0 && skip) return;
   std::ifstream in(game / "japanese-voices.txt");
   std::string choice;
   std::getline(in, choice);

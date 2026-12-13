@@ -37,8 +37,8 @@ public static class JapaneseMedia
     {
         if (!Selected(gameDir, region)) return null;
         if (Conflict(region, enabledModsRoot) is { } reason) return reason;
-        if (region == DiscRegion.Usa && !Ready(gameDir))
-            return "Japanese media is missing or damaged. Choose the Japanese disc or folder again in Setup.";
+        if (region == DiscRegion.Usa && InvalidFile(gameDir) is { } path)
+            return $"Japanese media is missing or damaged at {path}. Turn Japanese voices off and back on in Setup to reimport.";
         return null;
     }
 
@@ -92,13 +92,16 @@ public static class JapaneseMedia
         }
     }
 
-    public static bool Ready(string gameDir)
+    static string? InvalidFile(string gameDir)
     {
         var root = Path.Combine(gameDir, Cache);
-        if (!Directory.Exists(root)) return false;
-        CheckCache(root);
-        return Files.All(f => Matches(Path.Combine(root, f.Path), f.Size, f.Hash));
+        if (Directory.Exists(root)) CheckCache(root);
+        foreach (var f in Files)
+            if (!Matches(Path.Combine(root, f.Path), f.Size, f.Hash)) return f.Path;
+        return null;
     }
+
+    public static bool Ready(string gameDir) => InvalidFile(gameDir) == null;
 
     public static void Import(string source, string gameDir, IProgress<(string, double)> progress, CancellationToken ct)
     {

@@ -71,7 +71,12 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host, rex::filesystem::
     }
   }
   if (hash == kUsaXexFnv1a || hash == kJapanXexFnv1a) {
-    rrxx::ConfigureJapaneseMedia(vfs, xex_host.parent_path(), hash == kJapanXexFnv1a);
+    // The assets directory may be a junction. Keep the selection beside the launcher-installed game.
+    const auto assets = xex_host.parent_path();
+    const auto exe = rex::filesystem::GetExecutableFolder();
+    std::error_code ec;
+    auto game = std::filesystem::equivalent(exe / "assets", assets, ec) ? exe : assets.parent_path();
+    rrxx::ConfigureJapaneseMedia(vfs, assets, game, hash == kJapanXexFnv1a);
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }

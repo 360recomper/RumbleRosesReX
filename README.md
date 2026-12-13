@@ -25,7 +25,9 @@ It runs the original game code natively. It is not an emulator.
 1. Unzip anywhere, for example `C:\Games\Rumble Roses XX Recomp\`.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
-   - **Game:** choose your `Rumble Roses XX.iso`. The launcher checks it's the right version and copies the game files (about 3.6 GB).
+   - **Game** — Choose your USA or Japanese ISO. Setup checks the disc version and copies the game files (about 3.6 GB). Use a separate installation for each base.
+   - **Use Japanese voices** — On USA, check this box and choose your Japanese ISO or its extracted folder containing `pac` and `movies`. Setup keeps the voice bank, opening and credits locally (about 327 MB). You can switch back and forth offline. Clearing the box restores the USA voices and movies.
+   - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits. This edition uses the emulated renderer.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 
@@ -84,7 +86,8 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 ## Troubleshooting
 
 - **Game won't start:** open the launcher and run setup again. The logs are in `game\logs\`.
-- **Wrong game version:** the recomp is built for one specific release. A different disc version won't work.
+- **Wrong game version** — Use an original supported USA or Japanese disc. Repair with the original region.
+- **Japanese voices** — Changes apply on the next launch. A mod replacing the English voice bank or either redirected movie takes priority and skips the whole override. Disable the conflicting mod to restore Japanese media. If Setup reports damaged media, clear and recheck the box to import again. Original files, mods and saves stay in place.
 - **A costume doesn't show:** check the Mods tab. Costumes must contain a `cos.dat` file.
 
 ## For developers
