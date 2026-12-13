@@ -5,6 +5,18 @@ Windows 10/11 x64. You need your own `default.xex` from your own copy of the gam
 Tools: Visual Studio 2022 Build Tools (C++ workload + Windows SDK), LLVM/Clang, CMake, Ninja, Git, .NET 8 SDK (launcher only).
 Edit `build\env.bat` so it points at them.
 
+## Fork build checks
+
+On fork main, GitHub Actions checks the launcher, camera and SDK patch with no game files. Run the full build on a trusted Windows PC with the tools below, Git, Python 3, PowerShell 7.2+ and an SDK that can publish .NET 8. The build uses the current commit. Commit source edits first.
+
+```powershell
+# If LLVM isn't in Program Files\LLVM\bin, set $env:RRXX_LLVM_BIN to its bin folder.
+$build = ./build/build-fork.ps1 -Assets ../game/assets -WorkRoot "$env:TEMP/RRXX build check"
+$build
+```
+
+Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, fetches pinned SDK and renderer sources and builds the shader tools. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
+
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
 
 ```bat
