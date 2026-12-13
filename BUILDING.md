@@ -19,6 +19,18 @@ The verified ZIP is at $build.Zip under the private snapshot in source\dist. Com
 
 Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, fetches pinned SDK and renderer sources and builds the shader tools. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
+### Future fork releases
+
+A push to main or a manual Actions run only performs checks. To prepare a release later, bump both `AppVersion.Launcher` and the project `Version` to the same three-part number above the inherited `1.5.0.3` and any published fork version. Push the reviewed commit to fork main, wait for its push checks to pass, then separately create and push its matching tag. Never tag upstream.
+
+With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (format `vMAJOR.MINOR.PATCH`). From a clean main checkout run this validation command.
+
+```powershell
+./build/publish-fork.ps1 -Tag $tag -Assets ../game/assets -WorkRoot "$env:TEMP/RRXX build check"
+```
+
+It builds a fresh `RRXX-Recomp-<tag>.zip`, checks the tag, commit, CI, archive and launcher versions, and returns the local result. Only a separate invocation with `-Publish` creates a release. That invocation rebuilds and verifies its own archive. It uploads just the verified ZIP and refuses an existing release.
+
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
 
 ```bat

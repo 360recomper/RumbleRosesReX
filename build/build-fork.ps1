@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory)][string]$Assets,
     [Parameter(Mandatory)][string]$WorkRoot,
-    [ValidateRange(1,64)][int]$Jobs = 4
+    [ValidateRange(1,64)][int]$Jobs = 4,
+    [ValidatePattern('\Av[0-9]+\.[0-9]+\.[0-9]+\z')][string]$PackageTag
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
@@ -137,7 +138,7 @@ Invoke-Tool clang++ @('-std=c++23','-msse4.1','-D_DLL','-D_MT','-Xclang','--depe
     '-DNOMINMAX','-DWIN32_LEAN_AND_MEAN','-DSPDLOG_FMT_EXTERNAL',"-I$install\include",
     "$source\tests\input_system_test.cpp","$install\lib\rexruntime.lib",'-o',"$base\input_system_test.exe")
 Invoke-Tool "$base\input_system_test.exe"
-$name = "RRXX-Recomp-check-$($sha.Substring(0,12))"
+$name = if ($PackageTag) { "RRXX-Recomp-$PackageTag" } else { "RRXX-Recomp-check-$($sha.Substring(0,12))" }
 $package = @{ GameBuild = $base; Tu2GameBuild = $tu2 }
 & "$source\build\package.ps1" @package -OutputName $name *>> $log
 $zip = "$source\dist\$name.zip"
