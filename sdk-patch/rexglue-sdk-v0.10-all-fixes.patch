@@ -3018,7 +3018,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..99859b5e 100644
+index 4ede1074..878bd1a5 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3097,7 +3097,7 @@ index 4ede1074..99859b5e 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,311 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,319 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3296,6 +3296,14 @@ index 4ede1074..99859b5e 100644
 +    ImGui::TextDisabled("(Mistress)");
 +    ImGui::TextDisabled("Hold LT and press A to select Mistress.");
 +    ImGui::TextWrapped("Unlock the corresponding wrestler first, or enable \"Unlock everything\".");
++    checkbox("Unlock sliders", "unlock_sliders");
++    ImGui::TextWrapped("Enable locked tabs and wrestler height. Standard range is 0 to 100%% and 165 to 180 cm.");
++    checkbox("Unlock range", "extended_sliders");
++    ImGui::TextWrapped("Body and muscle sliders have no percentage limits. Height is 155 to 190 cm. "
++                       "Reopen Customize to apply. Extreme edits can distort models, affect abilities and persist in saves.");
++    checkbox("Unlock visual clamping", "unlock_visual_clamping");
++    ImGui::TextWrapped("Show values below 0%% and above 100%% the next time the character loads. "
++                       "This option only changes appearance.");
 +  }
 +
 +  {
@@ -3410,7 +3418,7 @@ index 4ede1074..99859b5e 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +553,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +561,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3431,7 +3439,7 @@ index 4ede1074..99859b5e 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +651,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +659,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {
