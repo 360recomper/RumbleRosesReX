@@ -14,6 +14,8 @@ include(generated/rexglue.cmake)
 set(RUMBLEROSESXX_SOURCES
     src/main.cpp
     src/rumble_roses_xx_flags.cpp
+    src/free_camera.cpp
+    src/screenshot.cpp
     src/title_hooks.cpp
 )
 
@@ -24,6 +26,7 @@ else()
 endif()
 
 rexglue_setup_target(rumble_roses_xx GPU_PLUGINS xenos)
+target_link_libraries(rumble_roses_xx PRIVATE windowscodecs shlwapi ole32)
 
 # Native renderer (cmake/native_renderer.cmake): compiled in, picked at run time with
 # rrxx_renderer (default native since RR-NR-12, emulated = fallback). build-game-v010-native.bat sets it (kept in the CMake cache).

@@ -692,3 +692,50 @@ registers = ["r3", "r4"]
 address = 0x822A9B4C  # mr r11,r3
 name = "RRXX_EventStart"
 registers = ["r3"]
+
+
+# Controller camera. The SDK handles overlay input before the title sees the pad.
+[[entrypoint.midasm_hook]]
+address = 0x822DD6D8
+name = "RRXX_FreeCamPad"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E208 # Begin scheduler pass, before input polling.
+name = "RRXX_FreeCamFrame"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E260 # After pad polling, before scene updates.
+name = "RRXX_FreeCamFreeze"
+registers = ["r3", "r29"]
+jump_address_on_true = 0x8208E324 # Keep render callbacks and cleanup.
+
+[[entrypoint.midasm_hook]]
+address = 0x821D3D50 # Main view selected, before reading the matrix.
+name = "RRXX_FreeCamView"
+registers = ["r11", "r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821D3E44 # Restore the game's view buffer after publishing the camera.
+name = "RRXX_FreeCamRestore"
+registers = ["r30"]
+
+# Locker Room builds its view on the stack, outside the match director.
+[[entrypoint.midasm_hook]]
+address = 0x82127F74
+name = "RRXX_FreeCamRoomRedraw"
+registers = ["r31"]
+jump_address_on_true = 0x82127F84 # Rebuild without advancing camera animation.
+
+[[entrypoint.midasm_hook]]
+address = 0x82127FC8
+name = "RRXX_FreeCamRoomView"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208D690 # Render group dispatcher. Match HUD draws in group 19.
+name = "RRXX_FreeCamDraw"
+registers = ["r3", "r4"]
+return_on_true = true
