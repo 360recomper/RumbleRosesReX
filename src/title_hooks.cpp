@@ -2429,8 +2429,8 @@ REXCVAR_DECLARE(bool, p1_instant_pin_escape);
 REXCVAR_DECLARE(bool, p2_instant_pin_escape);
 REXCVAR_DECLARE(bool, p1_prevent_humiliation);
 REXCVAR_DECLARE(bool, p2_prevent_humiliation);
-REXCVAR_DECLARE(bool, p1_instant_humiliation);
-REXCVAR_DECLARE(bool, p2_instant_humiliation);
+REXCVAR_DECLARE(int32_t, p1_humiliation_gain);
+REXCVAR_DECLARE(int32_t, p2_humiliation_gain);
 REXCVAR_DECLARE(bool, p1_infinite_submission_endurance);
 REXCVAR_DECLARE(bool, p2_infinite_submission_endurance);
 REXCVAR_DECLARE(bool, p1_instant_submission_escape);
@@ -2560,8 +2560,8 @@ void ApplyTeamCheats(uint32_t controller, uint32_t active) {
 
 void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, PPCRegister& f0, PPCRegister& f13) {
   const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
-  const bool instant[] = {REXCVAR_GET(p1_instant_humiliation), REXCVAR_GET(p2_instant_humiliation)};
-  if (!(prevent[0] || prevent[1] || instant[0] || instant[1]) || !XexMatches(false) || !IsLikelyGuestPointer(r31.u32)) {
+  const int32_t gain[] = {REXCVAR_GET(p1_humiliation_gain), REXCVAR_GET(p2_humiliation_gain)};
+  if (!(prevent[0] || prevent[1] || gain[0] || gain[1]) || !XexMatches(false) || !IsLikelyGuestPointer(r31.u32)) {
     return;
   }
   const int target = CheatSide(r31.u32 - 972);
@@ -2573,8 +2573,14 @@ void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, 
     return;
   }
   const int source = CheatSide(r29.u32);
-  if (source >= 0 && source != target && instant[source] && f0.f64 > f12.f64) {
-    f0.f64 = f13.f64;  // Game cap. Leave the vulnerability check and timing to the game.
+  if (source < 0 || source == target || f0.f64 <= f12.f64) {
+    return;
+  }
+  if (gain[source] == 3) {
+    f0.f64 = f13.f64;
+  } else if (gain[source] == 1 || gain[source] == 2) {
+    const double factor = gain[source] == 1 ? 2.0 : 4.0;
+    f0.f64 = std::min(f13.f64, f12.f64 + (f0.f64 - f12.f64) * factor);
   }
 }
 

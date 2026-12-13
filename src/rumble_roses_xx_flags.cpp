@@ -80,11 +80,13 @@ REXCVAR_DEFINE_BOOL(p1_prevent_humiliation, false, "Game",
 REXCVAR_DEFINE_BOOL(p2_prevent_humiliation, false, "Game",
                     "Player 2 team: keep the H-gauge empty.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
-REXCVAR_DEFINE_BOOL(p1_instant_humiliation, false, "Game",
-                    "Player 1 team: fill the opposing H-gauge on the first positive gain.")
+REXCVAR_DEFINE_INT32(p1_humiliation_gain, 0, "Game",
+                    "Player 1 team: opponent H-gauge gain (0 = Off, 1 = x2, 2 = x4, 3 = Max).")
+    .range(0, 3)
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
-REXCVAR_DEFINE_BOOL(p2_instant_humiliation, false, "Game",
-                    "Player 2 team: fill the opposing H-gauge on the first positive gain.")
+REXCVAR_DEFINE_INT32(p2_humiliation_gain, 0, "Game",
+                    "Player 2 team: opponent H-gauge gain (0 = Off, 1 = x2, 2 = x4, 3 = Max).")
+    .range(0, 3)
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 REXCVAR_DEFINE_BOOL(p1_prevent_pinfall, false, "Game",
