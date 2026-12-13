@@ -73,7 +73,7 @@ foreach ($line in $environment) {
         Set-Item "Env:$($Matches[1])" $Matches[2]
     }
 }
-Get-Command clang,clang++,llvm-rc,cmake,ninja,python,dotnet | Out-Null
+Get-Command clang,clang++,llvm-rc,llvm-readobj,cmake,ninja,python,dotnet | Out-Null
 if ([int]((dotnet --version).Split('.')[0]) -lt 8) { throw 'Install .NET SDK 8 or newer' }
 if (!$env:VCToolsRedistDir -or !(Test-Path "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT")) {
     throw 'Missing VC++ x64 redistributable'
@@ -110,13 +110,17 @@ if (!(Test-Path "$tp\plume\.git") -or !(Test-Path "$tp\XenosRecomp\.git")) {
 Invoke-Tool python ($fetch + '--check')
 $xenos = "$deps\xenos"
 $extract = "$deps\extract"
-Invoke-Tool cmake @('-S',"$tp\XenosRecomp",'-B',$xenos,'-G','Ninja','-DCMAKE_BUILD_TYPE=',
+Invoke-Tool cmake @('-S',"$tp\XenosRecomp",'-B',$xenos,'-G','Ninja','-DCMAKE_BUILD_TYPE=','-DBUILD_SHARED_LIBS:BOOL=OFF',
     '-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++','-DCMAKE_RC_COMPILER=llvm-rc',
     '-DCMAKE_C_FLAGS=-O2','-DCMAKE_CXX_FLAGS=-O2 -g -DREBLUE_RECOMP')
 Invoke-Tool cmake @('--build',$xenos,'--target','XenosRecomp','-j',$Jobs)
 Invoke-Tool cmake @('-S',"$native\tools\native\shader_extract",'-B',$extract,'-G','Ninja',
     '-DCMAKE_BUILD_TYPE=RelWithDebInfo','-DCMAKE_CXX_COMPILER=clang++',"-DRRXX_SC_THIRD_PARTY=$tp")
 Invoke-Tool cmake @('--build',$extract,'-j',$Jobs)
+
+# A second configure can pick up xxHash's shared-library default and make fmt.dll mandatory.
+$imports = & llvm-readobj --coff-imports "$xenos\XenosRecomp\XenosRecomp.exe"
+if ($LASTEXITCODE -or $imports -match 'Name: fmt\.dll') { throw 'Expected XenosRecomp with static fmt' }
 
 $env:RRXX_NATIVE_ROOT = $native
 Invoke-Tool "$source\build\build-game-release.bat" @($source,$install,$base,'codegen')
