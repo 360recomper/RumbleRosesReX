@@ -4,8 +4,9 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
+- **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). Test builds support live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. Background blur defaults to off.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
-- **Fork updates.** The launcher checks this fork for game releases. Optional DLSS add-on downloads still use upstream. GitHub Actions checks the launcher, free camera and SDK patch on main.
+- **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
 - **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15)). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
@@ -51,7 +52,7 @@ It runs the original game code natively. It is not an emulator.
 - **Native renderer (v1.5c, default):** a native D3D12/Vulkan renderer, steady 60 fps in matches even on integrated GPUs
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
-- Bloom setting (off / reduced / original) and an option to turn off the background blur
+- Bloom setting (off / reduced / original) and live background blur control in F4
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
@@ -121,7 +122,7 @@ Back keeps its normal function in the game's pause menu. Back + Start still open
 |---|---|
 | Render scale | Internal resolution. 1 = 720p, 3 = 4K-class, 6 = 8K. Higher is sharper but slower. |
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
-| Background blur | Off makes the arena sharp; on matches the original |
+| Background blur | Off by default for a sharper arena. Turn on in F4 or the launcher for the original look. |
 | Anisotropic filtering | Texture sharpness at angles |
 | Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
@@ -202,7 +203,8 @@ Build instructions: [BUILDING.md](BUILDING.md).
 
 See [CREDITS.md](CREDITS.md). Third-party licences are in [licenses](licenses).
 
-The optional DLSS 5 add-on (setup and launch scripts, no DLLs) is in [dlss5/](dlss5/README-DLSS5.txt).
+Native D3D12 DLAA and DLSS 5 are [experimental](docs/graphics-support.md).
+Release builds keep stock graphics. See [optional setup](dlss5/README-DLSS5.txt) for test builds.
 
 ## Legal
 

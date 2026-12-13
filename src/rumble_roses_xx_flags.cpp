@@ -1,4 +1,7 @@
 #include <rex/cvar.h>
+#ifdef RRXX_GRAPHICS
+#include "graphics/rrxx_tuning.h"
+#endif
 
 REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d3d12 (experimental)")
     .allowed({"d3d12", "vulkan"})
@@ -6,6 +9,34 @@ REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d
 
 // Native renderer switch (RR-NR-4; read once in RumbleRosesXxApp::LatchRenderer, rumble_roses_xx_app.h).
 // RR-NR-12: native is the default (user 2026-11-08); emulated = fallback (launcher, exit-3 restart).
+#ifdef RRXX_GRAPHICS
+REXCVAR_DEFINE_STRING(rrxx_temporal, "off", "Native", "Temporal processing")
+    .allowed({"off", "dlaa"}).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(rrxx_dlss5, false, "Native", "Optional neural rendering")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_preset, RRXXTuning{}.preset, "Native", "DLAA preset")
+    .range(0, 13).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_sharpness, RRXXTuning{}.sharpness, "Native", "DLAA RCAS sharpness")
+    .range(0, 100).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_strength, RRXXTuning{}.strength, "Native", "DLSS 5 transfer strength")
+    .range(0, 200).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_intensity, RRXXTuning{}.intensity, "Native", "DLSS 5 model intensity")
+    .range(0, 200).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_tone, RRXXTuning{}.tone, "Native", "DLSS 5 local tone")
+    .range(0, 200).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_detail, RRXXTuning{}.detail, "Native", "DLSS 5 local structure")
+    .range(0, 200).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_skin, RRXXTuning{}.skin, "Native", "DLSS 5 skin structure")
+    .range(0, 200).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_colour, RRXXTuning{}.colour, "Native", "DLSS 5 colour")
+    .range(0, 100).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(rrxx_nr_protect, RRXXTuning{}.protect != 0, "Native", "DLSS 5 skin protection")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_scale, RRXXTuning{}.scale, "Native", "DLSS 5 model resolution")
+    .range(25, 100).lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(rrxx_nr_style, RRXXTuning{}.style, "Native", "DLSS 5 style")
+    .range(0, 2).lifecycle(rex::cvar::Lifecycle::kHotReload);
+#endif
 REXCVAR_DEFINE_STRING(rrxx_renderer, "native", "Native",
                       "Renderer: native (D3D12 renderer, default; needs the shader cache the launcher "
                       "builds) or emulated (Xenos GPU emulation, fallback)")
@@ -34,7 +65,7 @@ REXCVAR_DEFINE_INT32(bloom, 2, "GPU",
     .range(0, 2)
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
-REXCVAR_DEFINE_BOOL(blur, true, "GPU",
+REXCVAR_DEFINE_BOOL(blur, false, "GPU",
                     "Background blur (depth-of-field). false = everything sharp")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 

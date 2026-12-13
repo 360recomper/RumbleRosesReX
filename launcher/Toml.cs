@@ -26,6 +26,7 @@ public class Toml
         return v.Trim('"');
     }
 
+    public bool BackgroundBlur => GetBool("blur", false);
     public int GetInt(string key, int def) => int.TryParse(Get(key), out var v) ? v : def;
     public bool GetBool(string key, bool def) => Get(key) is { } s ? s == "true" : def;
 

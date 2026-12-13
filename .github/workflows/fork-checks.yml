@@ -42,6 +42,8 @@ jobs:
           # Only the disposable smoke build recognizes the synthetic disc.
           $src = "$env:RUNNER_TEMP/smoke-src"
           Copy-Item launcher $src -Recurse
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/dlss5" | Out-Null
+          Copy-Item dlss5/setup-dlss5.ps1 "$env:RUNNER_TEMP/dlss5/"
           $env:RRXX_US_XEX = "$env:RUNNER_TEMP/fake.xex"
           Set-Content $env:RRXX_US_XEX 'fake xex' -Encoding ascii
           $hash = (Get-FileHash $env:RRXX_US_XEX -Algorithm SHA1).Hash.ToLowerInvariant()
@@ -54,7 +56,8 @@ jobs:
           $updater = Get-Content launcher/Updater.cs -Raw
           if (!$updater.Contains('Repo = "fjdiazt/RumbleRosesReX"') -or
               !$updater.Contains('AddonRepo = "360recomper/RumbleRosesReX"') -or
-              !(Select-String -Quiet -Path launcher/Dlss5.cs -Pattern 'Updater\.FetchLatestAddon\(') -or
+              (Select-String -Quiet -Path launcher/Dlss5.cs -Pattern 'Updater\.FetchLatestAddon\(') -or
+              !(Select-String -Quiet -Path launcher/Dlss5.cs -SimpleMatch 'Pin is not { Length: 64 }') -or
               !(Select-String -Quiet -Path launcher/Tabs/PlayTab.cs -Pattern 'Updater\.FetchLatest\(')) {
             throw 'Unexpected update destinations'
           }

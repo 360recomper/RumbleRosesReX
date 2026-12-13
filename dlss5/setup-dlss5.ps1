@@ -1,27 +1,13 @@
-# Setup DLSS 5 (neural rendering) for the Rumble Roses XX Recomp. Opt-in; the normal game launch is not changed.
-# Run it with "Setup DLSS 5.bat". It downloads the third-party parts from their official pages, checks every file
-# against a fixed SHA-256, asks you for your own nvngx_dlssnr.dll and fills this dlss5 folder.
-# Then start the game with "Play with DLSS 5.bat". Undo: delete the dlss5 folder and the two DLSS 5 .bat files.
-#
-#   -DlssNrDll <path>   your nvngx_dlssnr.dll (skips the file picker)
-#   -LocalFiles <dir>   folder that already holds the downloads (same file names); nothing is downloaded then
-#   -NoPause            do not wait for a key at the end
-param([string]$DlssNrDll, [string]$LocalFiles, [switch]$NoPause)
+# The launcher provides the pinned archive digest independently of the package.
+param([Parameter(Mandatory)][string]$Package,
+      [Parameter(Mandatory)][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedSha256,
+      [Parameter(Mandatory)][string]$Destination,
+      [string]$Fp16,[string]$Signed,[string]$LocalFiles,[switch]$NoPause)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-
-$D    = $PSScriptRoot                 # <install>\dlss5
-$Root = Split-Path $D -Parent         # <install> (RRXX Launcher.exe, game\, mods\, saves\)
-$Game = Join-Path $Root 'game'
-$Dl   = Join-Path $D 'downloads'
-$Host64 = Join-Path $D 'host64'
-
 function Say($t, $c = 'Gray') { Write-Host $t -ForegroundColor $c }
-function Done($code) { if (-not $NoPause) { Say ''; Read-Host 'Press Enter to close' | Out-Null }; exit $code }
-trap { Say "`nSETUP FAILED: $($_.Exception.Message)" Red; Say 'Nothing outside the dlss5 folder was changed.' Red; Done 1 }
-
 # ---- Pinned downloads (the exact versions the 4K60 setup was tested with) ------------------------------------------
 $Files = @(
   @{ Name = 'ReShade_Setup_6.8.0_Addon.exe'; Size = 4318424
@@ -58,19 +44,13 @@ $LumeniteFiles = @{
   'Shaders/include/lumenite_Projections.fxh'         = '709ec414649b74e573ca0f12a5ef25998d332238f7cab14a3d91053c8d388cab'
   'Textures/lumenite_bluenoise256.png'               = '2ad9e5b0bd28ddff569dbd756a551fe8e681b67eb72a83bb027434e1be24122b'
 }
-# nvngx_dlssnr.dll builds we know. Any other file is accepted only if NVIDIA signed it, or after you confirm.
-$KnownNr = @{
-  'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED' = '310.9.16 compatibility build (RTX 20/30/40/50) - the one this setup was tested with'
-  'E67DEE209320CDAFE0E93E45675D7AA34323A53ACC57A72B2E40A181581C989A' = '310.8 compatibility build (RTX 20/30/40/50)'
-  'E16BCF15E16E13F527491CDF7845B2FE6521A738D8F7C9C721866A8496E1FC8E' = '310.8 original NVIDIA build (RTX 50 only)'
-}
-
 function Sha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
 
 function Get-Verified($f) {
+  if (Test-Path -LiteralPath "$PSCommandPath.cancel") {throw 'Cancelled'}
   $p = Join-Path $Dl $f.Name
   if ((Test-Path $p) -and (-not $f.Sha -or (Sha256 $p) -eq $f.Sha)) { Say "  ok (already here)  $($f.Name)"; return $p }
-  if ($LocalFiles -and (Test-Path (Join-Path $LocalFiles $f.Name))) {
+  if ($LocalFiles) {
     Copy-Item -LiteralPath (Join-Path $LocalFiles $f.Name) $p -Force
   } else {
     Say "  downloading        $($f.Name)  ($($f.Url))"
@@ -93,6 +73,7 @@ function Expand-Entries($zipPath, $suffix, $dest, [switch]$Tree, [string]$TreeRo
     foreach ($e in $z.Entries) {
       $name = $e.FullName -replace '\\', '/'
       if (-not $e.Name) { continue }
+      if ($name -match '(^/|:|(^|/)\.\.(/|$))') { throw "Invalid archive path" }
       if ($Tree) {
         $i = $name.IndexOf($TreeRoot); if ($i -lt 0 -or ($i -gt 0 -and $name[$i - 1] -ne '/')) { continue }
         $rel = $name.Substring($i + $TreeRoot.Length); $t = Join-Path $dest ($rel -replace '/', '\')
@@ -127,43 +108,74 @@ function Set-IniKey($lines, $section, $key, $value) {
   throw "OptiScaler.ini: [$section] $key not found"
 }
 
-# ---- 1. Checks ------------------------------------------------------------------------------------------------------
-Say 'Rumble Roses XX Recomp - DLSS 5 setup' White
-Say "Install folder: $Root"
-if (-not (Test-Path (Join-Path $Game 'rumble_roses_xx.exe'))) { throw "game\rumble_roses_xx.exe not found next to the dlss5 folder. Unzip the DLSS 5 add-on into the folder that holds 'RRXX Launcher.exe' and 'game'." }
-if (-not (Test-Path (Join-Path $Game 'assets\default.xex'))) { throw 'The game is not set up yet (game\assets\default.xex missing). Run RRXX Launcher.exe > Setup first.' }
-if (Get-Process rumble_roses_xx -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
-$gpus = (Get-CimInstance Win32_VideoController | ForEach-Object Name) -join ', '
-Say "Graphics card(s): $gpus"
-if ($gpus -notmatch 'NVIDIA.*RTX') { Say 'WARNING: DLSS 5 needs an NVIDIA GeForce RTX card (RTX 40/50 recommended). Setup continues, but it will not run without one.' Yellow }
-
-# ---- 2. Your nvngx_dlssnr.dll ---------------------------------------------------------------------------------------
-Say "`nStep 1/3: your nvngx_dlssnr.dll (NVIDIA's DLSS 5 model file; it is not included, see README-DLSS5.txt)" White
-if (-not $DlssNrDll) {
-  Add-Type -AssemblyName System.Windows.Forms
-  $dlg = New-Object System.Windows.Forms.OpenFileDialog
-  $dlg.Title = 'Pick your nvngx_dlssnr.dll'; $dlg.Filter = 'nvngx_dlssnr.dll|nvngx_dlssnr.dll|DLL files|*.dll'
-  if ($dlg.ShowDialog() -ne 'OK') { throw 'No nvngx_dlssnr.dll picked.' }
-  $DlssNrDll = $dlg.FileName
-}
-if (-not (Test-Path -LiteralPath $DlssNrDll)) { throw "not found: $DlssNrDll" }
-$nrHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $DlssNrDll).Hash
-$nrVer = (Get-Item -LiteralPath $DlssNrDll).VersionInfo
-Say "  $DlssNrDll"
-Say "  version $($nrVer.FileVersion) '$($nrVer.FileDescription)', SHA-256 $nrHash"
-if ($nrVer.FileDescription -notmatch 'DLSS' -and $nrVer.ProductName -notmatch 'DLSS') { throw 'This file is not an NVIDIA DLSS runtime.' }
-if ($KnownNr.ContainsKey($nrHash)) { Say "  known: $($KnownNr[$nrHash])" Green }
-else {
-  $sig = Get-AuthenticodeSignature -LiteralPath $DlssNrDll
-  if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'NVIDIA') { Say '  signed by NVIDIA (original build; RTX 50 cards only).' Green }
-  else {
-    Say '  Unknown build and not signed by NVIDIA. Only use files from a source you trust.' Yellow
-    if ((Read-Host '  Use it anyway? (y/n)') -ne 'y') { throw 'Stopped: nvngx_dlssnr.dll not accepted.' }
+function Move-GraphicsTree($from,$to) {
+  # Windows may briefly hold an extracted executable open during a directory swap.
+  for ($i=0; ; $i++) {
+    try { [IO.Directory]::Move($from,$to); return }
+    catch [UnauthorizedAccessException],[IO.IOException] {
+      if ($i -ge 20 -or (Test-Path -LiteralPath $to)) {throw}
+      Start-Sleep -Milliseconds 100
+    }
   }
 }
-
-# ---- 3. Downloads ---------------------------------------------------------------------------------------------------
-Say "`nStep 2/3: downloads (about 195 MB, each file checked against a fixed SHA-256)" White
+$Destination=[IO.Path]::GetFullPath($Destination)
+if ((Split-Path $Destination -Leaf) -ne 'rrxx-graphics') { throw 'Invalid destination' }
+if ((Sha256 $Package) -ne $ExpectedSha256) { throw 'Package hash mismatch' }
+$parent=Split-Path $Destination
+$previous="$Destination.previous"
+$work=$null
+$guard=[IO.File]::Open("$Destination.install",'OpenOrCreate','ReadWrite','None')
+try {
+  foreach ($path in @($Destination,$previous)) {
+    if ((Test-Path -LiteralPath $path) -and
+        (((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+         [IO.File]::ReadAllText("$path/.lock") -ne 'RRXX graphics v1')) {throw "Unmanaged directory $path"}
+  }
+  if (!(Test-Path -LiteralPath $Destination) -and (Test-Path -LiteralPath $previous)) {
+    Move-GraphicsTree $previous $Destination
+  }
+  if (Test-Path -LiteralPath $Destination) {
+    [IO.File]::Open("$Destination/.lock",'Open','ReadWrite','None').Dispose()
+  }
+  $work=Join-Path $parent ("rrxx-stage-"+[guid]::NewGuid())
+  if (Test-Path -LiteralPath $previous) {
+    # A completed swap may have been interrupted before archiving the old tree.
+    New-Item -ItemType Directory -Path $work | Out-Null
+    Move-GraphicsTree $previous "$work/recovered"
+  }
+  $payload="$work/payload"
+  $D="$payload/client"
+  $Host64="$payload/host"
+  $Dl="$work/downloads"
+  New-Item -ItemType Directory -Path $D,$Host64,"$payload/models/fp16" -Force | Out-Null
+  if ((Expand-Entries $Package 'manifest.json' "$work/manifest.json") -ne 1) {throw 'Missing or duplicate manifest'}
+  $manifest=Get-Content -LiteralPath "$work/manifest.json" -Raw | ConvertFrom-Json
+  if ($manifest.schema -ne 1 -or $manifest.protocol -ne '5252000C' -or
+      $manifest.game -ne (Sha256 "$parent/game/rumble_roses_xx.exe")) {throw 'Incompatible game build'}
+  [IO.File]::WriteAllText("$payload/game.sha256",$manifest.game.ToUpperInvariant())
+  foreach ($file in 'rrxx_graphics.addon64','ReShade.template.ini','ReShadePreset.ini','dlss5-feed-host64.exe') {
+    $target=if ($file.EndsWith('.exe')) {$Host64} else {$D}
+    if ((Expand-Entries $Package $file "$target/$file") -ne 1) {throw "Missing or duplicate $file"}
+    if ($manifest.files.$file -ne (Sha256 "$target/$file")) {throw "Component mismatch $file"}
+  }
+  foreach ($item in @(@('fp16/nvngx_dlssnr.dll',$Fp16),@('nvngx_dlssnr.dll',$Signed))) {
+    $name,$source=$item
+    if (!$source) {
+      $source="$Destination/models/$name"
+      if (!(Test-Path -LiteralPath $source)) {continue}
+    }
+    $file="$payload/models/$name"
+    Copy-Item -LiteralPath $source -Destination $file
+    if ($name.StartsWith('fp16/')) {
+      if ((Sha256 $file) -ne 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED') { throw 'Invalid FP16 model' }
+    } else {
+      $sig=Get-AuthenticodeSignature -LiteralPath $file
+      $vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($file)
+      if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'NVIDIA Corporation' -or
+          $vi.FileMajorPart -ne 310 -or $vi.FileMinorPart -ne 9 -or $vi.FileBuildPart -ne 16 -or
+          $vi.ProductName -ne 'NVIDIA DLSSNR') { throw 'Invalid signed neural model' }
+    }
+  }
 New-Item -ItemType Directory -Force $Dl | Out-Null
 $P = @{}; foreach ($f in $Files) { $P[$f.Name] = Get-Verified $f }
 
@@ -178,55 +190,54 @@ Copy-Item (Join-Path $D 'ReShade64.dll') (Join-Path $Host64 'dxgi.dll') -Force
 
 $feed = $P['DLSS5-Feeder-1.19.0.zip']
 $sh = Join-Path $D 'shaders\Shaders'; $tx = Join-Path $D 'shaders\Textures'
-foreach ($x in @(@('dlss5-feed-helper.addon64', (Join-Path $D 'dlss5-feed-helper.addon64')),
-                 @('host64/dlss5-feed-host64.exe', (Join-Path $Host64 'dlss5-feed-host64.exe')),
-                 @('reshade-shaders/Shaders/DLSS5_Feed.fx', (Join-Path $sh 'DLSS5_Feed.fx')))) {
-  if ((Expand-Entries $feed $x[0] $x[1]) -ne 1) { throw "DLSS5-Feeder zip: $($x[0]) missing" } }
 
 $opti = $P['OptiScaler-NR-v0.8.92.zip']
-if ((Expand-Entries $opti 'OptiScaler.dll' (Join-Path $Host64 'winmm.dll')) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
+$runtime = Join-Path $Host64 'winmm.dll'
+if ($manifest.files.'OptiScaler-RRXX.dll') {
+  # Only the private tuning build contains a locally compiled OptiScaler.
+  if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
+      (Sha256 $runtime) -ne $manifest.files.'OptiScaler-RRXX.dll') {throw 'Tuning runtime mismatch'}
+} elseif ((Expand-Entries $opti 'OptiScaler.dll' $runtime) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
 if ((Expand-Entries $opti 'OptiScaler.ini' (Join-Path $Host64 'OptiScaler.ini')) -ne 1) { throw 'OptiScaler zip: OptiScaler.ini missing' }
-$od = Join-Path $Host64 'OptiScaler'; if (Test-Path $od) { Remove-Item -Recurse -Force $od }
-if ((Expand-Entries $opti '' $od -Tree -TreeRoot 'OptiScaler/') -lt 1) { throw 'OptiScaler zip: OptiScaler folder missing' }
+$od = Join-Path $Host64 'OptiScaler'
+if ((Expand-Entries $opti '' $od -Tree -TreeRoot 'OptiScaler/') -lt 1) { throw 'OptiScaler folder missing' }
 New-Item -ItemType Directory -Force (Join-Path $D 'licenses') | Out-Null
 Expand-Entries $opti 'LICENSE' (Join-Path $D 'licenses\OptiScaler-GPL-3.0.txt') | Out-Null
 # Tested OptiScaler settings (DLSS-UP-6): DLSS 5 model at half working size, one pass, standard style.
 $ini = [Collections.Generic.List[string]](Get-Content (Join-Path $Host64 'OptiScaler.ini'))
-foreach ($k in @(@('Upscalers','Dx12Upscaler','dlss'), @('Menu','Scale','1.0'), @('Log','LogToFile','true'), @('Log','LogLevel','2'),
-                 @('DlssNr','Enabled','true'), @('DlssNr','RunBeforeSR','true'), @('DlssNr','Passes','1'),
-                 @('DlssNr','TransferStrength','1.5'), @('DlssNr','WorkingScale','0.5'))) { Set-IniKey $ini $k[0] $k[1] $k[2] }
+foreach ($k in @(@('Upscalers','Dx12Upscaler','dlss'), @('Menu','Scale','1.0'), @('FrameGen','Enabled','false'), @('FrameGen','FGInput','nofg'), @('Log','LogToFile','true'), @('Log','LogLevel','2'),
+                 @('DlssNr','Enabled','false'), @('DlssNr','RunBeforeSR','true'), @('DlssNr','Passes','1'),
+                 @('DlssNr','TransferStrength','0.8'), @('DlssNr','WorkingScale','0.5'))) { Set-IniKey $ini $k[0] $k[1] $k[2] }
 Set-Content -Encoding ascii (Join-Path $Host64 'OptiScaler.ini') $ini
 
 Copy-Item $P['nvngx_dlss.dll'] (Join-Path $Host64 'nvngx_dlss.dll') -Force
-Copy-Item -LiteralPath $DlssNrDll (Join-Path $Host64 'nvngx_dlssnr.dll') -Force
-
+New-Item -ItemType Directory -Force $sh,$tx | Out-Null
 foreach ($n in 'ReShade.fxh', 'ReShadeUI.fxh', 'DrawText.fxh') { Copy-Item $P[$n] (Join-Path $sh $n) -Force }
 foreach ($k in $LumeniteFiles.Keys) {
   $dest = if ($k -like 'Textures/*') { Join-Path $tx (Split-Path $k -Leaf) } else { Join-Path $sh ($k.Substring(8) -replace '/', '\') }
   if ((Expand-Entries $P['LumeniteFX-f80e98d.zip'] $k $dest) -ne 1) { throw "LumeniteFX zip: $k missing" }
   if ((Sha256 $dest) -ne $LumeniteFiles[$k]) { Remove-Item $dest; throw "LumeniteFX $k`: SHA-256 mismatch" }
 }
-
-# ReShade + feed settings (ReShade.ini is rebuilt from the template at every launch; paths are absolute).
-$t = Join-Path $D 'templates'
-(Get-Content (Join-Path $t 'ReShade.template.ini')) -replace '@DLSS5@', $D | Set-Content -Encoding ascii (Join-Path $D 'ReShade.template.ini')
-Copy-Item (Join-Path $t 'ReShadePreset.ini') (Join-Path $D 'ReShadePreset.ini') -Force
-Copy-Item (Join-Path $t 'dlss5-feed.template.cfg') (Join-Path $D 'dlss5-feed.template.cfg') -Force
-
-# Own settings file for DLSS 5 runs: your game settings + resolution_scale 2 (the game renders 2560x1440 and
-# DLSS 5 outputs 4K; this is what holds 60 fps). Kept if it exists, so F4 changes made in DLSS 5 runs survive.
-$toml = Join-Path $D 'RumbleRosesReX.toml'
-if (-not (Test-Path $toml)) {
-  $src = Join-Path $Game 'RumbleRosesReX.toml'
-  $lines = if (Test-Path $src) { @(Get-Content $src) } else { @() }
-  $lines = @($lines | Where-Object { $_ -notmatch '^\s*(resolution_scale|gpu_backend|game_data_root)\s*=' })
-  $lines = @('# DLSS 5 launch settings (Play with DLSS 5.bat). Normal launch settings: game\RumbleRosesReX.toml') + $lines +
-           @('gpu_backend = "vulkan"', 'resolution_scale = 2')
-  Set-Content -Encoding ascii $toml $lines
+  if ((Expand-Entries $feed 'reshade-shaders/Shaders/DLSS5_Feed.fx' "$sh/DLSS5_Feed.fx") -ne 1) {throw 'Missing feed shader'}
+  [IO.File]::Move("$D/ReShade.template.ini","$D/ReShade.ini")
+  $rows=foreach ($file in Get-ChildItem "$payload/client","$payload/host" -File -Recurse) {
+    (Sha256 $file.FullName).ToUpperInvariant()+' '+$file.FullName.Substring($payload.Length+1).Replace('\','/')
+  }
+  [IO.File]::WriteAllLines("$payload/manifest.txt",[string[]]$rows)
+  [IO.File]::WriteAllText("$payload/.lock",'RRXX graphics v1')
+  if (Test-Path -LiteralPath "$PSCommandPath.cancel") {throw 'Cancelled'}
+  if (Test-Path -LiteralPath $previous) {throw 'Recovery already present'}
+  if (Test-Path -LiteralPath $Destination) {Move-GraphicsTree $Destination $previous}
+  try { Move-GraphicsTree $payload $Destination }
+  catch {
+    if (Test-Path -LiteralPath $previous) {Move-GraphicsTree $previous $Destination}
+    throw
+  }
+  if (Test-Path -LiteralPath $previous) {Move-GraphicsTree $previous "$work/prior"}
+  Say 'Graphics setup complete'
+} finally {
+  $guard.Dispose()
+  if ($work -and (Split-Path $work) -eq $parent -and (Split-Path $work -Leaf) -match '^rrxx-stage-[a-f0-9-]{36}$') {
+    if (Test-Path -LiteralPath $Dl) { Get-ChildItem -LiteralPath $Dl -File | Remove-Item -ErrorAction SilentlyContinue }
+  }
 }
-
-Say "`nDLSS 5 is set up." Green
-Say 'Start the game with "Play with DLSS 5.bat" (the normal launch stays as it was).'
-Say 'In game: F9 = DLSS 5 on/off, F10 = DLSS 5 settings panel, Home = ReShade menu.'
-Say 'NVIDIA Smooth Motion must be OFF for this game (NVIDIA app > Graphics).'
-Done 0

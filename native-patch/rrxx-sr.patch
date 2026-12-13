@@ -1,0 +1,16 @@
+diff --git a/src/reblue/gpu/present.cpp b/src/reblue/gpu/present.cpp
+index 988fa6d..f69aa79 100644
+--- a/src/reblue/gpu/present.cpp
++++ b/src/reblue/gpu/present.cpp
+@@ -13,2 +13,5 @@
+ #include "ufc_command_stream.h"
++#ifdef RRXX_GRAPHICS
++extern "C" void RRXXRecordPresent(unsigned, unsigned, unsigned, unsigned, bool);
++#endif
+ #include "ufc_frame_diag.h"
+@@ -370,2 +373,5 @@ void RecordPresentPass(VideoState &s, GuestTexture *rt,
+                    EnsureFsrSurfaceLocked(s, s.fsr_target, fit_w, fit_h, "fsr-target");
++#ifdef RRXX_GRAPHICS
++  RRXXRecordPresent(rt->width, rt->height, fit_w, fit_h, fsr);
++#endif
+   if (fsr) {

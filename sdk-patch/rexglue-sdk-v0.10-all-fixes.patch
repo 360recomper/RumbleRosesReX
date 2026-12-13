@@ -3148,11 +3148,34 @@ index 53b8c0b4..6d440af6 100644
  void AchievementToastDialog::OnDraw(ImGuiIO& io) {
    auto now = std::chrono::steady_clock::now();
  
+diff --git a/src/ui/overlay/rrxx_graphics.h b/src/ui/overlay/rrxx_graphics.h
+new file mode 100644
+index 00000000..3e6c5a90
+--- /dev/null
++++ b/src/ui/overlay/rrxx_graphics.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <string_view>
++
++namespace rrxx_settings {
++inline bool showBackend(bool native) { return !native; }
++inline bool clearsTemporal(std::string_view mode) { return mode == "fsr"; }
++inline std::string_view next(std::string_view current, int direction, bool nr) {
++  if (current == "off") return direction > 0 || !nr ? "dlaa" : "nr";
++  if (current == "dlaa") return direction > 0 && nr ? "nr" : "off";
++  if (current == "nr" && direction < 0) return "dlaa";
++  return "off";
++}
++}
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..ff21a1b 100644
+index 4ede1074..69e801e3 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
-@@ -14,18 +14,73 @@
+@@ -11,21 +11,77 @@
+  */
+ #include <rex/ui/overlay/settings_overlay.h>
+ #include <rex/cvar.h>
++#include "rrxx_graphics.h"
  #include <rex/string.h>
  #include <rex/string/numeric.h>
  #include <rex/ui/keybinds.h>
@@ -3228,7 +3251,7 @@ index 4ede107..ff21a1b 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,380 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,494 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3342,7 +3365,9 @@ index 4ede107..ff21a1b 100644
 +         {"5K (2880p)", 4},
 +         {"6K (3600p)", 5},
 +         {"8K (4320p), sharpest on a 4K screen", 6, "8K (4320p)"}});
-+  {
++  const bool native = rex::cvar::GetFlagInfo("rrxx_native_upscale") &&
++                      rex::cvar::GetFlagByName("rrxx_renderer") == "native";
++  if (rrxx_settings::showBackend(native)) {
 +    auto* info = rex::cvar::GetFlagInfo("gpu_backend");
 +    if (info) {
 +      const std::string cur = rex::cvar::GetFlagByName("gpu_backend");
@@ -3365,7 +3390,118 @@ index 4ede107..ff21a1b 100644
 +      ImGui::PopID();
 +    }
 +  }
-+  if (rex::cvar::GetFlagInfo("present_effect") &&
++  if (native) {
++    auto cycle = [&](const char* label, const std::string& preview, auto apply) {
++      ImGui::PushID(label);
++      ImGui::TextUnformatted(label);
++      ImGui::SameLine(value_x);
++      int delta = pad_step(preview);
++      if (delta) apply(delta);
++      ImGui::PopID();
++    };
++    auto scale = rex::cvar::GetFlagByName("rrxx_native_upscale");
++    cycle("Native scaling", scale == "fsr" ? "FSR 1" : scale, [&](int d) {
++      int i = scale == "auto" ? 0 : scale == "bilinear" ? 1 : 2;
++      const char* modes[] = {"auto","bilinear","fsr"};
++      scale = modes[(i+d+3)%3];
++      if (rrxx_settings::clearsTemporal(scale) && rex::cvar::GetFlagInfo("rrxx_temporal")) {
++        rex::cvar::SetFlagByName("rrxx_dlss5", "false");
++        rex::cvar::SetFlagByName("rrxx_temporal", "off");
++      }
++      set("rrxx_native_upscale", scale);
++    });
++    double sharp = std::atof(rex::cvar::GetFlagByName("rrxx_native_sharpness").c_str());
++    cycle("FSR sharpness (stops)",std::to_string(sharp).substr(0,3),[&](int d) {
++      int i = std::clamp(int(std::round(sharp*2)),0,4);
++      set("rrxx_native_sharpness",std::to_string(((i+d+5)%5)*0.5));
++    });
++#ifdef _WIN32
++    if (rex::cvar::GetFlagInfo("rrxx_temporal") &&
++        GetProcAddress(GetModuleHandleW(nullptr),"RRXX_GRAPHICS_TEST_ONLY")) {
++      auto dir = rex::filesystem::GetExecutableFolder().parent_path() / "rrxx-graphics";
++      std::error_code ec;
++      bool installed = std::filesystem::is_regular_file(dir / "manifest.txt",ec);
++      bool has_nr = std::filesystem::is_regular_file(dir / "models/fp16/nvngx_dlssnr.dll",ec) ||
++                    std::filesystem::is_regular_file(dir / "models/nvngx_dlssnr.dll",ec);
++      bool aa = rex::cvar::GetFlagByName("rrxx_temporal") == "dlaa";
++      bool nr = aa && rex::cvar::GetFlagByName("rrxx_dlss5") == "true";
++      cycle("Temporal", nr ? "DLAA + DLSS 5" : aa ? "DLAA" : "Off", [&](int d) {
++        auto next = rrxx_settings::next(nr ? "nr" : aa ? "dlaa" : "off",d,has_nr);
++        if (!installed || scale == "fsr") next = "off";
++        rex::cvar::SetFlagByName("rrxx_dlss5", next == "nr" ? "true" : "false");
++        set("rrxx_temporal", next == "off" ? "off" : "dlaa");
++      });
++      auto addon = GetModuleHandleW(L"rrxx_graphics.addon64");
++      auto status = addon ? reinterpret_cast<const char* (*)()>(
++          GetProcAddress(addon,"RRXXTemporalStatus")) : nullptr;
++      const char* output = !installed ? "Install graphics components in the launcher." :
++          !status ? "Graphics client unavailable. Check setup." :
++          scale == "fsr" ? "FSR disables Temporal. Choose Auto or Bilinear." : status();
++      if (aa || scale == "fsr") {
++        const bool live = std::string_view(output) == (nr ? "DLAA + DLSS 5 active" : "DLAA active");
++        ImGui::TextColored(live ? ImVec4(0.45f,1,0.45f,1) : ImVec4(1,0.82f,0.3f,1),
++                           "%s%s", live ? "LIVE   " : "", output);
++      } else {
++        ImGui::TextDisabled("%s", output);
++      }
++      if (aa && installed && status && scale != "fsr" && rex::cvar::GetFlagInfo("rrxx_nr_strength")) {
++        auto slider = [&](const char* label, const char* key, int limit, bool rebuild = false) {
++          int value = std::atoi(rex::cvar::GetFlagByName(key).c_str());
++          ImGui::PushID(key);
++          ImGui::TextUnformatted(label);
++          ImGui::SameLine(value_x);
++          ImGui::SetNextItemWidth(value_width);
++          // NGX rebuilds a model profile. Commit those sliders once on release.
++          auto* storage = ImGui::GetStateStorage();
++          const auto id = ImGui::GetID("pending");
++          if (rebuild && storage->GetInt(id, -1) >= 0) value = storage->GetInt(id);
++          bool changed = ImGui::SliderInt("##percent", &value, 0, limit, "%d%%", ImGuiSliderFlags_AlwaysClamp);
++          if (changed && !rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++          if (ImGui::IsItemDeactivatedAfterEdit()) {
++            if (rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++            rex::cvar::SaveConfig(config_path_);
++          }
++          if (rebuild) storage->SetInt(id, ImGui::IsItemActive() ? value : -1);
++          ImGui::PopID();
++        };
++        combo("DLAA model preset", "rrxx_nr_preset",
++              {{"Auto",0},{"J",10},{"K",11},{"L",12},{"M",13}});
++        slider("DLAA sharpness", "rrxx_nr_sharpness", 100);
++        if (nr) {
++          ImGui::Separator();
++          ImGui::TextUnformatted("DLSS 5     Release model sliders to apply");
++          combo("Style", "rrxx_nr_style", {{"Standard",0},{"Natural",1},{"Cinematic",2}});
++          slider("Strength", "rrxx_nr_strength", 200);
++          slider("Intensity", "rrxx_nr_intensity", 200, true);
++          slider("Tone", "rrxx_nr_tone", 200, true);
++          slider("Detail", "rrxx_nr_detail", 200, true);
++          slider("Skin detail", "rrxx_nr_skin", 200, true);
++          slider("Colour", "rrxx_nr_colour", 100);
++          checkbox("Skin protection", "rrxx_nr_protect");
++          ImGui::SameLine();
++          ImGui::TextDisabled("Halves changes on skin-like colours");
++          combo("Model resolution", "rrxx_nr_scale",
++                {{"25%",25},{"50%",50},{"67%",67},{"75%",75},{"100%",100}});
++        }
++        if (ImGui::SmallButton(nr ? "Reset DLAA and DLSS 5 defaults" : "Reset DLAA defaults")) {
++          auto reset = [](const char* name) {
++            if (auto* flag = rex::cvar::GetFlagInfo(name))
++              rex::cvar::SetFlagByName(name, flag->default_value);
++          };
++          reset("rrxx_nr_preset");
++          reset("rrxx_nr_sharpness");
++          if (nr)
++            for (auto name : {"rrxx_nr_style","rrxx_nr_strength","rrxx_nr_intensity","rrxx_nr_tone",
++                              "rrxx_nr_detail","rrxx_nr_skin","rrxx_nr_colour","rrxx_nr_protect","rrxx_nr_scale"})
++              reset(name);
++          rex::cvar::SaveConfig(config_path_);
++        }
++        ImGui::Separator();
++      }
++    }
++#endif
++  }
++  if (!native && rex::cvar::GetFlagInfo("present_effect") &&
 +      rex::cvar::GetFlagInfo("present_cas_additional_sharpness")) {
 +    const std::string eff = rex::cvar::GetFlagByName("present_effect");
 +    const double cur = std::atof(rex::cvar::GetFlagByName("present_cas_additional_sharpness").c_str());
@@ -3419,6 +3555,7 @@ index 4ede107..ff21a1b 100644
 +  combo("Texture sharpness", "anisotropic_override",
 +        {{"Off", 0}, {"4x", 3}, {"8x", 4}, {"16x (best)", 5}});
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
++  checkbox("Background blur", "blur");
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
 +  if (rex::cvar::GetFlagInfo("free_camera_screenshots")) {
@@ -3610,7 +3747,7 @@ index 4ede107..ff21a1b 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +622,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +737,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3664,7 +3801,7 @@ index 4ede107..ff21a1b 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +676,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +791,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3677,7 +3814,7 @@ index 4ede107..ff21a1b 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +689,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +804,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3692,7 +3829,7 @@ index 4ede107..ff21a1b 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +753,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +868,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3705,7 +3842,7 @@ index 4ede107..ff21a1b 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +801,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +916,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3721,7 +3858,7 @@ index 4ede107..ff21a1b 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +836,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +951,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3730,7 +3867,7 @@ index 4ede107..ff21a1b 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +897,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +1012,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }

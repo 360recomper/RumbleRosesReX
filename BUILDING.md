@@ -113,7 +113,7 @@ clang++ -std=c++23 -msse4.1 -D_DLL -D_MT -Xclang --dependent-lib=msvcrt -DNOMINM
 
 ## 3. Launcher and package
 
-Run packaging from a Visual Studio x64 developer prompt for its app-local C++ runtime.
+Run packaging from a Visual Studio x64 developer prompt for its app-local C++ runtime. For native graphics testing first follow section 4.
 
 ```bat
 cd launcher
@@ -126,6 +126,36 @@ This creates `dist\RRXX-Recomp-<date>.zip` with both PC executables and shared r
 For native-renderer releases, stage `rrxx_shader_cache.exe` and `XenosRecomp.exe` from
 `..\native\tools\build-shader-tools.bat` in the base build directory. The native build stages `rrxx_prelink.exe`,
 `pipelines_seed.bin` and the DXC DLLs there.
+
+## 4. Optional D3D12 graphics
+
+Use a disposable tree under `out/graphics`. Follow steps 1 and 2 with ReXGlue `c94f5eb` and the full SDK patch, install to `out/graphics/sdk-install`, and use the native checkout below for third-party setup. Keep game data outside distributable packages.
+
+From a developer PowerShell with Clang, Ninja and CMake on PATH, use clean checkouts of [rrxx-native](https://github.com/360recomper/rrxx-native) `ac5495fcc1503d08b31ff09481eed55adf44cbd2` in `native`, [Feeder](https://github.com/jlrouzies-fr/DLSS5-Feeder) `3c09eabcd138a68d144b6cc396a23e6b493eea4d` in `feeder` and [NVIDIA DLSS](https://github.com/NVIDIA/DLSS) `v310.9.16` in `DLSS`, all under `out/graphics`. Apply patches once. Install the SDK headers and x64 import library per Feeder's `external/ngx/README.md`.
+
+```powershell
+$lab = "$PWD/out/graphics"
+$feed = "$lab/feeder"
+git -C "$lab/native" apply --ignore-space-change "$PWD/native-patch/rrxx-sr.patch"
+git -C $feed apply "$PWD/dlss5/feeder-rrxx.patch"
+& "$feed/host/build-host.bat"
+pwsh -NoProfile -File tests/graphics/host-contract.ps1 -FeedRoot $feed
+foreach ($test in 'ON','OFF') {
+  cmake -S . -B "$lab/game-$test" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_PREFIX_PATH=$lab/sdk-install" "-DRRXX_NATIVE_ROOT=$lab/native" "-DRRXX_FEEDER_ROOT=$feed" -DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON -DRRXX_GRAPHICS=ON "-DRRXX_GRAPHICS_TEST_MODES=$test"
+  cmake --build "$lab/game-$test" --target rumble_roses_xx rrxx_graphics
+}
+```
+
+For isolated local testing, `pwsh -NoProfile -File tests/graphics/setup.ps1 -StageTest` creates a fresh test directory with a matching launcher, game and `TEST-ONLY.zip`. Supply your own data in this private copy and follow [setup](dlss5/README-DLSS5.txt). Never ship this fixture. See [qualification](docs/graphics-support.md).
+
+To verify a local release candidate use fresh output paths. The archive pin comes from the launcher build. Without a pin, setup is disabled. Release has no approved modes yet and hides the setup tab. Before any distribution, review the linked SDK terms and bundled notices.
+
+```powershell
+$zip = "$lab/components.zip"
+pwsh -NoProfile -File dlss5/package-dlss5.ps1 -Client "$lab/game-OFF/rrxx_graphics.addon64" -HostExe "$feed/host/dlss5-feed-host64.exe" -Output $zip
+$digest = (Get-FileHash -LiteralPath $zip).Hash
+dotnet publish launcher/RRXXLauncher.csproj -c Release -o launcher/publish "-p:GraphicsPackageSha256=$digest"
+```
 
 ## Files this fork changes relative to upstream
 

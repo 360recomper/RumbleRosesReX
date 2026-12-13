@@ -13,3 +13,9 @@ ReXGlue SDK (+ Xenia notice) `ReXGlue-SDK-LICENSE.txt`; AMD FidelityFX (MIT); De
 fmt, spdlog, tomlplusplus, CLI11, inja, utfcpp, xxHash, simde, o1heap, aes_128, Catch2 (tests only), glslang, SPIRV-Headers/Tools,
 Vulkan-Headers/Loader, VulkanMemoryAllocator, MoltenVK (macOS only), Tracy (dev builds only, not shipped).
 Not found as separate licence files in the SDK checkout (check upstream before release): libmspack (LGPL), crypto, disasm, disruptorplus, dxbc, dxc, pe, renderdoc, stb, tiny-aes-c.
+
+## Optional native graphics
+
+The optional client uses Patrick Mours’ ReShade API headers under MIT. The modified DLSS5-Feeder 1.19.0 host is based on Jean-Laurent ROUZIES’ MIT work. The optional archive includes the Feeder and ReShade notices. This software contains source code provided by NVIDIA Corporation. See the NVIDIA RTX SDKs license supplied with the SDK.
+
+Setup retrieves pinned ReShade 6.8.0 Addon, Feeder shaders, LumeniteFX, OptiScaler-NR 0.8.92 and DLSS 310.9.16. Their respective licenses apply. Users supply their own neural runtime.
