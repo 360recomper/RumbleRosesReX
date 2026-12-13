@@ -1,9 +1,11 @@
 #include "bootstrap.h"
 #include "qualified.h"
 #include <cassert>
+#include <cstdlib>
 using namespace rrxx::graphics;
 int main() {
     static_assert(!allowClient);
+    beforeOverlay(2560,1440,[]() -> bool { std::abort(); });
     uint32_t mode = 99;
     bool nr = true;
     for (Request next : {Request{}, Request{Mode::Dlaa,false}, Request{Mode::Dlaa,true}, Request{}}) {
@@ -16,6 +18,8 @@ int main() {
     assert(!startClient(L"missing", {Mode::Dlaa,true}, true));
     PresentInfoV1 p{1,2560,1440,2560,1440,0};
     assert(eligible(p,2560,1440,0));
+    assert(!eligible(p,1280,720,0));
+    assert(!eligible(p,2560,1440,2));
     assert(!eligible(p,2560,1440,1));
     p.width = 1280;
     assert(!eligible(p,2560,1440,0));

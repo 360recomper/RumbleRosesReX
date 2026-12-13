@@ -40,6 +40,7 @@ REXCVAR_DECLARE(std::string, gpu_backend);
 REXCVAR_DECLARE(bool, pause_on_focus_loss);
 #ifdef RRXX_GRAPHICS
 #include "graphics/bootstrap.h"
+#include "gpu/frame.h"
 REXCVAR_DECLARE(std::string, rrxx_temporal);
 REXCVAR_DECLARE(bool, rrxx_dlss5);
 #endif
@@ -232,6 +233,15 @@ class RumbleRosesXxApp : public rex::ReXApp {
           drawer->ClearCapture();
         return;
       }
+#ifdef RRXX_GRAPHICS
+      rrxx::graphics::beforeOverlay(w, h, [] {
+        // Submit the scene without waiting. The overlay's fenced submit covers both lists.
+        const auto splits = bd::gpu::SvrListSplits();
+        bd::gpu::SvrSplitListIfDueLocked(bd::gpu::state(), 1);
+        return bd::gpu::SvrListSplits() != splits;
+      });
+      cmd = bd::gpu::state().command_list;
+#endif
       if (!drawer || drawer->NeedsDirectDraw() || !drawer->ReplayLatest(cmd, fb, w, h)) {
         app_context().CallInUIThreadSynchronous([this, cmd, fb, w, h] {
           bd::gpu::ReblueUIDrawContext ctx(w, h, cmd, fb);

@@ -235,7 +235,26 @@ static std::atomic<const char*> state{"Stock"};
 extern "C" __declspec(dllexport) const char* RRXXTemporalStatus() {
     return state.load();
 }
-static std::mutex mutex;
+// render_effects synchronously calls onEffects on this thread.
+static std::recursive_mutex mutex;
+extern "C" __declspec(dllexport) void RRXXBeforeOverlay(uint64_t frame, bool submitted) {
+    std::lock_guard lock(mutex);
+    if (frame <= last) return;
+    if (submitted && active) {
+        auto dev = active->get_device();
+        auto back = active->get_current_back_buffer();
+        resource_view view{};
+        if (dev->create_resource_view(back,U::render_target,
+                {format::b8g8r8a8_unorm,0,1,0,1},&view)) {
+            auto queue = active->get_command_queue();
+            active->render_effects(queue->get_immediate_command_list(),view,{});
+            queue->flush_immediate_command_list();
+            dev->destroy_resource_view(view);
+        }
+    }
+    // Never feed the late, UI-bearing image, even if the scene split or effects failed.
+    last = frame;
+}
 static fs::path sessionPath() {
     HMODULE self{};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -258,17 +277,21 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     auto desc = dev->get_resource_desc(back);
     uint32_t mode{};
     bool nr{};
-    if (!read || !settings || !read(&p) || !settings(1,&mode,&nr) || p.frame <= last ||
+    if (!read || !settings || !read(&p) || !settings(1,&mode,&nr) ||
         desc.texture.format != format::b8g8r8a8_unorm) return;
-    const bool fits = eligible(p,desc.texture.width,desc.texture.height,last);
-    if (!active && !fits) {
-        state = mode ? "Match render size to output for DLAA." : "Stock";
-        return;
+    // A dialog can already be open when a resized runtime first presents.
+    const bool fits = eligible(p,desc.texture.width,desc.texture.height,0);
+    if (!active) {
+        if (!fits) {
+            state = mode ? "Match render size to output for DLAA." : "Stock";
+            return;
+        }
+        reshade::log::message(reshade::log::level::info,"RRXX native D3D12 frame eligible");
+        active = rt;
     }
+    if (p.frame <= last) return;
     const bool changed = live.select({Mode(mode),nr});
     last = p.frame;
-    if (!active) reshade::log::message(reshade::log::level::info,"RRXX native D3D12 frame eligible");
-    active = rt;
     // Retire before checking guides. Off and a switch to FSR must also stop the helper.
     if (current && (changed || current->stop || current->failed || !fits ||
                     current->w != p.width || current->h != p.height)) {

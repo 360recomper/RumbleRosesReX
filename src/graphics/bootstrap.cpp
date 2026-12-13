@@ -11,6 +11,21 @@ static PresentInfoV1 info{};
 static Request settings;
 static bool loadedClient{};
 
+void beforeOverlay(uint32_t width, uint32_t height, bool (*submitScene)()) {
+    if (!loadedClient) return;
+    uint64_t frame;
+    {
+        std::lock_guard guard(mutex);
+        static uint64_t lastOverlay{};
+        if (settings.mode == Mode::Off || !eligible(info,width,height,lastOverlay)) return;
+        lastOverlay = frame = info.frame;
+    }
+    auto addon = GetModuleHandleW(L"rrxx_graphics.addon64");
+    auto render = addon ? reinterpret_cast<void(*)(uint64_t,bool)>(
+        GetProcAddress(addon,"RRXXBeforeOverlay")) : nullptr;
+    if (render) render(frame,submitScene());
+}
+
 void updateRequest(Request request) {
     std::lock_guard guard(mutex);
     settings = request;
