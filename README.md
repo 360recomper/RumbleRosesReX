@@ -57,13 +57,18 @@ Open **Cheats** in launcher Settings or press **F4** in game. Changes save immed
 |---|---|
 | Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
 | Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
-| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape. |
+| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape unless your opponent enables Prevent submission escape. |
 | Humiliation gain | **Off** keeps normal gain. **x2** and **x4** multiply only the amount added to the opponent’s H-gauge. **Max** fills it on the first move that raises it. |
 | Prevent humiliation | Keeps your H-gauge empty, even against Max. With both teams protected, neither can win a Pure Humiliation Match. |
+| Prevent KO | Prevents a knockout without restoring health. If both teams use it, neither can win by KO. |
 | Prevent pinfall | Lets the referee count one and two, then kicks out if the pin would win. You can still escape earlier. |
 | Prevent submission | Escapes when the timer runs out. Infinite submission endurance keeps it from reaching that point. |
 | Instant pin escape | Kicks out at the first opportunity, before Prevent pinfall takes effect. |
 | Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
+| Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
+| Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
+| Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
 
 If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
 

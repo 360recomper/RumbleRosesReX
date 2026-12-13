@@ -3010,7 +3010,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..f2ad5c9b 100644
+index 4ede1074..1dedb32d 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3089,7 +3089,7 @@ index 4ede1074..f2ad5c9b 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,315 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,320 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3284,10 +3284,15 @@ index 4ede1074..f2ad5c9b 100644
 +      combo("Humiliation gain", (std::string(prefix) + "humiliation_gain").c_str(),
 +            {{"Off", 0}, {"x2", 1}, {"x4", 2}, {"Max", 3}});
 +      option("Prevent humiliation", "prevent_humiliation");
++      option("Prevent KO", "prevent_ko");
 +      option("Prevent pinfall", "prevent_pinfall");
 +      option("Prevent submission", "prevent_submission");
 +      option("Instant pin escape", "instant_pin_escape");
 +      option("Instant submission escape", "instant_submission_escape");
++      option("Auto reversal", "auto_reversal");
++      option("Prevent reversals", "prevent_reversals");
++      option("Prevent pin escape", "prevent_pin_escape");
++      option("Prevent submission escape", "prevent_submission_escape");
 +      ImGui::TreePop();
 +    };
 +    draw_team("Player 1", "p1_");
@@ -3406,7 +3411,7 @@ index 4ede1074..f2ad5c9b 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +557,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +562,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3427,7 +3432,7 @@ index 4ede1074..f2ad5c9b 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +655,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +660,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

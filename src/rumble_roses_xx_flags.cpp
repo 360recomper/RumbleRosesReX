@@ -110,6 +110,41 @@ REXCVAR_DEFINE_BOOL(p2_instant_pin_escape, false, "Game",
                     "Player 2 team: kick out at the first eligible pin check.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_prevent_ko, false, "Game",
+                    "Player 1 team: prevent defeat by knockout without restoring health.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_ko, false, "Game",
+                    "Player 2 team: prevent defeat by knockout without restoring health.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_auto_reversal, false, "Game",
+                    "Player 1 team: automatically reverse eligible attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_auto_reversal, false, "Game",
+                    "Player 2 team: automatically reverse eligible attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_reversals, false, "Game",
+                    "Player 1 team: stop opponents reversing your attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_reversals, false, "Game",
+                    "Player 2 team: stop opponents reversing your attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_pin_escape, false, "Game",
+                    "Player 1 team: stop opponents kicking out of your pins.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_pin_escape, false, "Game",
+                    "Player 2 team: stop opponents kicking out of your pins.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_submission_escape, false, "Game",
+                    "Player 1 team: stop opponents struggling out of your submissions.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_submission_escape, false, "Game",
+                    "Player 2 team: stop opponents struggling out of your submissions.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(debug_event_menu, false, "Debug",
                     "Experimental. Open the leftover developer event menu instead of\n"
                     "playing a story cutscene (Play Event Movie / Edit Event Cast & Stage)")

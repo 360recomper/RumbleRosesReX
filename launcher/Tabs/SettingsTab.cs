@@ -143,10 +143,15 @@ public class SettingsTab : ILauncherTab
             };
 
             AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation");
+            AddCheat(team, prefix + "prevent_ko", "Prevent KO");
             AddCheat(team, prefix + "prevent_pinfall", "Prevent pinfall");
             AddCheat(team, prefix + "prevent_submission", "Prevent submission");
             AddCheat(team, prefix + "instant_pin_escape", "Instant pin escape");
             AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
+            AddCheat(team, prefix + "auto_reversal", "Auto reversal");
+            AddCheat(team, prefix + "prevent_reversals", "Prevent reversals");
+            AddCheat(team, prefix + "prevent_pin_escape", "Prevent pin escape");
+            AddCheat(team, prefix + "prevent_submission_escape", "Prevent submission escape");
         }
         AddTeam("Player 1", "p1_");
         AddTeam("Player 2", "p2_");

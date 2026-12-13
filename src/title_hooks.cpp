@@ -1973,7 +1973,13 @@ void RRXX_PinRefLog(PPCRegister& r6, PPCRegister& r29, PPCRegister& r31) {
               g_kickout_latched);
 }
 
-void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r31) {
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned);
+
+void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r11, PPCRegister& r31) {
+  if (RRXX_PreventPinEscape(r11, r7)) {
+    r6.u64 = 0;
+    return;
+  }
   const int32_t window = REXCVAR_GET(pin_kickout_latch_ms);
   if (window <= 0) {
     return;
@@ -2421,6 +2427,16 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 // infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
 // partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
 REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, p1_prevent_ko);
+REXCVAR_DECLARE(bool, p2_prevent_ko);
+REXCVAR_DECLARE(bool, p1_auto_reversal);
+REXCVAR_DECLARE(bool, p2_auto_reversal);
+REXCVAR_DECLARE(bool, p1_prevent_reversals);
+REXCVAR_DECLARE(bool, p2_prevent_reversals);
+REXCVAR_DECLARE(bool, p1_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p2_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p1_prevent_submission_escape);
+REXCVAR_DECLARE(bool, p2_prevent_submission_escape);
 REXCVAR_DECLARE(bool, p1_prevent_pinfall);
 REXCVAR_DECLARE(bool, p2_prevent_pinfall);
 REXCVAR_DECLARE(bool, p1_prevent_submission);
@@ -2581,6 +2597,55 @@ void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, 
   } else if (gain[source] == 1 || gain[source] == 2) {
     const double factor = gain[source] == 1 ? 2.0 : 4.0;
     f0.f64 = std::min(f13.f64, f12.f64 + (f0.f64 - f12.f64) * factor);
+  }
+}
+
+bool RRXX_PreventKO(PPCRegister& r3) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_ko), REXCVAR_GET(p2_prevent_ko)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && prevent[side];
+}
+
+void RRXX_Reversal(PPCRegister& r3, PPCRegister& r30, PPCRegister& r29) {
+  const bool automatic[] = {REXCVAR_GET(p1_auto_reversal), REXCVAR_GET(p2_auto_reversal)};
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_reversals), REXCVAR_GET(p2_prevent_reversals)};
+  if (!(automatic[0] || automatic[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int defender = CheatSide(r30.u32);
+  const int attacker = CheatSide(r29.u32);
+  if (defender < 0 || attacker < 0 || defender == attacker) {
+    return;
+  }
+  // Keep the game's eligibility flag, bypass only the input timing and type.
+  if (automatic[defender] && (GuestU32(r30.u32 + 408) & 0x400)) {
+    r3.u64 = 1;
+  } else if (prevent[attacker]) {
+    r3.u64 = 0;
+  }
+}
+
+// Both the referee's button check and the separate kick-out meter can end a pin.
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_pin_escape), REXCVAR_GET(p2_prevent_pin_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(pinner.u32);
+  return side >= 0 && prevent[side] && CheatSide(pinned.u32) == 1 - side;
+}
+
+void RRXX_PreventSubmissionEscape(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission_escape), REXCVAR_GET(p2_prevent_submission_escape)};
+  if (!r3.u32 || !(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int side = CheatSide(r28.u32);
+  if (side >= 0 && prevent[side] && CheatSide(GuestU32(r28.u32 + 76)) == 1 - side) {
+    r3.u64 = 0;  // Ignore the defender's press, leaving the timer and attacker release intact.
   }
 }
 
