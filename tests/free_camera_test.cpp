@@ -7,8 +7,8 @@ using namespace rrxx::freecam;
 
 void TestStepping() {
   Controls c;
-  const Pad step{.up = true};
-  c.Poll({.back = true, .up = true}, 0);
+  const Pad step{.down = true};
+  c.Poll({.back = true, .down = true}, 0);
   c.Poll(step, 100);
   assert(c.Frozen() && !c.AllowTick());
   c.Poll({}, 200);
@@ -27,7 +27,7 @@ void TestStepping() {
   c.Poll(step, 5060);
   c.Poll({}, 5070);
   assert(c.AllowTick() && !c.AllowTick());
-  c.Poll({.back = true, .up = true}, 5100);
+  c.Poll({.back = true, .down = true}, 5100);
   c.Poll({}, 5200);
   assert(c.AllowTick() && c.AllowTick() && !c.Frozen());
   c.Poll({.back = true}, 5300);
@@ -140,7 +140,7 @@ void TestOrbit() {
   auto zoom = run({.y = true});
   assert(Near(zoom.verticalFovDeg, 58.5f) && zoom.eye == side.eye);
   assert(Encode(run({.b = true, .y = true})) == Encode(zoom));
-  auto detached = run({.down = true});
+  auto detached = run({.up = true});
   assert(Encode(detached) == Encode(zoom) && !s.WantsTargets() && s.Frozen());
   (*t[3])[0] += 5;
   assert(Encode(run({})) == Encode(zoom));
@@ -175,7 +175,7 @@ void TestOwnership() {
   assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
   view = stock;
   assert(s.OverrideView(view, .05f, 1) && Near(view.eye[2], -.05f));
-  s.Poll({.up = true}, 8);
+  s.Poll({.down = true}, 8);
   assert(s.AllowTick());
   s.Poll(toggle, 9);
   assert(!s.Active() && !s.AllowTick());
@@ -260,7 +260,7 @@ void TestFocusChange() {
       }
       const auto eye = view.eye;
       if (active) assert(eye != stock.eye);
-      s.Poll({.back = true, .up = true, .lx = 1}, 4);
+      s.Poll({.back = true, .down = true, .lx = 1}, 4);
       s.SuspendInput();
       s.Poll({}, 5);
       s.Poll(toggle, 6);
@@ -269,7 +269,7 @@ void TestFocusChange() {
       view = stock;
       assert(s.OverrideView(view, .05f, 1) == active && view.eye == eye);
       s.SetInputAvailable(true);
-      s.Poll({.back = true, .up = true}, 1000);
+      s.Poll({.back = true, .down = true}, 1000);
       s.Poll({}, 1001);
       assert(s.Active() == active && s.Frozen() == frozen);
       assert(s.AllowTick() == !frozen);

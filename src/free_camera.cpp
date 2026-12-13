@@ -33,7 +33,7 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
   if (active_) {
     if (pad.x && !previous_.x) reset_ = true;
     if (pad.a && !previous_.a) photo_ = true;
-    if (pad.down && !previous_.down) detach_ = true;
+    if (pad.up && !previous_.up) detach_ = true;
     if (pad.left != pad.right) {
       if (pad.left && !previous_.left) cycle_ = -1;
       if (pad.right && !previous_.right) cycle_ = 1;
@@ -43,11 +43,11 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
     cycle_ = 0;
   }
 
-  if (!pad.up || !frozen_) {
+  if (!pad.down || !frozen_) {
     repeatAt_ = 0;
-  } else if (!previous_.up || (repeatAt_ && nowMs >= repeatAt_)) {
+  } else if (!previous_.down || (repeatAt_ && nowMs >= repeatAt_)) {
     step_ = true;
-    repeatAt_ = nowMs + (previous_.up ? 100 : 350);
+    repeatAt_ = nowMs + (previous_.down ? 100 : 350);
   }
   previous_ = pad;
 }

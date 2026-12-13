@@ -53,10 +53,10 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | LT / RT | Lower / raise the camera or orbit center |
 | LB / RB | Hold for slow / fast movement |
 | D-pad Left / Right | Orbit the previous / next wrestler |
-| D-pad Up | While frozen, tap to advance one game tick or hold to repeat |
-| D-pad Down | Leave orbit and keep the current view |
+| D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
+| D-pad Up | Leave orbit and keep the current view |
 
-A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Down to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
+A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
 Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
 
