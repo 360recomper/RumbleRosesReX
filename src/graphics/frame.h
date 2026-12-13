@@ -6,8 +6,10 @@ namespace rrxx::graphics {
 struct Warmup {
     unsigned fast{};
     bool sample(int64_t ms) {
-        if (fast < 3) fast = ms <= 12 ? fast+1 : 0;
-        return fast == 3;
+        // First evaluations can be fast for a short burst while the host is still starting.
+        constexpr unsigned stable = 30;
+        if (fast < stable) fast = ms <= 12 ? fast+1 : 0;
+        return fast == stable;
     }
 };
 struct Timeline {

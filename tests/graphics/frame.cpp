@@ -1,9 +1,15 @@
 #include "frame.h"
 #include <cassert>
+#include <cstdlib>
 using namespace rrxx::graphics;
 int main() {
+    _set_abort_behavior(0,_WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    _set_error_mode(_OUT_TO_STDERR);
     Warmup warm;
     for (int ms : {2200, 61, 38, 28, 13, 8, 9}) assert(!warm.sample(ms));
+    for (int i=0; i<10; ++i) if (warm.sample(10)) return 1;
+    assert(!warm.sample(13));
+    for (int i=0; i<29; ++i) assert(!warm.sample(10));
     assert(warm.sample(10));
     assert(warm.sample(24)); // timeouts now count towards the failure budget
     Timeline t;

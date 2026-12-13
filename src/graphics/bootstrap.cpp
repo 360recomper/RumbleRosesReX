@@ -1,4 +1,5 @@
 #include "bootstrap.h"
+#include "qualified.h"
 #include <windows.h>
 #include <fstream>
 #include <mutex>
@@ -9,7 +10,47 @@ static std::mutex mutex;
 static PresentInfoV1 info{};
 static Request settings;
 
+#ifdef RRXX_GRAPHICS_TEST_MODES
+// One renderer thread. A mapped file survives the game's hard exit without per-frame I/O.
+struct Capture {
+    int64_t count, hz, pid;
+    struct { int64_t tick, output; } frames[16384];
+};
+static Capture* capture;
+static Capture* openCapture() {
+    wchar_t enabled[2]{};
+    if (GetEnvironmentVariableW(L"RRXX_TIMING",enabled,2)!=1 || enabled[0]!=L'1') return nullptr;
+    HANDLE file = CreateFileW(L"rrxx-intervals.bin",GENERIC_READ|GENERIC_WRITE,0,nullptr,
+                              CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (file==INVALID_HANDLE_VALUE) return nullptr;
+    HANDLE map = CreateFileMappingW(file,nullptr,PAGE_READWRITE,0,sizeof(Capture),nullptr);
+    CloseHandle(file);
+    if (!map) return nullptr;
+    auto data = static_cast<Capture*>(MapViewOfFile(map,FILE_MAP_WRITE,0,0,0));
+    CloseHandle(map);
+    if (data) {
+        LARGE_INTEGER hz;
+        QueryPerformanceFrequency(&hz);
+        data->hz = hz.QuadPart;
+        data->pid = GetCurrentProcessId();
+    }
+    return data;
+}
+extern "C" __declspec(dllexport) void RRXXRecordOutput(uint64_t frame, bool nr) {
+    if (capture && frame && frame <= std::size(capture->frames))
+        capture->frames[frame-1].output = nr ? 2 : 1;
+}
+#endif
+
 extern "C" void RRXXRecordPresent(unsigned w, unsigned h, unsigned fw, unsigned fh, bool fsr) {
+#ifdef RRXX_GRAPHICS_TEST_MODES
+    static const auto data = capture = openCapture();
+    if (data && data->count < std::size(data->frames)) {
+        LARGE_INTEGER tick;
+        QueryPerformanceCounter(&tick);
+        data->frames[data->count++].tick = tick.QuadPart;
+    }
+#endif
     if (settings.mode == Mode::Off) return;
     std::lock_guard guard(mutex);
     info = {info.frame + 1, w,h,fw,fh,fsr};
@@ -33,7 +74,7 @@ extern "C" __declspec(dllexport) const char RRXX_GRAPHICS_TEST_ONLY[] = "test";
 #endif
 
 bool startClient(const fs::path& root, Request request, bool native) noexcept try {
-    if (!native || request.mode == Mode::Off || !root.is_absolute()) return false;
+    if (!allowClient || !native || request.mode == Mode::Off || !root.is_absolute()) return false;
     auto game = root.parent_path() / "game";
     for (auto name : {"ReShade.ini","ReShade64.dll","dxgi.dll","d3d12.dll"})
         if (fs::exists(game / name)) return false;

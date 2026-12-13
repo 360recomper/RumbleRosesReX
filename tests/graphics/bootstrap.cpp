@@ -1,7 +1,10 @@
 #include "bootstrap.h"
+#include "qualified.h"
 #include <cassert>
 using namespace rrxx::graphics;
 int main() {
+    static_assert(!allowClient);
+    assert(!qualified({0x10de,0x2684,true},{Mode::Dlaa,Model::Fp16,"FP16"},2560,1440));
     assert(!startClient(L"missing", {}, true));
     assert(!startClient(L"missing", {Mode::Dlaa,false}, false));
     assert(!startClient(L"missing", {Mode::Dlaa,true}, true));

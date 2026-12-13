@@ -215,6 +215,11 @@ struct Session {
         f.list->copy_resource(tex(FEED_OUTPUT),f.color);
         f.list->barrier(f.color,U::copy_dest,U::render_target);
         delivered = t.delivered;
+#ifdef RRXX_GRAPHICS_TEST_MODES
+        static auto record = reinterpret_cast<void(*)(uint64_t,bool)>(
+            GetProcAddress(GetModuleHandleW(nullptr),"RRXXRecordOutput"));
+        if (record && !transport) record(f.serial,neural);
+#endif
     }
 };
 
