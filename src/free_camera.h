@@ -16,7 +16,7 @@ class Controls {
   void Poll(const Pad& pad, uint64_t nowMs);
   bool Active() const { return active_; }
   bool Frozen() const { return frozen_; }
-  bool Hidden() const { return hidden_; }
+  bool Hidden() const { return active_ ? cameraHudHidden_ : gameplayHudHidden_; }
   bool TakeReset();
   bool TakeDetach();
   bool TakePhoto();
@@ -27,7 +27,7 @@ class Controls {
 
  private:
   bool active_{}, frozen_{}, reset_{}, detach_{}, step_{};
-  bool hidden_{}, photo_{}, back_{};
+  bool gameplayHudHidden_{}, cameraHudHidden_{}, photo_{}, back_{};
   int cycle_{};
   Pad previous_{};
   uint64_t repeatAt_{};

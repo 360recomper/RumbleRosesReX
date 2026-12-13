@@ -15,13 +15,18 @@ void Controls::CancelInput() {
 }
 
 void Controls::Clear() {
-  active_ = frozen_ = hidden_ = false;
+  active_ = frozen_ = gameplayHudHidden_ = false;
   CancelInput();
 }
 
 void Controls::Poll(const Pad& pad, uint64_t nowMs) {
-  if (pad.r3 && !previous_.r3) active_ = !active_;
-  if (pad.l3 && !previous_.l3) hidden_ = !hidden_;
+  if (pad.r3 && !previous_.r3) {
+    active_ = !active_;
+    if (active_) cameraHudHidden_ = true;
+  } else if (pad.l3 && !previous_.l3) {
+    bool& hidden = active_ ? cameraHudHidden_ : gameplayHudHidden_;
+    hidden = !hidden;
+  }
 
   // Wait for release so Back + Start still belongs to quick settings.
   if (pad.back && !previous_.back) back_ = true;

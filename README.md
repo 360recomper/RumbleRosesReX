@@ -44,7 +44,7 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 |---|---|
 | R3 | Toggle camera control without changing freeze |
 | Back | Freeze or resume gameplay, with either camera |
-| L3 | Hide or show the HUD |
+| L3 | Toggle the HUD in the current camera mode |
 | A | Save a HUD-free photo to Game Snapshot, even while frozen |
 | Y / B | Hold to zoom in / out by changing the field of view |
 | X | Reset to the game's current shot and return to free flight |
@@ -55,6 +55,8 @@ Click **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Left / Right | Orbit the previous / next wrestler |
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
+
+Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering. Saved photos always exclude the HUD.
 
 A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
