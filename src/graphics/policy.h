@@ -1,0 +1,17 @@
+#pragma once
+#include <filesystem>
+#include <string>
+#include <cstdint>
+
+namespace rrxx::graphics {
+enum class Mode : uint32_t { Off, Dlaa };
+enum class Model { None, Fp16, Signed };
+struct Request { Mode mode{}; bool nr{}; };
+struct Adapter { uint32_t vendor, device; bool capable; };
+struct Inventory { bool base{}, fp16{}, signedModel{}; };
+struct Choice { Mode mode; Model model; const char* reason; };
+Choice resolve(Request, Adapter, Inventory);
+Inventory inspect(const std::filesystem::path& root);
+std::string digest(const std::filesystem::path& path);
+inline constexpr auto fp16Hash = "CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED";
+}
