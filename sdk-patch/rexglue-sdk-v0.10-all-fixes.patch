@@ -3010,7 +3010,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..e6fcf0d9 100644
+index 4ede1074..fb263997 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3089,7 +3089,7 @@ index 4ede1074..e6fcf0d9 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,314 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,312 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3164,7 +3164,7 @@ index 4ede1074..e6fcf0d9 100644
 +  };
 +  auto checkbox = [&](const char* label, const char* name) {
 +    if (!rex::cvar::GetFlagInfo(name))
-+      return false;
++      return;
 +    bool v = rex::string::from_string<bool>(rex::cvar::GetFlagByName(name), false);
 +    ImGui::PushID(name);
 +    ImGui::TextUnformatted(label);
@@ -3174,7 +3174,6 @@ index 4ede1074..e6fcf0d9 100644
 +      set(name, v ? "true" : "false");
 +    restart_note(name);
 +    ImGui::PopID();
-+    return v;
 +  };
 +
 +  ImGui::TextColored(imgui_drawer()->style().settings.warning, "Quick settings");
@@ -3277,16 +3276,15 @@ index 4ede1074..e6fcf0d9 100644
 +      if (!ImGui::TreeNode(title))
 +        return;
 +      auto option = [&](const char* label, const char* suffix) {
-+        return checkbox(label, (std::string(prefix) + suffix).c_str());
++        checkbox(label, (std::string(prefix) + suffix).c_str());
 +      };
-+      if (option("Infinite health", "infinite_health"))
-+        ImGui::TextWrapped("If both teams have infinite health, neither can win by knockout in Street Fight.");
++      option("Infinite health", "infinite_health");
 +      option("Infinite finishing moves", "infinite_finishing_moves");
-+      if (option("Prevent humiliation", "prevent_humiliation"))
-+        ImGui::TextWrapped("If both teams prevent humiliation, neither can win a Pure Humiliation Match.");
++      option("Prevent humiliation", "prevent_humiliation");
 +      option("Instant humiliation", "instant_humiliation");
 +      option("Infinite submission endurance", "infinite_submission_endurance");
 +      option("Instant submission escape", "instant_submission_escape");
++      option("Instant pin escape", "instant_pin_escape");
 +      ImGui::TreePop();
 +    };
 +    draw_team("Player 1", "p1_");
@@ -3405,7 +3403,7 @@ index 4ede1074..e6fcf0d9 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +556,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +554,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3426,7 +3424,7 @@ index 4ede1074..e6fcf0d9 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +654,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +652,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

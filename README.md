@@ -61,6 +61,7 @@ Open **Cheats** in launcher Settings or press **F4** in game. Changes save immed
 | Instant humiliation | Fills the opponent’s H-gauge on the first move that would raise it. |
 | Infinite submission endurance | Stops the submission timer from running out. Mash buttons to escape as usual. |
 | Instant submission escape | Escapes at the first hold check, with the normal release animation. |
+| Instant pin escape | Kicks out automatically as soon as the game allows it. |
 
 If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
 

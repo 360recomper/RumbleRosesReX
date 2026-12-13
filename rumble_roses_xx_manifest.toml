@@ -585,6 +585,13 @@ address = 0x821ABA40  # loc_821ABA40: lwz r10,64(r31) (r31 referee, r29 wrestler
 name = "RRXX_PinRefLog"
 registers = ["r6", "r29", "r31"]
 
+# After the referee's pin eligibility checks, r7 is the pinned wrestler.
+[[entrypoint.midasm_hook]]
+address = 0x821ABA64  # lwz r6,608(r7)
+name = "RRXX_InstantPinEscape"
+registers = ["r7"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
 [[entrypoint.midasm_hook]]
 address = 0x821ABA68  # cmplwi cr6,r6,0 after lwz r6,608(r7) (r7 pinned wrestler, r11 table entry)
 name = "RRXX_PinKickoutLatch"

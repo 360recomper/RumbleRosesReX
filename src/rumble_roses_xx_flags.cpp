@@ -87,6 +87,13 @@ REXCVAR_DEFINE_BOOL(p2_instant_humiliation, false, "Game",
                     "Player 2 team: fill the opposing H-gauge on the first positive gain.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_instant_pin_escape, false, "Game",
+                    "Player 1 team: kick out at the first eligible pin check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_instant_pin_escape, false, "Game",
+                    "Player 2 team: kick out at the first eligible pin check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(debug_event_menu, false, "Debug",
                     "Experimental. Open the leftover developer event menu instead of\n"
                     "playing a story cutscene (Play Event Movie / Edit Event Cast & Stage)")

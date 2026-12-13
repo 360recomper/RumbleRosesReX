@@ -104,17 +104,12 @@ public class SettingsTab : ILauncherTab
             return rows;
         }
 
-        void AddCheat(Control parent, string key, string label, string? note = null)
+        void AddCheat(Control parent, string key, string label)
         {
             var check = new DarkCheck { Text = label, AutoSize = true };
             cheats.Add(key, check);
             parent.Controls.Add(check);
             check.CheckedChanged += (_, _) => { if (!loading) SaveCheat(key, check); };
-            if (note == null) return;
-            var hint = Ui.Text(note, w: 540);
-            hint.Visible = false;
-            check.CheckedChanged += (_, _) => hint.Visible = check.Checked;
-            parent.Controls.Add(hint);
         }
 
         var group = AddGroup(col, "Cheats");
@@ -124,14 +119,13 @@ public class SettingsTab : ILauncherTab
         void AddTeam(string title, string prefix)
         {
             var team = AddGroup(group, title);
-            AddCheat(team, prefix + "infinite_health", "Infinite health",
-                "If both teams have infinite health, neither can win by knockout in Street Fight.");
+            AddCheat(team, prefix + "infinite_health", "Infinite health");
             AddCheat(team, prefix + "infinite_finishing_moves", "Infinite finishing moves");
-            AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation",
-                "If both teams prevent humiliation, neither can win a Pure Humiliation Match.");
+            AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation");
             AddCheat(team, prefix + "instant_humiliation", "Instant humiliation");
             AddCheat(team, prefix + "infinite_submission_endurance", "Infinite submission endurance");
             AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
+            AddCheat(team, prefix + "instant_pin_escape", "Instant pin escape");
         }
         AddTeam("Player 1", "p1_");
         AddTeam("Player 2", "p2_");
