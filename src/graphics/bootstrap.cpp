@@ -83,7 +83,12 @@ bool startClient(const fs::path& root, Request request, bool native) noexcept tr
     // Hold until process exit so setup cannot change files during host startup.
     auto lock = CreateFileW((root/".lock").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
     if (lock == INVALID_HANDLE_VALUE) return false;
-    if (!inspect(root).base) { CloseHandle(lock); return false; }
+    std::string expected;
+    std::ifstream(root/"game.sha256") >> expected;
+    if (expected.size()!=64 || expected!=digest(game/"rumble_roses_xx.exe") || !inspect(root).base) {
+        CloseHandle(lock);
+        return false;
+    }
     auto src = root / "client";
     auto session = root / "sessions" / (std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
     fs::create_directories(session);

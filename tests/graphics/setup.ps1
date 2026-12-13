@@ -1,4 +1,5 @@
-param($LocalFiles="$PWD/out/discovery/packages", $Model="$PWD/out/dlss-probe/dx-bridge/game/host64/nvngx_dlssnr.dll")
+param($LocalFiles="$PWD/out/discovery/packages", $Model="$PWD/out/dlss-probe/dx-bridge/game/host64/nvngx_dlssnr.dll",
+      [switch]$StageTest)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $PWD "out/graphics/check-$([guid]::NewGuid())"
 $dest = "$root/rrxx-graphics"
@@ -6,8 +7,29 @@ New-Item -ItemType Directory "$root/pkg" -Force | Out-Null
 Copy-Item dlss5/templates/ReShade*.ini "$root/pkg"
 'client-test' | Set-Content "$root/pkg/rrxx_graphics.addon64"
 'host-test' | Set-Content "$root/pkg/dlss5-feed-host64.exe"
+New-Item -ItemType Directory "$root/game" | Out-Null
+'game-test' | Set-Content "$root/game/rumble_roses_xx.exe"
+if ($StageTest) {
+  $build="$PWD/out/graphics/game-ON"
+  if (!(Select-String -Quiet -LiteralPath "$build/CMakeCache.txt" -Pattern '^RRXX_GRAPHICS_TEST_MODES:BOOL=ON$')) {
+    throw 'Expected isolated graphics test build'
+  }
+  Copy-Item "$build/rumble_roses_xx.exe","$build/*.dll" "$root/game" -Force
+  Copy-Item "$build/rrxx_graphics.addon64","$PWD/out/graphics/feeder/host/dlss5-feed-host64.exe" "$root/pkg" -Force
+}
+$manifest=@{schema=1;protocol='5252000B';game=(Get-FileHash "$root/game/rumble_roses_xx.exe").Hash;files=@{}}
+foreach($f in Get-ChildItem "$root/pkg" -File){$manifest.files[$f.Name]=(Get-FileHash $f.FullName).Hash}
+$manifest|ConvertTo-Json|Set-Content "$root/pkg/manifest.json"
 Compress-Archive "$root/pkg/*" "$root/check.zip"
 $hash = (Get-FileHash "$root/check.zip").Hash
+if ($StageTest) {
+  dotnet publish launcher/RRXXLauncher.csproj -c Release -o "$root/test-launcher" "-p:GraphicsPackageSha256=$hash"
+  if ($LASTEXITCODE) {throw 'publish failed'}
+  Copy-Item "$root/test-launcher/RRXX Launcher.exe" $root
+  Rename-Item -LiteralPath "$root/check.zip" -NewName 'TEST-ONLY.zip'
+  Write-Output "Private test fixture only. Never distribute $root"
+  return
+}
 $argsSetup = @{Package="$root/check.zip"; ExpectedSha256=$hash; Destination=$dest; LocalFiles=$LocalFiles; NoPause=$true}
 function Install-Test { & ./dlss5/setup-dlss5.ps1 @argsSetup @args }
 function Reject-Test {

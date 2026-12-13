@@ -44,7 +44,6 @@ $LumeniteFiles = @{
   'Shaders/include/lumenite_Projections.fxh'         = '709ec414649b74e573ca0f12a5ef25998d332238f7cab14a3d91053c8d388cab'
   'Textures/lumenite_bluenoise256.png'               = '2ad9e5b0bd28ddff569dbd756a551fe8e681b67eb72a83bb027434e1be24122b'
 }
-# nvngx_dlssnr.dll builds we know. Any other file is accepted only if NVIDIA signed it, or after you confirm.
 function Sha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
 
 function Get-Verified($f) {
@@ -108,6 +107,16 @@ function Set-IniKey($lines, $section, $key, $value) {
   throw "OptiScaler.ini: [$section] $key not found"
 }
 
+function Move-GraphicsTree($from,$to) {
+  # Windows may briefly hold an extracted executable open during a directory swap.
+  for ($i=0; ; $i++) {
+    try { [IO.Directory]::Move($from,$to); return }
+    catch [UnauthorizedAccessException],[IO.IOException] {
+      if ($i -ge 20 -or (Test-Path -LiteralPath $to)) {throw}
+      Start-Sleep -Milliseconds 100
+    }
+  }
+}
 $Destination=[IO.Path]::GetFullPath($Destination)
 if ((Split-Path $Destination -Leaf) -ne 'rrxx-graphics') { throw 'Invalid destination' }
 if ((Sha256 $Package) -ne $ExpectedSha256) { throw 'Package hash mismatch' }
@@ -122,7 +131,7 @@ try {
          [IO.File]::ReadAllText("$path/.lock") -ne 'RRXX graphics v1')) {throw "Unmanaged directory $path"}
   }
   if (!(Test-Path -LiteralPath $Destination) -and (Test-Path -LiteralPath $previous)) {
-    [IO.Directory]::Move($previous,$Destination)
+    Move-GraphicsTree $previous $Destination
   }
   if (Test-Path -LiteralPath $Destination) {
     [IO.File]::Open("$Destination/.lock",'Open','ReadWrite','None').Dispose()
@@ -133,9 +142,15 @@ try {
   $Host64="$payload/host"
   $Dl="$work/downloads"
   New-Item -ItemType Directory -Path $D,$Host64,"$payload/models/fp16" -Force | Out-Null
+  if ((Expand-Entries $Package 'manifest.json' "$work/manifest.json") -ne 1) {throw 'Missing or duplicate manifest'}
+  $manifest=Get-Content -LiteralPath "$work/manifest.json" -Raw | ConvertFrom-Json
+  if ($manifest.schema -ne 1 -or $manifest.protocol -ne '5252000B' -or
+      $manifest.game -ne (Sha256 "$parent/game/rumble_roses_xx.exe")) {throw 'Incompatible game build'}
+  [IO.File]::WriteAllText("$payload/game.sha256",$manifest.game.ToUpperInvariant())
   foreach ($file in 'rrxx_graphics.addon64','ReShade.template.ini','ReShadePreset.ini','dlss5-feed-host64.exe') {
     $target=if ($file.EndsWith('.exe')) {$Host64} else {$D}
     if ((Expand-Entries $Package $file "$target/$file") -ne 1) {throw "Missing or duplicate $file"}
+    if ($manifest.files.$file -ne (Sha256 "$target/$file")) {throw "Component mismatch $file"}
   }
   foreach ($item in @(@('fp16/nvngx_dlssnr.dll',$Fp16),@('nvngx_dlssnr.dll',$Signed))) {
     $name,$source=$item
@@ -151,7 +166,8 @@ try {
       $sig=Get-AuthenticodeSignature -LiteralPath $file
       $vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($file)
       if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'NVIDIA Corporation' -or
-          $vi.FileVersion -notmatch '^310\.9\.16(\D|$)' -or $vi.OriginalFilename -ne 'nvngx_dlssnr.dll') { throw 'Invalid signed neural model' }
+          $vi.FileMajorPart -ne 310 -or $vi.FileMinorPart -ne 9 -or $vi.FileBuildPart -ne 16 -or
+          $vi.ProductName -ne 'NVIDIA DLSSNR') { throw 'Invalid signed neural model' }
     }
   }
 New-Item -ItemType Directory -Force $Dl | Out-Null
@@ -199,13 +215,13 @@ foreach ($k in $LumeniteFiles.Keys) {
   [IO.File]::WriteAllLines("$payload/manifest.txt",[string[]]$rows)
   [IO.File]::WriteAllText("$payload/.lock",'RRXX graphics v1')
   if (Test-Path -LiteralPath $previous) {throw 'Recovery already present'}
-  if (Test-Path -LiteralPath $Destination) {[IO.Directory]::Move($Destination,$previous)}
-  try { [IO.Directory]::Move($payload,$Destination) }
+  if (Test-Path -LiteralPath $Destination) {Move-GraphicsTree $Destination $previous}
+  try { Move-GraphicsTree $payload $Destination }
   catch {
-    if (Test-Path -LiteralPath $previous) {[IO.Directory]::Move($previous,$Destination)}
+    if (Test-Path -LiteralPath $previous) {Move-GraphicsTree $previous $Destination}
     throw
   }
-  if (Test-Path -LiteralPath $previous) {[IO.Directory]::Move($previous,"$work/prior")}
+  if (Test-Path -LiteralPath $previous) {Move-GraphicsTree $previous "$work/prior"}
   Say 'Graphics setup complete'
 } finally {
   $guard.Dispose()

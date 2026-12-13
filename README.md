@@ -98,7 +98,8 @@ Build instructions: [BUILDING.md](BUILDING.md).
 
 See [CREDITS.md](CREDITS.md). Third-party licences are in [licenses](licenses).
 
-The optional DLSS 5 add-on (setup and launch scripts, no DLLs) is in [dlss5/](dlss5/README-DLSS5.txt).
+Native D3D12 DLAA and DLSS 5 are [experimental](docs/graphics-support.md).
+Release builds keep stock graphics. See [optional setup](dlss5/README-DLSS5.txt) for test builds.
 
 ## Legal
 

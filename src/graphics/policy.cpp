@@ -45,7 +45,7 @@ std::string digest(const fs::path& path) {
     return result;
 }
 
-static bool signedRuntime(const fs::path& p) {
+bool neuralProduct(const fs::path& p) {
     DWORD size = GetFileVersionInfoSizeW(p.c_str(),nullptr);
     if (!size) return false;
     std::vector<BYTE> data(size);
@@ -55,6 +55,19 @@ static bool signedRuntime(const fs::path& p) {
         !VerQueryValueW(data.data(),L"\\",reinterpret_cast<void**>(&v),&len) ||
         len < sizeof(*v) || v->dwFileVersionMS != MAKELONG(9,310) ||
         HIWORD(v->dwFileVersionLS) != 16) return false;
+    struct Translation { WORD lang, code; };
+    Translation* t{};
+    if (!VerQueryValueW(data.data(),L"\\VarFileInfo\\Translation",reinterpret_cast<void**>(&t),&len)
+        || len < sizeof(*t)) return false;
+    wchar_t key[96]{};
+    swprintf_s(key,L"\\StringFileInfo\\%04x%04x\\ProductName",t->lang,t->code);
+    wchar_t* product{};
+    return VerQueryValueW(data.data(),key,reinterpret_cast<void**>(&product),&len) &&
+           len && std::wstring_view(product,len-1)==L"NVIDIA DLSSNR";
+}
+
+static bool signedRuntime(const fs::path& p) {
+    if (!neuralProduct(p)) return false;
     WINTRUST_FILE_INFO file{sizeof(file),p.c_str()};
     WINTRUST_DATA t{sizeof(t)};
     t.dwUIChoice = WTD_UI_NONE;

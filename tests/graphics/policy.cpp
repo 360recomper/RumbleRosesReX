@@ -18,6 +18,8 @@ int main() {
   assert(!inspect(L"missing").fp16);
   assert(!inspect(L"missing").signedModel);
   if (auto path = getenv("TEST_GRAPHICS_ROOT")) {
+    assert(neuralProduct(std::filesystem::path(path)/"models/fp16/nvngx_dlssnr.dll"));
+    assert(!neuralProduct(std::filesystem::path(path)/"host/nvngx_dlss.dll"));
     auto inv = inspect(path);
     assert(inv.base && inv.fp16 && !inv.signedModel);
   }

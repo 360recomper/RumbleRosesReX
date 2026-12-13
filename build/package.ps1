@@ -6,6 +6,14 @@ param(
   [string]$Date = (Get-Date -Format 'yyyy-MM-dd')
 )
 $ErrorActionPreference = 'Stop'
+if ($Date -notmatch '^\d{4}-\d{2}-\d{2}$') {throw 'Expected yyyy-MM-dd'}
+$exe=(Resolve-Path -LiteralPath (Join-Path $GameBuild 'rumble_roses_xx.exe')).Path
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains('RRXX_GRAPHICS_TEST_ONLY')) {
+  throw 'Test graphics builds cannot ship'
+}
+if (Get-ChildItem -LiteralPath $GameBuild -File | Where-Object Name -Match '^(dxgi|winmm|d3d12|ReShade.*|nvngx.*|OptiScaler.*)\.dll$') {
+  throw 'Remove optional graphics files from the game build'
+}
 $rel = Split-Path -Parent $PSScriptRoot
 $name = "RRXX-Recomp-$Date"
 $out = Join-Path $rel "dist\$name"

@@ -11,8 +11,10 @@ RTX 4090, native bilinear 2560×1440 to 2560×1440, private desktop, scripted Si
 | stock1 | 65.30 | 59.99 | 17.54 | 36.97 | 3,917 stock frames, pacing passed |
 | dlaa1 | 65.32 | 59.24 | 17.56 | 519.22 | Three startup misses disabled DLAA. All 3,869 measured frames used stock. |
 | fp16a | 65.36 | 59.85 | 17.55 | 39.14 | 3,911 of 3,912 active frames received FP16. One timeout used stock. Qualification failed. |
+| dlaa2 | 65.60 | 59.96 | 17.54 | 32.15 | Revised warmup. All 3,933 frames received DLAA. |
+| fp16b | 65.37 | 59.96 | 17.52 | 33.79 | Revised warmup. All 3,919 frames received FP16. Two earlier timeouts outside the window. |
 
-These runs share the first timing build (EXE SHA-256 beginning `B7EBF1E9`). FP16 reported successful feature 18, the expected hash and 256-sample model windows. The guide shader estimates motion and depth from the presented scene including HUD. Full-size visual sequences, reset behavior, resize, controller checks and independent cold repeats remain pending.
+The first three runs share EXE SHA-256 beginning `B7EBF1E9`. The last two use `92F0E3F2`, before final packaging checks. Neither revised run has two matched cold controls. FP16 reported successful feature 18, the expected hash and 256-sample model windows. The guide shader estimates motion and depth from the presented scene including HUD. Full-size visual sequences, reset behavior, resize, controller checks and independent cold repeats remain pending.
 
 ### Stall investigation
 
