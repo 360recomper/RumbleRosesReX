@@ -434,7 +434,7 @@ registers = ["r6", "r29", "r31"]
 [[entrypoint.midasm_hook]]
 address = 0x821ABFB0
 name = "RRXX_PinKickoutLatch"
-registers = ["r6", "r7", "r31"]
+registers = ["r6", "r7", "r11", "r31"]
 
 [[entrypoint.midasm_hook]]
 address = 0x82260930

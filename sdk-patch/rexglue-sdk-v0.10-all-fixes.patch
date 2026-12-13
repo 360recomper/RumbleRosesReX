@@ -3132,7 +3132,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..33f7517 100644
+index 4ede107..8991e09 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3211,7 +3211,7 @@ index 4ede107..33f7517 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,335 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,363 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3404,8 +3404,36 @@ index 4ede107..33f7517 100644
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
-+  checkbox("Unlock everything", "unlock_all");
-+  checkbox("Infinite money", "infinite_money");
++  if (ImGui::CollapsingHeader("Cheats")) {
++    checkbox("Unlock everything", "unlock_all");
++    checkbox("Infinite money", "infinite_money");
++    ImGui::TextWrapped("Settings apply to the whole team, including CPU wrestlers.");
++    auto draw_team = [&](const char* title, const char* prefix) {
++      if (!ImGui::TreeNode(title))
++        return;
++      auto option = [&](const char* label, const char* suffix) {
++        checkbox(label, (std::string(prefix) + suffix).c_str());
++      };
++      option("Infinite health", "infinite_health");
++      option("Infinite finishing moves", "infinite_finishing_moves");
++      option("Infinite submission endurance", "infinite_submission_endurance");
++      combo("Humiliation gain", (std::string(prefix) + "humiliation_gain").c_str(),
++            {{"Off", 0}, {"x2", 1}, {"x4", 2}, {"Max", 3}});
++      option("Prevent humiliation", "prevent_humiliation");
++      option("Prevent KO", "prevent_ko");
++      option("Prevent pinfall", "prevent_pinfall");
++      option("Prevent submission", "prevent_submission");
++      option("Instant pin escape", "instant_pin_escape");
++      option("Instant submission escape", "instant_submission_escape");
++      option("Auto reversal", "auto_reversal");
++      option("Prevent reversals", "prevent_reversals");
++      option("Prevent pin escape", "prevent_pin_escape");
++      option("Prevent submission escape", "prevent_submission_escape");
++      ImGui::TreePop();
++    };
++    draw_team("Player 1", "p1_");
++    draw_team("Player 2", "p2_");
++  }
 +
 +  if (ImGui::CollapsingHeader("Game options")) {
 +    checkbox("Skip entrances", "skip_entrances");
@@ -3548,7 +3576,7 @@ index 4ede107..33f7517 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +577,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +605,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3602,7 +3630,7 @@ index 4ede107..33f7517 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +631,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +659,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3615,7 +3643,7 @@ index 4ede107..33f7517 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +644,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +672,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3630,7 +3658,7 @@ index 4ede107..33f7517 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +708,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +736,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3643,7 +3671,7 @@ index 4ede107..33f7517 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +756,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +784,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3659,7 +3687,7 @@ index 4ede107..33f7517 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +791,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +819,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3668,7 +3696,7 @@ index 4ede107..33f7517 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +852,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +880,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }

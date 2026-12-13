@@ -4,6 +4,23 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
+- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15)). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
+  - **Unlock everything**. Unlocks costumes, items and characters for both teams.
+  - **Infinite money**. Keeps the balance at 9,999,999.
+  - **Infinite health**. Restores overall and body-part health.
+  - **Infinite finishing moves**. Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply.
+  - **Infinite submission endurance**. Keeps the submission timer from expiring. The wrestler can still struggle free.
+  - **Humiliation gain**. Sets how much your moves add to the opponent’s H-gauge. Choose Off, x2, x4 or Max. Max fills it on the first move that raises it.
+  - **Prevent humiliation**. Keeps your H-gauge empty, even against Max.
+  - **Prevent KO**. Lets you take damage without losing by knockout.
+  - **Prevent pinfall**. Kicks out at the deciding count if you haven’t already escaped.
+  - **Prevent submission**. Escapes the hold when the submission timer runs out.
+  - **Instant pin escape**. Kicks out at the first opportunity.
+  - **Instant submission escape**. Breaks free as soon as the game checks the hold.
+  - **Auto reversal**. Automatically counters eligible attacks, even against Prevent reversals.
+  - **Prevent reversals**. Stops opponents from reversing your attacks.
+  - **Prevent pin escape**. Stops opponents from kicking out of your pins.
+  - **Prevent submission escape**. Stops opponents from struggling out of your holds. To hold until you release, enable Infinite submission endurance for the opponent and leave their Instant submission escape off.
 - **Optional Xbox 360 game update** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
 - **Free camera in the base game** ([PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)). Press **R3** to fly the camera in a match, Locker Room or Photo Shoot. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach without moving the camera, **Y/B** to zoom and **X** to reset.
@@ -35,7 +52,7 @@ It runs the original game code natively. It is not an emulator.
 - Working DLC costumes (they appear under Others > Locker Room)
 - **Mods folder:** drop in replacement files without touching your game files
 - **Custom costume slots:** add community costumes as *new* costumes instead of replacing official ones
-- Optional cheats: unlock everything, infinite money (off by default)
+- Optional cheats for unlocks, money and each team (off by default)
 
 ## Install
 
@@ -97,10 +114,33 @@ Back keeps its normal function in the game's pause menu. Back + Start still open
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
 | Background blur | Off makes the arena sharp; on matches the original |
 | Anisotropic filtering | Texture sharpness at angles |
-| Unlock all | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
+| Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
+
+### Cheats
+
+Open **Cheats** in launcher Settings or press **F4** in game. Team cheats require the base game without Title Update 2. Changes save immediately. Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+
+| Team cheat | What it does |
+|---|---|
+| Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
+| Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
+| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape unless your opponent enables Prevent submission escape. |
+| Humiliation gain | **Off** keeps normal gain. **x2** and **x4** multiply only the amount added to the opponent’s H-gauge. **Max** fills it on the first move that raises it. |
+| Prevent humiliation | Keeps your H-gauge empty, even against Max. With both teams protected, neither can win a Pure Humiliation Match. |
+| Prevent KO | Prevents a knockout without restoring health. If both teams use it, neither can win by KO. |
+| Prevent pinfall | Lets the referee count one and two, then kicks out if the pin would win. You can still escape earlier. |
+| Prevent submission | Escapes when the timer runs out. Infinite submission endurance keeps it from reaching that point. |
+| Instant pin escape | Kicks out at the first opportunity, before Prevent pinfall takes effect. |
+| Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
+| Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
+| Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
+| Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
+
+If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
 
 ## Mods
 

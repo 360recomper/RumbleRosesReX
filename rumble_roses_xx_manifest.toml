@@ -585,10 +585,17 @@ address = 0x821ABA40  # loc_821ABA40: lwz r10,64(r31) (r31 referee, r29 wrestler
 name = "RRXX_PinRefLog"
 registers = ["r6", "r29", "r31"]
 
+# After the referee's pin eligibility checks, r7 is the pinned wrestler.
 [[entrypoint.midasm_hook]]
-address = 0x821ABA68  # cmplwi cr6,r6,0 after lwz r6,608(r7) (r7 pinned wrestler, r11 table entry)
+address = 0x821ABA64  # lwz r6,608(r7)
+name = "RRXX_InstantPinEscape"
+registers = ["r7"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
+[[entrypoint.midasm_hook]]
+address = 0x821ABA68  # cmplwi cr6,r6,0 after lwz r6,608(r7) (r7 pinned wrestler, r11 pinner)
 name = "RRXX_PinKickoutLatch"
-registers = ["r6", "r7", "r31"]
+registers = ["r6", "r7", "r11", "r31"]
 
 # R3-FACECAM-HOOK: minimum in-match camera distance (+780 of the mode-0 camera, src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
@@ -668,6 +675,57 @@ name = "RRXX_GuardBgmCueDestroy"
 registers = ["r3", "r12", "r31"]
 after_instruction = true
 return_on_true = true
+
+# H-gauge gain before stfs f0,0(r31). The caller at 0x821AE2AC keeps the attacker in r29.
+[[entrypoint.midasm_hook]]
+address = 0x821CD234
+name = "RRXX_HumiliationGain"
+registers = ["r31", "r29", "f12", "f0", "f13"]
+
+# Knockout event, before recording a defeat for the wrestler in r3.
+[[entrypoint.midasm_hook]]
+address = 0x82201620
+name = "RRXX_PreventKO"
+registers = ["r3"]
+return_on_true = true
+
+# Reversal result before restoring the defender (r30) and attacker (r29).
+[[entrypoint.midasm_hook]]
+address = 0x82205148
+name = "RRXX_Reversal"
+registers = ["r3", "r30", "r29"]
+
+# Skip only the pinned wrestler's meter check. Still honor the referee's decision.
+[[entrypoint.midasm_hook]]
+address = 0x821C04C0
+name = "RRXX_PreventPinEscape"
+registers = ["r31", "r11"]
+jump_address_on_true = 0x821C04CC
+
+# The deciding count has loaded the pinned wrestler into r3.
+[[entrypoint.midasm_hook]]
+address = 0x821ABB00  # bl sub_821AB678
+name = "RRXX_PreventPinfall"
+registers = ["r3"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
+# Submission check, r3 = hold state before the timer and escape checks.
+[[entrypoint.midasm_hook]]
+address = 0x821C4880
+name = "RRXX_SubmissionCheats"
+registers = ["r3"]
+
+# Defender input result before decrementing the remaining escape presses.
+[[entrypoint.midasm_hook]]
+address = 0x821C48F4
+name = "RRXX_PreventSubmissionEscape"
+registers = ["r3", "r28"]
+
+# Only the timeout path sets result 2 here. r28 still holds the attacker.
+[[entrypoint.midasm_hook]]
+address = 0x821C49E8  # addi r1,r1,128
+name = "RRXX_PreventSubmission"
+registers = ["r3", "r28"]
 
 # R7-SELFTEST-ACT: dev-exe self-test, P1 plays `selftest_act` on its foe without a controller (src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
