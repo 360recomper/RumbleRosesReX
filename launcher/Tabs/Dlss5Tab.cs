@@ -112,7 +112,7 @@ public class Dlss5Tab : ILauncherTab
 
     void Play()
     {
-        try { PlayTab.LaunchDlss5(); Application.Exit(); }
+        try { Dlss5.Launch(); Application.Exit(); }
         catch (Exception ex) { Append("Could not start: " + ex.Message + Environment.NewLine); }
     }
 
