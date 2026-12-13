@@ -94,6 +94,13 @@ REXCVAR_DEFINE_BOOL(p2_prevent_pinfall, false, "Game",
                     "Player 2 team: kick out just before a pin would win.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_prevent_submission, false, "Game",
+                    "Player 1 team: escape a submission when the timer expires.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_submission, false, "Game",
+                    "Player 2 team: escape a submission when the timer expires.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(p1_instant_pin_escape, false, "Game",
                     "Player 1 team: kick out at the first eligible pin check.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);

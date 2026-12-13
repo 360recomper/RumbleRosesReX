@@ -2423,6 +2423,8 @@ REXCVAR_DECLARE(double, selftest_run_gap);
 REXCVAR_DECLARE(bool, infinite_special);
 REXCVAR_DECLARE(bool, p1_prevent_pinfall);
 REXCVAR_DECLARE(bool, p2_prevent_pinfall);
+REXCVAR_DECLARE(bool, p1_prevent_submission);
+REXCVAR_DECLARE(bool, p2_prevent_submission);
 REXCVAR_DECLARE(bool, p1_instant_pin_escape);
 REXCVAR_DECLARE(bool, p2_instant_pin_escape);
 REXCVAR_DECLARE(bool, p1_prevent_humiliation);
@@ -2592,6 +2594,17 @@ bool RRXX_InstantPinEscape(PPCRegister& r7) {
   }
   const int side = CheatSide(r7.u32);
   return side >= 0 && escape[side];
+}
+
+void RRXX_PreventSubmission(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission), REXCVAR_GET(p2_prevent_submission)};
+  if (r3.u32 != 2 || !(prevent[0] || prevent[1]) || !XexMatches(false) || CheatSide(r28.u32) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(r28.u32 + 76));
+  if (side >= 0 && prevent[side]) {
+    r3.u64 = 1;  // Normal escape instead of a timeout.
+  }
 }
 
 void RRXX_SubmissionCheats(PPCRegister& r3) {

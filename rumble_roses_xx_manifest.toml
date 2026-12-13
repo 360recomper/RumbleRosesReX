@@ -695,6 +695,12 @@ address = 0x821C4880
 name = "RRXX_SubmissionCheats"
 registers = ["r3"]
 
+# Only the timeout path sets result 2 here. r28 still holds the attacker.
+[[entrypoint.midasm_hook]]
+address = 0x821C49E8  # addi r1,r1,128
+name = "RRXX_PreventSubmission"
+registers = ["r3", "r28"]
+
 # R7-SELFTEST-ACT: dev-exe self-test, P1 plays `selftest_act` on its foe without a controller (src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
 address = 0x821C2E40  # mflr r12 (sub_821C2E40 entry: pad controller update, r3 = controller, wrestler = +20)
