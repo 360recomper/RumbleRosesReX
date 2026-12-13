@@ -1,6 +1,7 @@
 # RRXX worktrees and local probes
 
 - Run from `src`. Check remotes. Start upstream PRs from fresh `origin/main` (360recomper), fork work from fjdiazt/main. Keep `AGENTS.md` and `local/` out of upstream PRs.
+- Whenever you change `main` (including merges) or push a PR or an update to one, update the **Fork changelog** in `README.md` on `fjdiazt/RumbleRosesReX` `main`. Add or revise the entry, link the PR when available, and mark pending changes clearly. Keep fork changelog edits out of upstream PRs. Verify the published entry before reporting completion.
 - Use `git worktree add -b feat/rrxx-<name> .worktrees/rrxx-<name> origin/main`. Keep `/.worktrees/` locally excluded. Leave `assets/README.md` in place. Link the installed assets as below. Treat links as read-only, including during cleanup. Unlink junctions without recursion before removing a worktree.
 
 ```powershell

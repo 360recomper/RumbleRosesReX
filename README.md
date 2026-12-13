@@ -1,6 +1,6 @@
 # Rumble Roses XX Recomp
 
-## Fork changelog · 2026-12-12
+## Fork changelog · 2026-12-13
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
@@ -11,6 +11,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Settings persistence** ([PR #12](https://github.com/360recomper/RumbleRosesReX/pull/12)). Reset settings stay saved after a restart and later edits. When settings are missing, the launcher shows the same 720p and 4× defaults as F4. It also preserves 8× filtering.
 - **F4 → Game options** ([PR #13](https://github.com/360recomper/RumbleRosesReX/pull/13)). In the base game, skip or swap entrances, use the Fantasia entrance in Queen’s Match, or select Non-Non (Black Belt Demon) and Sebastian (Mistress) in Exhibition. All five options start off, save independently and show the gamepad shortcut. Unlock the corresponding wrestler first or enable **Unlock everything**.
 - **Launcher build.** Fixed two build errors in the optional DLSS 5 add-on code and updated the existing launcher smoke tests.
+- **Changelog maintenance.** [Contributor instructions](AGENTS.md) now require a changelog update for every change to main and every PR push, including follow-up commits.
 
 ---
 
