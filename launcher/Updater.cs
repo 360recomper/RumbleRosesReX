@@ -24,6 +24,7 @@ public static class Updater
     public record Asset(string Name, long Size, string Url, string? Sha256);
     public record Release(string Tag, string Name, string Page, Asset? Game)
     {
+        public Asset? Dlss5Addon { get; init; }
         public string Version => Tag.TrimStart('v', 'V');
         public bool IsNewer => AppVersion.Newer(Tag, AppVersion.Installed);
     }
@@ -38,6 +39,7 @@ public static class Updater
     }
 
     static readonly Regex GameZip = new(@"^RRXX-Recomp-[\w.\-]+\.zip$", RegexOptions.IgnoreCase);
+    static readonly Regex Dlss5Zip = new(@"^RRXX-DLSS5-Addon-[\w.\-]+\.zip$", RegexOptions.IgnoreCase);
 
     static HttpClient Http(TimeSpan timeout)
     {
@@ -52,7 +54,7 @@ public static class Updater
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         using var doc = JsonDocument.Parse(await http.GetStringAsync(Api, ct));
         var r = doc.RootElement;
-        Asset? game = null;
+        Asset? game = null, dlss5Addon = null;
         foreach (var a in r.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
@@ -60,9 +62,10 @@ public static class Updater
             var sha = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
             var asset = new Asset(name, a.GetProperty("size").GetInt64(), a.GetProperty("browser_download_url").GetString() ?? "", sha);
             if (GameZip.IsMatch(name)) game = asset;
+            if (Dlss5Zip.IsMatch(name)) dlss5Addon = asset;
         }
         return new Release(r.GetProperty("tag_name").GetString() ?? "", r.GetProperty("name").GetString() ?? "",
-            r.GetProperty("html_url").GetString() ?? ReleasesPage, game);
+            r.GetProperty("html_url").GetString() ?? ReleasesPage, game) { Dlss5Addon = dlss5Addon };
     }
 
     /// <summary>Downloads an asset into update-download\ and checks it against the release's SHA-256 digest.</summary>
@@ -118,7 +121,7 @@ public static class Updater
     public static bool GameRunning()
     {
         var root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\";
-        foreach (var p in Process.GetProcessesByName("rumble_roses_xx"))
+        foreach (var p in Paths.GameProcessNames.SelectMany(name => Process.GetProcessesByName(name)))
         {
             try { if (p.MainModule?.FileName is { } f && !f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; }
             catch { }

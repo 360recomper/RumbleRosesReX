@@ -147,7 +147,7 @@ public class SavesTab : ILauncherTab
     {
         try
         {
-            if (System.Diagnostics.Process.GetProcessesByName("rumble_roses_xx").Length > 0) return "Close the game first.";
+            if (Paths.GameProcessNames.Any(name => System.Diagnostics.Process.GetProcessesByName(name).Length > 0)) return "Close the game first.";
             var files = ModPack.FindSaves();
             if (files.Count == 0) return "No savegame.txt found. Start the game once and save.";
             string? dest = null;

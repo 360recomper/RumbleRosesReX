@@ -3,6 +3,8 @@
 
 # Generated code derived from local game binaries
 /generated/default/
+/generated/tu2/
+/generated/rexglue.cmake
 
 # Local game dump/material. Keep the note file.
 /assets/*
@@ -10,6 +12,7 @@
 
 # Common Xbox 360 dump artifacts
 *.xex
+*.xexp
 *.dll
 *.iso
 *.7z
