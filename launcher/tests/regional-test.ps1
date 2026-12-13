@@ -1,0 +1,101 @@
+# Run against a source tree containing the launcher. Uses a private executable directory.
+param([ValidateSet('Base','Media')][string]$Suite = 'Base')
+$ErrorActionPreference = 'Stop'
+$project = Join-Path (Split-Path $PSScriptRoot -Parent) 'RRXXLauncher.csproj'
+$work = Join-Path ([IO.Path]::GetTempPath()) ("rrxx-regional-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $work | Out-Null
+@"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="$([Security.SecurityElement]::Escape($project))" /></ItemGroup>
+</Project>
+"@ | Set-Content "$work/Check.csproj"
+@'
+using RRXXLauncher;
+void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+void Reject(Action action) {
+    try { action(); } catch (InvalidDataException) { return; }
+    throw new Exception("Invalid input accepted");
+}
+string Iso(string region) => Environment.GetEnvironmentVariable($"RRXX_{region}_ISO")
+    ?? throw new Exception($"Set RRXX_{region}_ISO");
+var progress = new Progress<(string, double)>();
+var ct = CancellationToken.None;
+Directory.CreateDirectory(Paths.Assets);
+var exe = Path.Combine(Paths.Assets, "default.xex");
+File.WriteAllText(Paths.GameExe, "native: renderer on (");
+Check(!Paths.IsInstalled, "Missing XEX");
+var orphan = Path.Combine(Paths.Assets, "pac/_startup_jpn.pac");
+Directory.CreateDirectory(Path.GetDirectoryName(orphan)!);
+File.WriteAllText(orphan, "keep");
+Reject(() => Setup.ImportIso(Iso("US"), progress, new CancellationToken(true)));
+Check(!File.Exists(Paths.ImportMarker) && File.ReadAllText(orphan) == "keep", "Foreign repair modified assets");
+File.Delete(orphan);
+foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
+    using var disc = new Xgd(Iso(region == DiscRegion.Usa ? "US" : "JP"));
+    using (var output = File.Create(exe)) disc.CopyEntry(disc.Find("default.xex"), output, ct);
+    Check(Paths.IsInstalled && Disc.Installed(Paths.Assets) == region, "Edition mismatch");
+    Check(NativeRenderer.Available == (region == DiscRegion.Usa), "Native cache eligibility");
+    Check(Paths.SupportsTitleUpdate == (region == DiscRegion.Usa), "Title Update 2 eligibility");
+    Reject(() => Setup.ImportIso(Iso(region == DiscRegion.Usa ? "JP" : "US"), progress, ct, true));
+    Check(!File.Exists(Paths.ImportMarker) && Disc.Installed(Paths.Assets) == region, "Repair changed region");
+    if (args[0] == "Media") {
+        Check(JapaneseMedia.Selected(Paths.Game, region) == (region == DiscRegion.Japan), "Default selection");
+        if (region == DiscRegion.Usa) {
+            Check(!Setup.ChangeVoices(true, null, progress, ct), "Missing donor should request a source");
+            Check(!JapaneseMedia.Selected(Paths.Game, region), "Picker cancellation changed selection");
+            Reject(() => Setup.ChangeVoices(true, Iso("US"), progress, ct));
+            Check(Setup.ChangeVoices(true, Iso("JP"), progress, ct), "Import failed");
+            Check(Setup.ChangeVoices(false, null, progress, ct), "Disable failed");
+            Check(Setup.ChangeVoices(true, null, progress, ct), "Offline enable failed");
+            Check(Setup.MediaWarning() == null, "Unexpected warning");
+            Directory.CreateDirectory(Path.Combine(Paths.Mods, "pac"));
+            var mod = Path.Combine(Paths.Mods, "pac/sound_e.pac");
+            File.WriteAllText(mod, "keep");
+            Check(Setup.MediaWarning()?.Contains("sound_e.pac") == true, "Missing mod warning");
+            File.WriteAllText(Paths.Toml, "mods_enabled = false");
+            Check(Setup.MediaWarning() == null, "Ignored mods blocked selection");
+            Check(File.ReadAllText(mod) == "keep", "Mod changed");
+            var credits = Path.Combine(Paths.Game, "japanese-media/movies/movie001.wmv");
+            using (var file = File.OpenWrite(credits)) file.WriteByte(0);
+            Check(Setup.MediaWarning()?.Contains("movie001.wmv") == true, "Same-size corruption not reported");
+            Check(JapaneseMedia.Selected(Paths.Game, region), "Fallback changed selection");
+            File.Delete(credits);
+            Check(Setup.MediaWarning()?.Contains("Setup") == true, "Missing damaged cache warning");
+        } else {
+            Check(Setup.MediaWarning()?.Contains("sound.pac") == true, "Missing Japanese voice bank");
+            var bank = Path.Combine(Paths.Assets, "pac/sound.pac");
+            Directory.CreateDirectory(Path.GetDirectoryName(bank)!);
+            using (var file = File.Create(bank)) disc.CopyEntry(disc.Find("pac/sound.pac"), file, ct);
+            Check(Setup.MediaWarning() == null, "Valid Japanese voice bank rejected");
+            Check(Setup.ChangeVoices(false, null, progress, ct), "Disable on Japan");
+            Check(Setup.ChangeVoices(true, null, progress, ct), "Japan asked for second disc");
+            using (var file = File.Open(bank, FileMode.Open)) { int b = file.ReadByte(); file.Position = 0; file.WriteByte((byte)(b ^ 1)); }
+            Check(Setup.MediaWarning()?.Contains("repair", StringComparison.OrdinalIgnoreCase) == true, "Damaged Japanese bank");
+        }
+    }
+    File.WriteAllText(Paths.ImportMarker, region.ToString());
+    Check(!Paths.IsInstalled, "Interrupted setup allowed Play");
+    File.Delete(Paths.ImportMarker);
+}
+File.WriteAllText(exe, "unknown");
+Reject(() => Disc.Installed(Paths.Assets));
+Check(!Paths.IsInstalled, "Unknown executable allowed Play");
+File.Delete(Paths.GameExe);
+Check(!Paths.IsInstalled, "Missing game program");
+Console.WriteLine("PASS " + args[0]);
+'@ | Set-Content "$work/Program.cs"
+try {
+    dotnet run --project "$work/Check.csproj" -p:NuGetAudit=false -- $Suite
+    if ($LASTEXITCODE) { throw 'Regional checks failed' }
+} finally {
+    if ((Resolve-Path -LiteralPath $work).Path -eq $work) {
+        Remove-Item -LiteralPath $work -Recurse -Force
+    }
+}

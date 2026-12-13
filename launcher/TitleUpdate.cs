@@ -13,12 +13,13 @@ static class TitleUpdate
     const string Patch = "default.xexp";
 
     public static bool IsInstalled => Directory.Exists(Paths.Tu2Assets);
-    public static bool CanPlay => Paths.IsInstalled && File.Exists(Paths.Tu2Exe) &&
+    public static bool CanPlay => Paths.SupportsTitleUpdate && File.Exists(Paths.Tu2Exe) &&
         File.Exists(Path.Combine(Paths.Tu2Assets, Xex)) && File.Exists(Path.Combine(Paths.Tu2Assets, Patch));
 
     public static void Install(string folder, IProgress<(string, double)> progress, CancellationToken ct)
     {
         if (!Paths.IsInstalled) throw new InvalidOperationException("Install the game files first.");
+        if (!Paths.SupportsTitleUpdate) throw new InvalidOperationException("Title Update 2 requires the USA disc.");
         if (!File.Exists(Paths.Tu2Exe)) throw new InvalidOperationException("Install a Recomp release that supports Title Update 2.");
         RequireGameClosed();
 

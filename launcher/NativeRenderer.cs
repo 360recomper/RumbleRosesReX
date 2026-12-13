@@ -33,6 +33,8 @@ public static class NativeRenderer
         {
             try
             {
+                // The native shader extractor expects the USA startup pack.
+                if (Paths.InstalledRegion == DiscRegion.Japan) return false;
                 var fi = new FileInfo(Paths.GameExe);
                 if (!fi.Exists) return false;
                 var s = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";

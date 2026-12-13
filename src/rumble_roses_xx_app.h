@@ -61,7 +61,7 @@ inline bool g_rrxx_native = false;
 #endif
 
 // title_hooks.cpp: hashes default.xex; a different XEX (title update) turns the data-writing hooks off.
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host);
+void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::VirtualFileSystem& vfs);
 
 class RumbleRosesXxApp : public rex::ReXApp {
  public:
@@ -251,12 +251,7 @@ class RumbleRosesXxApp : public rex::ReXApp {
 #ifdef RRXX_TU2
     xex_image = "game:\\tu2\\default.xex";
 #endif
-    std::string tail = xex_image;
-    if (tail.rfind("game:\\", 0) == 0) {
-      tail.erase(0, 6);
-    }
-    std::replace(tail.begin(), tail.end(), '\\', '/');
-    RRXX_CheckXexImage(game_data_root_ / tail);
+    RRXX_CheckXexImage(game_data_root_, *runtime()->file_system());
   }
   void OnPostLoadXexImage() override {
 #ifdef RRXX_TU2
@@ -271,9 +266,13 @@ class RumbleRosesXxApp : public rex::ReXApp {
     const uint32_t title = info ? uint32_t(info->title_id) : 0;
     const uint32_t media = info ? uint32_t(info->media_id) : 0;
     const uint32_t actual = info ? uint32_t(info->version_value) : 0;
-    if (title != 0x4B4E07D1 || media != 0x1A6D4362 || actual != version) {
-      REXLOG_ERROR("RRXX {} requires XEX 4B4E07D1/1A6D4362/{:08X}, loaded {:08X}/{:08X}/{:08X}",
-                   variant, version, title, media, actual);
+    bool supported = media == 0x1A6D4362 && actual == version;
+#ifndef RRXX_TU2
+    supported |= media == 0x638D2D9F && actual == 0x00000001;
+#endif
+    if (title != 0x4B4E07D1 || !supported) {
+      REXLOG_ERROR("RRXX {} unsupported XEX {:08X}/{:08X}/{:08X}",
+                   variant, title, media, actual);
       rex::FlushLogging();
       std::_Exit(EXIT_FAILURE);
     }

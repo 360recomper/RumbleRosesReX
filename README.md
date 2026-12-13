@@ -4,7 +4,7 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
-- **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), pending upstream review, separate from fork main). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
+- **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
 - **Fork updates.** The launcher checks this fork for game releases. Optional DLSS add-on downloads still use upstream. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
 - **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15)). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
@@ -24,7 +24,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
   - **Prevent reversals**. Stops opponents from reversing your attacks.
   - **Prevent pin escape**. Stops opponents from kicking out of your pins.
   - **Prevent submission escape**. Stops opponents from struggling out of your holds. To hold until you release, enable Infinite submission endurance for the opponent and leave their Instant submission escape off.
-- **Optional Xbox 360 game update** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
+- **Optional Xbox 360 game update for USA discs** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
 - **Free camera in the base game** ([PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)). [Free camera demo (30 s, 720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4). Press **R3** to fly the camera in a match, Locker Room or Photo Shoot. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach without moving the camera, **Y/B** to zoom and **X** to reset.
 - **Frame stepping and photos.** Press **Back** to freeze or resume and tap **D-pad Down** to advance one tick. Hold to repeat. Free camera hides the HUD on entry. **L3** toggles it while framing a shot. **R3** restores the previous HUD setting on exit. With free camera active, **A** saves a HUD-free photo to **Game Snapshot**, even while frozen. These controls work without Title Update 2.
@@ -63,8 +63,10 @@ It runs the original game code natively. It is not an emulator.
 1. Unzip anywhere, for example `C:\Games\Rumble Roses XX Recomp\`.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
-   - **Game:** choose your `Rumble Roses XX.iso`. The launcher checks it's the right version and copies the game files (about 3.6 GB).
-   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the matching Media ID `1A6D4362` package.
+   - **Game** — Choose your USA or Japanese ISO. Setup checks the disc version and copies the game files (about 3.6 GB). Use a separate installation for each base.
+   - **Game update (USA only, optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the matching Media ID `1A6D4362` package.
+   - **Use Japanese voices** — On USA, check this box and choose your Japanese ISO or its extracted folder containing `pac` and `movies`. Setup keeps the voice bank, opening and credits locally (about 327 MB). You can switch back and forth offline. Clearing the box restores the USA voices and movies.
+   - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits. This edition uses the emulated renderer.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 
@@ -184,7 +186,8 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 ## Troubleshooting
 
 - **Game won't start:** open the launcher and run setup again. The logs are in `game\logs\`.
-- **Wrong game version:** the recomp is built for one specific release. A different disc version won't work.
+- **Wrong game version** — Use an original supported USA or Japanese disc. Repair with the original region.
+- **Japanese voices** — Changes apply on the next launch. A mod replacing the English voice bank or either redirected movie takes priority and skips the whole override. Disable the conflicting mod to restore Japanese media. If Setup reports damaged media, clear and recheck the box to import again. Original files, mods and saves stay in place.
 - **A costume doesn't show:** check the Mods tab. Costumes must contain a `cos.dat` file.
 
 ## For developers

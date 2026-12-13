@@ -207,7 +207,14 @@ public class PlayTab : ILauncherTab
         catch (Exception ex) { NativeRenderer.Log("could not add readback_resolve to the toml: " + ex.Message); }
         try
         {
-            if (TitleUpdate.IsInstalled)
+            var warning = Setup.MediaWarning();
+            Environment.SetEnvironmentVariable("RRXX_SKIP_JAPANESE_MEDIA", warning == null ? null : "1");
+            if (warning != null)
+            {
+                NativeRenderer.Log(warning);
+                if (!Headless) DarkBox.Show(warning, "Japanese voices", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            if (TitleUpdate.IsInstalled && Paths.SupportsTitleUpdate)
             {
                 if (!TitleUpdate.CanPlay)
                 {
@@ -215,6 +222,12 @@ public class PlayTab : ILauncherTab
                     return false;
                 }
                 Started = NativeRenderer.LaunchEmulated(Paths.Tu2Exe);
+                StartedNative = false;
+                return true;
+            }
+            if (Paths.InstalledRegion == DiscRegion.Japan)
+            {
+                Started = NativeRenderer.LaunchEmulated();
                 StartedNative = false;
                 return true;
             }

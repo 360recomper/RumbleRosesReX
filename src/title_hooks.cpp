@@ -4,6 +4,7 @@
 
 #include "free_camera.h"
 #include "screenshot.h"
+#include "japanese_media.h"
 
 #include <bit>
 #include <charconv>
@@ -58,9 +59,10 @@ bool IsLikelyGuestPointer(uint32_t address) {
 }
 
 // R7-FIX-EXE #4: the data addresses below (game data, heap table, stage id, music manager) are
-// fixed to the base XEX. A different default.xex (title update) keeps the game running but turns
+// shared by the retail USA and Japan base images. A title update keeps the game running but turns
 // off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
-constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
+constexpr uint64_t kUsaXexFnv1a = 0xDBC7BBD7F5A11762ull;
+constexpr uint64_t kJapanXexFnv1a = 0x858C6F4D4DF081F5ull;
 enum class XexStatus { Unknown, Base, Mismatch };
 std::atomic<XexStatus> g_xex_status{XexStatus::Unknown};
 
@@ -71,28 +73,33 @@ bool XexMatches(bool allow_unknown = true) {
 
 }  // namespace
 
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
+void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::VirtualFileSystem& vfs) {
   // Use the loader's mounted image, including a possible mods/default.xex overlay.
   constexpr auto path = RRXX_IMAGE_VALUE("game:\\default.xex", "game:\\tu2\\default.xex");
-  auto* entry = rex::system::kernel_state()->file_system()->ResolvePath(path);
+  auto* entry = vfs.ResolvePath(path);
   auto image = entry && entry->can_map() ? entry->OpenMapped(rex::memory::MappedMemory::Mode::kRead) : nullptr;
   if (!image) {
     g_xex_status = XexStatus::Unknown;
-    REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", xex_host.string());
+    REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", path);
     return;
   }
   uint64_t hash = 0xCBF29CE484222325ull;
   for (size_t i = 0; i < image->size(); ++i) {
     hash = (hash ^ image->data()[i]) * 0x100000001B3ull;
   }
-  if (hash == kBaseXexFnv1a) {
+  if (hash == kUsaXexFnv1a || RRXX_IMAGE_VALUE(hash == kJapanXexFnv1a, false)) {
     g_xex_status = XexStatus::Base;
+    // The assets directory may be a junction. Keep the selection beside the launcher-installed game.
+    const auto exe = rex::filesystem::GetExecutableFolder();
+    std::error_code ec;
+    auto game = std::filesystem::equivalent(exe / "assets", assets, ec) ? exe : assets.parent_path();
+    rrxx::ConfigureJapaneseMedia(vfs, assets, game, hash == kJapanXexFnv1a);
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
   g_xex_status = XexStatus::Mismatch;
-  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not the base XEX ({:016X}, title update?): "
-               "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
+  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not a supported base XEX: "
+               "cheats, heap, stage and music hooks are off", hash);
 }
 
 extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_823074B0, sub_82307E38)) {

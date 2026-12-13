@@ -39,7 +39,15 @@ jobs:
       - name: Launcher smoke tests
         shell: powershell
         run: |
-          ./launcher/tests/native-test.ps1 -Launcher "$env:RUNNER_TEMP/pub/RRXX Launcher.exe" -Work "$env:RUNNER_TEMP/smoke"
+          # Only the disposable smoke build recognizes the synthetic disc.
+          $src = "$env:RUNNER_TEMP/smoke-src"
+          Copy-Item launcher $src -Recurse
+          $env:RRXX_US_XEX = "$env:RUNNER_TEMP/fake.xex"
+          Set-Content $env:RRXX_US_XEX 'fake xex' -Encoding ascii
+          $hash = (Get-FileHash $env:RRXX_US_XEX -Algorithm SHA1).Hash.ToLowerInvariant()
+          $xgd = [IO.File]::ReadAllText("$src/Xgd.cs")
+          [IO.File]::WriteAllText("$src/Xgd.cs", $xgd.Replace('78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf', $hash))
+          & "$src/tests/native-test.ps1" -Work "$env:RUNNER_TEMP/smoke"
 
       - name: Check fork update feed
         run: |

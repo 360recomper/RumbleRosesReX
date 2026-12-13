@@ -3,22 +3,71 @@ namespace RRXXLauncher;
 /// <summary>First-run work: ISO -> game\assets, DLC packages -> saves\...\00000002 + headers.</summary>
 public static class Setup
 {
+    static string? ModsFolder()
+    {
+        var toml = new Toml();
+        if (!toml.GetBool("mods_enabled", true)) return null;
+        string path = toml.GetStr("mods_root", "");
+        return string.IsNullOrEmpty(path) ? Paths.Mods : Path.GetFullPath(path, Paths.Game);
+    }
+
+    public static string? MediaWarning()
+    {
+        try
+        {
+            return Paths.InstalledRegion is { } region
+                ? JapaneseMedia.CheckLaunch(Paths.Game, region, ModsFolder()) : null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return "Japanese voices unavailable. Check the files in Setup. " + ex.Message;
+        }
+    }
+
+    // False asks Setup to show the source pickers without changing the saved choice.
+    public static bool ChangeVoices(bool enabled, string? source, IProgress<(string, double)> progress, CancellationToken ct)
+    {
+        if (!Paths.IsInstalled || Paths.InstalledRegion is not { } region)
+            throw new InvalidDataException("Install a supported disc first.");
+        if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
+        if (enabled && region == DiscRegion.Usa && !JapaneseMedia.Ready(Paths.Game))
+        {
+            if (source == null) return false;
+            JapaneseMedia.Import(source, Paths.Game, progress, ct);
+        }
+        ct.ThrowIfCancellationRequested();
+        if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
+        JapaneseMedia.Select(Paths.Game, region, enabled, ModsFolder());
+        return true;
+    }
+
     /// <summary>repair = rewrite every file even when the size matches (fixes a modified stock pac).</summary>
     public static void ImportIso(string iso, IProgress<(string, double)> progress, CancellationToken ct, bool repair = false)
     {
         using var xgd = new Xgd(iso);
-        var xex = xgd.Find("default.xex") ?? throw new InvalidDataException("default.xex not found: this is not a game disc.");
         progress.Report(("Checking game version...", 0));
-        var sha = xgd.Sha1(xex);
-        if (sha != Xgd.XexSha1)
-            throw new InvalidDataException(
-                "Wrong game version. The recomp is built for one specific release of Rumble Roses XX; this disc's default.xex is different.");
-        Directory.CreateDirectory(Paths.Game);
-        File.WriteAllText(Paths.ImportMarker, "ISO import not finished");
+        var incoming = Disc.Read(xgd);
+        if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
+        if (!File.Exists(Paths.GameExe)) throw new InvalidDataException("Install the game program first.");
+        var xex = Path.Combine(Paths.Assets, "default.xex");
+        if (File.Exists(Paths.ImportMarker))
+        {
+            if (Enum.TryParse<DiscRegion>(File.ReadAllText(Paths.ImportMarker), out var previous))
+                Disc.CheckRepair(previous, incoming);
+            else
+                Disc.CheckRepair(DiscRegion.Usa, incoming); // Older interrupted imports were USA only.
+        }
+        if (File.Exists(xex)) Disc.CheckRepair(Disc.Installed(Paths.Assets), incoming);
+        if (File.Exists(Path.Combine(Paths.Assets, "pac/_startup_usa.pac"))) Disc.CheckRepair(DiscRegion.Usa, incoming);
+        if (File.Exists(Path.Combine(Paths.Assets, "pac/_startup_jpn.pac"))) Disc.CheckRepair(DiscRegion.Japan, incoming);
+        ct.ThrowIfCancellationRequested();
+        repair |= Directory.Exists(Paths.Assets);
+        Paths.InvalidateRegion();
+        File.WriteAllText(Paths.ImportMarker, incoming.ToString());
         xgd.ExtractAll(Paths.Assets, progress, ct, repair);
-        // a half-copied install must never look finished: default.xex is verified again last
-        var dest = Path.Combine(Paths.Assets, "default.xex");
-        if (!File.Exists(dest)) throw new InvalidDataException("default.xex missing after copy.");
+        if (Disc.Installed(Paths.Assets) != incoming)
+            throw new InvalidDataException("Installed game version differs from the selected disc.");
+        Paths.InvalidateRegion();
         File.Delete(Paths.ImportMarker);
     }
 

@@ -26,7 +26,12 @@ $game = "$play\game"
 New-Item -ItemType Directory -Force $play, $game, "$game\assets\pac" | Out-Null
 Copy-Item $Launcher $play
 $exe = Join-Path $play 'RRXX Launcher.exe'
-Set-Content "$game\assets\default.xex" 'fake xex'
+# Play verifies the disc before starting the simulated renderer.
+$xex = if ($env:RRXX_US_XEX) { $env:RRXX_US_XEX } else { Join-Path $proj '..\assets\default.xex' }
+if (!(Test-Path -LiteralPath $xex -PathType Leaf)) {
+  throw 'Set RRXX_US_XEX to a supported USA default.xex.'
+}
+Copy-Item -LiteralPath $xex -Destination "$game\assets\default.xex"
 Set-Content "$game\assets\pac\_startup_usa.pac" 'fake pac'
 
 $src = @'
@@ -126,7 +131,11 @@ $cases = @(
 foreach ($c in $cases) {
   Clear-Run
   if (Test-Path "$play\launcher-native.log") { Remove-Item "$play\launcher-native.log" }
-  Touch-Bytes $c.file
+  if ($c.reason -eq 'source default.xex') {
+    # Simulate a stale cache without invalidating the installed disc.
+    $stampPath = "$game\shader_cache.stamp"
+    [IO.File]::WriteAllText($stampPath, ([IO.File]::ReadAllText($stampPath) -replace 'source default\.xex [0-9A-F]+', 'source default.xex 00'))
+  } else { Touch-Bytes $c.file }
   [void](Run '--play')
   Check ((ToolRuns) -eq 1) "$($c.what): tool run"
   Check ((Log) -match [regex]::Escape($c.reason)) "$($c.what): reason logged ($($c.reason))"
