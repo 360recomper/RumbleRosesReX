@@ -19,6 +19,7 @@ include(cmake/rexglue.cmake)
 set(RUMBLEROSESXX_SOURCES
     src/main.cpp
     src/rumble_roses_xx_flags.cpp
+    src/free_camera.cpp
     src/title_hooks.cpp
 )
 
