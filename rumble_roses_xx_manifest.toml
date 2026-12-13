@@ -822,3 +822,181 @@ address = 0x8208D690 # Render group dispatcher. Match HUD draws in group 19.
 name = "RRXX_FreeCamDraw"
 registers = ["r3", "r4"]
 return_on_true = true
+
+# Customize commit, roster and Lambda. Floor stat inputs before clrlwi.
+[[entrypoint.midasm_hook]]
+address = 0x82215240
+name = "RRXX_SliderStats"
+registers = ["r9", "r10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221527C
+name = "RRXX_SliderStats"
+registers = ["r6", "r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82217DA0
+name = "RRXX_SliderBegin"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822243F8
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x82224404
+
+[[entrypoint.midasm_hook]]
+address = 0x82224540
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x8222454C
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E74C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E790
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E7D4
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E818
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E85C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F2D8
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F31C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F360
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221CE84
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221CEB4
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E6C4
+name = "RRXX_SliderHeight"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82215CCC
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8222649C
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82224410
+name = "RRXX_SliderHeightLayout"
+registers = ["r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822264D4
+name = "RRXX_SliderHeightLayout"
+registers = ["r10"]
+
+# Model visuals. Bind the signed record to the composite at load and update
+# individual channels during live editing. The body part is composite slot 1.
+
+[[entrypoint.midasm_hook]]
+address = 0x82180A9C
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82216F30
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221A0BC
+name = "RRXX_SliderMusclePreview"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82215E00
+name = "RRXX_SliderBodyPreview"
+registers = ["r8", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82212B70
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82212B84
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82213918
+name = "RRXX_SliderBodySource"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220A754
+name = "RRXX_SliderMuscleCapture"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220A7C8
+name = "RRXX_SliderMuscleRestore"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277B44
+name = "RRXX_SliderBodyCapture"
+registers = ["r1"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277BE0
+name = "RRXX_SliderBodyRestore"
+registers = ["r1", "f8", "f0", "f7", "f12", "f10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277F34
+name = "RRXX_SliderBodyRemap"
+registers = ["r1", "r30", "f30"]
+jump_address_on_true = 0x82277F50
+
+[[entrypoint.midasm_hook]]
+address = 0x8220DF50
+name = "RRXX_SliderBake"
+registers = ["r3", "r5", "f1"]
+jump_address_on_true = 0x8220DF54
+
+[[entrypoint.midasm_hook]]
+address = 0x8220DF3C
+name = "RRXX_SliderBakeSource"
+registers = ["r4", "r11", "f1"]

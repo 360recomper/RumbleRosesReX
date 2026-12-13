@@ -3149,7 +3149,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede107..e09decf 100644
+index 4ede107..ff21a1b 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3228,7 +3228,7 @@ index 4ede107..e09decf 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,370 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,380 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3477,6 +3477,16 @@ index 4ede107..e09decf 100644
 +    ImGui::TextDisabled("(Mistress)");
 +    ImGui::TextDisabled("Hold LT and press A to select Mistress.");
 +    ImGui::TextWrapped("Unlock the corresponding wrestler first, or enable \"Unlock everything\".");
++    if (rex::cvar::GetFlagInfo("unlock_sliders")) {
++      checkbox("Unlock sliders", "unlock_sliders");
++      ImGui::TextWrapped("Enable locked tabs and wrestler height. Standard range is 0 to 100%% and 165 to 180 cm.");
++      checkbox("Unlock range", "extended_sliders");
++      ImGui::TextWrapped("Body and muscle sliders have no percentage limits. Height is 155 to 190 cm. "
++                         "Reopen Customize to apply. Extreme edits can distort models, affect abilities and persist in saves.");
++      checkbox("Unlock visual clamping", "unlock_visual_clamping");
++      ImGui::TextWrapped("Show values below 0%% and above 100%% the next time the character loads. "
++                         "This option only changes appearance.");
++    }
 +  }
 +
 +  {
@@ -3600,7 +3610,7 @@ index 4ede107..e09decf 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +612,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +622,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3654,7 +3664,7 @@ index 4ede107..e09decf 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +666,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +676,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3667,7 +3677,7 @@ index 4ede107..e09decf 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +679,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +689,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3682,7 +3692,7 @@ index 4ede107..e09decf 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +743,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +753,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3695,7 +3705,7 @@ index 4ede107..e09decf 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +791,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +801,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3711,7 +3721,7 @@ index 4ede107..e09decf 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +826,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +836,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3720,7 +3730,7 @@ index 4ede107..e09decf 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +887,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +897,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }
