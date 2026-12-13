@@ -2,6 +2,8 @@
 
 #include "generated/default/rumble_roses_xx_init.h"
 
+#include "japanese_media.h"
+
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -55,7 +57,7 @@ bool XexMatches() {
 
 }  // namespace
 
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
+void RRXX_CheckXexImage(const std::filesystem::path& xex_host, rex::filesystem::VirtualFileSystem& vfs) {
   std::ifstream in(xex_host, std::ios::binary);
   if (!in) {
     REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
@@ -69,6 +71,7 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
     }
   }
   if (hash == kUsaXexFnv1a || hash == kJapanXexFnv1a) {
+    rrxx::ConfigureJapaneseMedia(vfs, xex_host.parent_path(), hash == kJapanXexFnv1a);
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }

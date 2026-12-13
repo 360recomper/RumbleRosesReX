@@ -12,6 +12,54 @@ public static class JapaneseMedia
         ("movies/movie001.wmv", 89206338, "727e25dbb940aedfdc401230ab3f28bc9a2819f3817d0f14a0d73ac0602e6105")
     };
 
+    const string ChoiceFile = "japanese-voices.txt";
+
+    public static bool Selected(string gameDir, DiscRegion region)
+    {
+        string path = Path.Combine(gameDir, ChoiceFile);
+        string? line = File.Exists(path) ? File.ReadLines(path).FirstOrDefault() : null;
+        return region == DiscRegion.Japan ? line != "japan:off" : line == "usa:on";
+    }
+
+    static string? Conflict(DiscRegion region, string? mods)
+    {
+        if (string.IsNullOrEmpty(mods)) return null;
+        string[] targets = region == DiscRegion.Japan
+            ? ["pac/sound_e.pac"]
+            : ["pac/sound_e.pac", "movies/movie100.wmv", "movies/movie101.wmv"];
+        foreach (var path in targets)
+            if (File.Exists(Path.Combine(mods, path)))
+                return $"Japanese voices unavailable. A mod replaces {path}. Disable the conflicting mod to use Japanese voices.";
+        return null;
+    }
+
+    public static string? CheckLaunch(string gameDir, DiscRegion region, string? enabledModsRoot)
+    {
+        if (!Selected(gameDir, region)) return null;
+        if (Conflict(region, enabledModsRoot) is { } reason) return reason;
+        if (region == DiscRegion.Usa && !Ready(gameDir))
+            return "Japanese media is missing or damaged. Choose the Japanese disc or folder again in Setup.";
+        return null;
+    }
+
+    public static void Select(string gameDir, DiscRegion region, bool enabled, string? enabledModsRoot = null)
+    {
+        if (enabled)
+        {
+            if (Conflict(region, enabledModsRoot) is { } reason) throw new InvalidDataException(reason);
+            if (region == DiscRegion.Usa && !Ready(gameDir))
+                throw new InvalidDataException("Import Japanese media first.");
+        }
+        var file = Path.Combine(gameDir, ChoiceFile);
+        string temp = file + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllText(temp, (region == DiscRegion.Japan ? "japan:" : "usa:") + (enabled ? "on" : "off"));
+            File.Move(temp, file, true);
+        }
+        finally { File.Delete(temp); }
+    }
+
     static bool Matches(string path, long size, string hash)
     {
         var file = new FileInfo(path);

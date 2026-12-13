@@ -87,6 +87,29 @@ try
                 finally { Directory.Delete(root, true); }
                 break;
             }
+            case "selection":
+            {
+                var game = Directory.CreateTempSubdirectory("rrxx-choice-").FullName;
+                try
+                {
+                    Equal(false, JapaneseMedia.Selected(game, DiscRegion.Usa));
+                    Equal(true, JapaneseMedia.Selected(game, DiscRegion.Japan));
+                    Throws<InvalidDataException>(() => JapaneseMedia.Select(game, DiscRegion.Usa, true));
+                    JapaneseMedia.Select(game, DiscRegion.Japan, false);
+                    Equal(false, JapaneseMedia.Selected(game, DiscRegion.Japan));
+                    Equal(false, JapaneseMedia.Selected(game, DiscRegion.Usa));
+                    File.WriteAllText(Path.Combine(game, "japanese-voices.txt"), "bogus");
+                    Equal(true, JapaneseMedia.Selected(game, DiscRegion.Japan));
+                    var mods = Directory.CreateDirectory(Path.Combine(game, "other-mods", "pac"));
+                    File.WriteAllText(Path.Combine(mods.FullName, "sound_e.pac"), "other");
+                    Equal(true, JapaneseMedia.CheckLaunch(game, DiscRegion.Japan, mods.Parent!.FullName)!.Contains("sound_e.pac"));
+                    Equal(null, JapaneseMedia.CheckLaunch(game, DiscRegion.Japan, null));
+                    Throws<InvalidDataException>(() => JapaneseMedia.Select(game, DiscRegion.Japan, true, mods.Parent.FullName));
+                    Equal("bogus", File.ReadAllText(Path.Combine(game, "japanese-voices.txt")));
+                }
+                finally { Directory.Delete(game, true); }
+                break;
+            }
             case "stage-real":
                 using (var us = new Xgd(Image("RRXX_US_ISO")))
                 using (var japan = new Xgd(Image("RRXX_JP_ISO")))
