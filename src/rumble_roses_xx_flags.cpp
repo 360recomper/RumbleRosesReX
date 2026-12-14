@@ -75,6 +75,10 @@ REXCVAR_DEFINE_BOOL(free_camera_screenshots, true, "Game",
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 #endif
 
+REXCVAR_DEFINE_BOOL(cheats_enabled, true, "Game",
+                    "Apply global and team cheats without changing individual selections.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(unlock_all, false, "Game",
                     "Unlock all characters (incl. alter egos and Lady X) and all\n"
                     "\"Others\" shop items. Unlocks are kept in the save once it saves")

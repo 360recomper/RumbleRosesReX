@@ -10,6 +10,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
 - **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
+  - **Enable cheats**. Switch all cheats on or off without losing individual selections. Defaults to on.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.
   - **Infinite health**. Restores overall and body-part health.
@@ -133,7 +134,9 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 ### Cheats
 
-Open **Cheats** in launcher Settings or press **F4** in game. Team cheats require the base game without Title Update 2. Changes save immediately. Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause all cheats while keeping your selections visible and editable. Money and unlocks already granted stay in place.
+
+Team cheats require the base game without Title Update 2. Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
 | Team cheat | What it does |
 |---|---|
