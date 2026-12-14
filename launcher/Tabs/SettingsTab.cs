@@ -164,7 +164,6 @@ public class SettingsTab : ILauncherTab
         }
 
         var group = AddGroup(col, "Cheats");
-        AddCheat(group, "team_cheats_enabled", "Enable team cheats", defaultValue: true);
         AddCheat(group, "unlock_all", "Unlock everything (costumes, items, characters)");
         AddCheat(group, "infinite_money", "Infinite money");
         var autoSs = new DarkCheck { Text = "Keep Super Star unlocked (launcher only)", AutoSize = true };
@@ -190,7 +189,8 @@ public class SettingsTab : ILauncherTab
         group.Controls.Add(autoSs);
         group.Controls.Add(Ui.Text("On by default. The launcher backs up saves and sets every wrestler's popularity to 100% when you enable this option and at startup. "
             + "Super Star unlocks at 80%. In character select, press left/right on \"Normal\" for \"Superstar\"."));
-        group.Controls.Add(Ui.Text("The team switch affects only Player 1 and Player 2, including CPU wrestlers and tag partners."));
+        AddCheat(group, "team_cheats_enabled", "Enable cheats", defaultValue: true);
+        group.Controls.Add(Ui.Text("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners."));
         void AddTeam(string title, string prefix)
         {
             var team = AddGroup(group, title);

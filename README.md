@@ -10,10 +10,10 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
 - **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything, Infinite money and Keep Super Star unlocked work independently. Team cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
-  - **Enable team cheats**. Switch Player 1 and Player 2 cheats on or off together without losing selections. Defaults to on.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.
   - **Keep Super Star unlocked**. Moved from Saves to launcher Settings → Cheats. Existing preferences and save backups stay in place.
+  - **Enable cheats**. Switch Player 1 and Player 2 cheats on or off together without losing selections. Defaults to on.
   - **Infinite health**. Restores overall and body-part health.
   - **Infinite finishing moves**. Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. Replaces the old human-only `infinite_special` setting.
   - **Infinite submission endurance**. Keeps the submission timer from expiring. The wrestler can still struggle free.
@@ -135,9 +135,9 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 ### Cheats
 
-Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable team cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
 
-**Unlock everything**, **Infinite money** and **Keep Super Star unlocked** work independently of the team switch. Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+**Unlock everything**, **Infinite money** and **Keep Super Star unlocked** work independently of this switch. Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
 
 Team cheats require the base game without Title Update 2. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
