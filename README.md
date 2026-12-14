@@ -33,8 +33,10 @@ It runs the original game code natively. It is not an emulator.
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
-With the game update installed, **Play** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
-with its saved renderer preference.
+With Title Update 2 installed, **Play** uses the renderer selected in **Settings**. Native D3D12 is the default
+on supported builds. If shader preparation or device startup fails, the launcher keeps TU2 active and falls back
+to Emulated. Older emulated-only TU2 builds keep your saved preference. **Remove update** in Setup returns Play
+to the base game with the current renderer setting.
 
 ## Controls
 
