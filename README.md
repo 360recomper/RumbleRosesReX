@@ -58,26 +58,15 @@ It runs the original game code natively. It is not an emulator.
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
 - Bloom setting (off / reduced / original) and live background blur control in F4
-- **F5** toggles wrestler subdivision (off by default). Rebind it under
-  **Input → Keybinds → System**. In **F4**, choose Body, Clothing or both.
-  Both start selected. Toggling subdivision preserves your choices.
-  **Edge divisions** applies to both layers. At 2× (recommended), 3× or 4×,
-  each triangle becomes 4, 9 or 16 triangles. Higher levels can slow gameplay.
-- **F4 → Wireframe** shows edges alone or over textures. Choose Wrestlers or
-  Entire scene. White marks original edges and green marks new interior edges.
-  **Turn wireframe off before taking photos.** The game saves the scene lines.
-- **F4 → Statistics** defaults to Off. FPS shows the game frame rate in the
-  lower-right corner. Full adds original and drawn triangle counts for each
-  layer, excluding shadows. “No matching mesh” means no verified geometry for
-  that layer in this frame.
-- Experimental, native D3D12 only. Verified pieces include Reiko's red and
-  Superstar outfits and Dixie's cowprint outfit. Other meshes stay stock.
-- **F4 in game:** quick settings menu and Quit
+- [Quick settings](#quick-settings) with mouse and controller support
+- [Free camera and HUD-free snapshots](#free-camera-base-game) in the base game
+- [Game options](#game-options-base-game) for customization, entrances and Exhibition
+- [Wrestler subdivision and render statistics](#wrestler-subdivision) in builds with subdivision support
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
 - **Mods folder:** drop in replacement files without touching your game files
 - **Custom costume slots:** add community costumes as *new* costumes instead of replacing official ones
-- Optional cheats for unlocks, money and each team (off by default)
+- Optional [cheats](#cheats) for unlocks, money and each team
 
 ## Install
 
@@ -97,10 +86,17 @@ hold **Shift** while starting, or double-click **Launcher Settings.bat** (create
 With the game update installed, **Play** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
 with its saved renderer preference.
 
+### Launcher updates
+
+Use **Play → Check now** to look for a new game release from this fork. Enable automatic update checks on the Play tab to check when the launcher opens.
+
 ## Controls
 
-An Xbox controller is recommended. Press **F4** at any time for quick settings and Quit.
-With the game update and the Digital Camera, pause a match and press **Back**, then **A** to save a photo.
+An Xbox controller is recommended. With Title Update 2 installed, buy the **Digital Camera** in the Shop. Pause a match, then press **Back** and **A** to save a photo.
+
+### Quick settings
+
+Press **F4** to open Quick settings with mouse dropdowns. Press **Back + Start** to open it in controller mode. Press the chord again or select **Close menu** next to **Quit game** to return. Use **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan in controller mode. Focus stays in the menu when a setting changes, even with the mouse pointer over it.
 
 **Menu scale** defaults to **Auto**, which fits the F4 menu to your game window and Windows display scale.
 At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit smaller windows without
@@ -109,7 +105,11 @@ forgetting your choice. Changes in F4 take effect immediately. You can also rest
 
 ### Free camera (base game)
 
-Click **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
+[![Free camera controls in a match, including vertical orbit, zoom, frame stepping and a HUD-free snapshot](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.webp)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
+
+[Watch the 30-second free camera demo (720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
+
+Press **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
 
 | Controller | Action |
 |---|---|
@@ -146,7 +146,48 @@ Back keeps its normal function in the game's pause menu. Back + Start still open
 | Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
 
-Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
+Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu. Reset settings stay saved across restarts and later edits. When graphics settings are missing, the launcher and F4 both show 720p and 4× anisotropic filtering. Both preserve a saved 8× filtering setting.
+
+### Game options (base game)
+
+Open **F4 → Game options** for customization and offline match shortcuts. Each option starts off and saves independently.
+
+| Option | Effect |
+|---|---|
+| Unlock sliders | Opens locked Customize tabs and lets you edit height. |
+| Unlock range | Extends body and muscle sliders below 0% and above 100%. Height runs from 155 to 190 cm. |
+| Unlock visual clamping | Shows extended values, including saved values, the next time the wrestler model loads. |
+| Skip entrances | Skips the match entrance while preserving the saved match rule. |
+| Swap entrances | Requests the LT entrance shortcut. With both switches on, Skip takes priority. |
+| Fantasia entrance | Requests the RT entrance shortcut in Queen’s Match. |
+| Non-Non / Sebastian | Requests the LT shortcut when confirming Black Belt Demon or Mistress in Exhibition. Unlock the corresponding wrestler first or enable **Unlock everything**. |
+
+Reopen Customize after changing slider access or range. Extreme edits can distort models, affect abilities and persist in saves. The match shortcuts show their controller inputs in F4.
+
+### Wrestler subdivision
+
+In builds with subdivision support, press **F5** to toggle smoothing for supported wrestler meshes in the native D3D12 renderer. Subdivision starts off. Rebind the shortcut under **Input → Keybinds → System**.
+
+- **Layers and edge divisions.** Select Body, Clothing or both in F4. Both layers start selected and keep their selection when you toggle subdivision. Choose 2×, 3× or 4× to split each triangle into 4, 9 or 16. Start at 2× for gameplay.
+- **Wireframe.** Show edges alone or over textures for Wrestlers or the Entire scene. White marks original edges. Green marks new interior edges. Turn wireframe off before taking photos because the lines appear in saved pictures.
+- **Statistics.** Choose Off, FPS or Full. Full adds original and drawn triangle counts for each layer, excluding shadows. “No matching mesh” means the current frame has no supported geometry for that layer.
+
+Verified pieces include Reiko’s red and Superstar outfits and Dixie’s cowprint outfit. Other meshes use their original geometry. Higher levels can slow gameplay.
+
+#### Subdivision showcase
+
+Reiko Hinomoto’s entrance with both layers enabled at 4×. The selected meshes go from 15,834 to 253,344 triangles. Captures use the same entrance cues across separate runs, with slight animation differences. Select any preview to open the original 4K PNG.
+
+| 4× body and clothing | Original geometry | 4× wireframe over textures |
+|:---:|:---:|:---:|
+| [![Reiko Hinomoto, entrance 2460, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-4x.png) | [![Reiko Hinomoto, entrance 2460, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-off.png) | [![Reiko Hinomoto, entrance 2460, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-wireframe.png) |
+| [![Reiko Hinomoto, entrance 1768, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-4x.png) | [![Reiko Hinomoto, entrance 1768, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-off.png) | [![Reiko Hinomoto, entrance 1768, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-wireframe.png) |
+| [![Reiko Hinomoto, entrance 1914, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-4x.png) | [![Reiko Hinomoto, entrance 1914, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-off.png) | [![Reiko Hinomoto, entrance 1914, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-wireframe.png) |
+| [![Reiko Hinomoto, entrance 2226, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-4x.png) | [![Reiko Hinomoto, entrance 2226, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-off.png) | [![Reiko Hinomoto, entrance 2226, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-wireframe.png) |
+
+### Experimental D3D12 graphics
+
+Test builds can expose live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. See [graphics support](docs/graphics-support.md) and [test-build setup](dlss5/README-DLSS5.txt).
 
 ### Cheats
 
@@ -221,14 +262,13 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 This repository is a fork of [wowjinxy/RumbleRosesReX](https://github.com/wowjinxy/RumbleRosesReX) (the ReXGlue
 recompilation project for Rumble Roses XX). It contains the project, the title hooks, the launcher source and an
 SDK patch. It does not contain game files, generated recompiled code or build products.
-Build instructions: [BUILDING.md](BUILDING.md).
+[Build instructions](BUILDING.md) cover the local build command that packages the base game, Title Update 2 and launcher from one commit and verifies the ZIP and DLLs. Publishing uses a separate command, a matching version tag and passing checks. GitHub Actions checks the launcher, free camera and SDK patch on fork main.
+
+The local match probe has input scripts for Tag, Street Fight and Pure Humiliation Match. The virtual controller helper supports live F4 checks. See [contributor instructions](AGENTS.md) for setup and isolated gameplay probes.
 
 ## Credits
 
 See [CREDITS.md](CREDITS.md). Third-party licences are in [licenses](licenses).
-
-Native D3D12 DLAA and DLSS 5 are [experimental](docs/graphics-support.md).
-Release builds keep stock graphics. See [optional setup](dlss5/README-DLSS5.txt) for test builds.
 
 ## Legal
 
