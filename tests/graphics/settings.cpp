@@ -8,6 +8,7 @@ int main() {
     assert(next("dlaa",1,true)=="nr");
     assert(next("nr",1,true)=="off");
     assert(next("off",-1,true)=="nr");
+    assert(next("off",1,false)=="dlaa");
     assert(next("dlaa",1,false)=="off");
     assert(next("unknown",1,true)=="off");
 }

@@ -6,6 +6,7 @@ public class Dlss5Tab : ILauncherTab
     readonly Label models = Ui.Text("");
     readonly Label last = Ui.Text("");
     readonly Label info = Ui.Text("");
+    readonly Label playNotice = Ui.Text("");
     readonly Button setup;
     CancellationTokenSource? running;
     string? fp16, signed, local;
@@ -15,7 +16,8 @@ public class Dlss5Tab : ILauncherTab
     public Dlss5Tab()
     {
         col.Controls.Add(Ui.Head("Native graphics setup"));
-        col.Controls.Add(Ui.Text("Choose the matching graphics ZIP to install or repair DLAA. For DLSS 5, supply your own neural runtime. Existing models are kept during repair."));
+        col.Controls.Add(Ui.Text("Install DLAA here. For DLSS 5, choose the nvngx_dlssnr.dll for your GPU. Repair keeps existing models."));
+        col.Controls.Add(playNotice);
         col.Controls.Add(models);
         col.Controls.Add(Ui.AutoBtn("Choose RTX 4090 FP16…", (_,_) => { fp16 = Pick("Neural runtime|nvngx_dlssnr.dll"); OnShown(); }));
         col.Controls.Add(Ui.AutoBtn("Choose RTX 5090 signed…", (_,_) => { signed = Pick("Neural runtime|nvngx_dlssnr.dll"); OnShown(); }));
@@ -24,7 +26,7 @@ public class Dlss5Tab : ILauncherTab
             if (dialog.ShowDialog(col) == DialogResult.OK) local = dialog.SelectedPath;
             info.Text = local ?? "Use online downloads.";
         }));
-        setup = Ui.AutoBtn("Install or repair from ZIP…", async (_,_) => await Install());
+        setup = Ui.AutoBtn(Dlss5.Bundled ? "Install or repair" : "Install or repair from ZIP…", async (_,_) => await Install());
         col.Controls.Add(setup);
         col.Controls.Add(Ui.AutoBtn("Cancel setup", (_,_) => running?.Cancel()));
         col.Controls.Add(info);
@@ -39,25 +41,37 @@ public class Dlss5Tab : ILauncherTab
     }
     public void OnShown()
     {
+        playNotice.Text = Dlss5.PlayNotice ?? "";
+        playNotice.Visible = playNotice.Text.Length > 0;
         string State(bool fp, string? path) => path != null ? "selected" : Dlss5.HasModel(fp) ? "installed" : "absent";
         models.Text = $"FP16 {State(true,fp16)} · Signed {State(false,signed)}";
-        last.Text = Dlss5.LastRun();
+        last.Text = Dlss5.Installed && !Dlss5.MatchesGame()
+            ? "Game updated. Repair graphics components." : Dlss5.LastRun();
         setup.Enabled = running == null && Dlss5.Pin?.Length == 64;
         if (Dlss5.Pin?.Length != 64) info.Text = "This build has no matching optional package.";
     }
     async Task Install()
     {
-        if (running != null || Pick("Graphics package|*.zip") is not string zip) return;
+        if (running != null) return;
+        var zip = Dlss5.Bundled ? null : Pick("Graphics package|*.zip");
+        if (!Dlss5.Bundled && zip == null) return;
         setup.Enabled = false;
         running = new();
         try
         {
-            await Dlss5.RunSetup(zip,fp16,signed,local,new Progress<string>(s => info.Text = s),running.Token);
+            var log = new Progress<string>(s => info.Text = s);
+            if (zip == null) await Dlss5.RunBundledSetup(fp16, signed, local, log, running.Token);
+            else await Dlss5.RunSetup(zip, fp16, signed, local, log, running.Token);
             signed = fp16 = null;
             info.Text = "Installed. Choose graphics options in Settings.";
         }
         catch (OperationCanceledException) { info.Text = "Setup cancelled."; }
-        catch (Exception ex) { info.Text = ex.Message; }
+        catch (Exception ex)
+        {
+            if (ex.Message == Dlss5.InvalidFp16) fp16 = null;
+            if (ex.Message == Dlss5.InvalidSigned) signed = null;
+            info.Text = ex.Message;
+        }
         finally { running.Dispose(); running = null; OnShown(); }
     }
 }

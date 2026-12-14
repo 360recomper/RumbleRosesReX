@@ -1,5 +1,4 @@
 #include "bootstrap.h"
-#include "qualified.h"
 #include <windows.h>
 #include <fstream>
 #include <mutex>
@@ -95,7 +94,7 @@ extern "C" __declspec(dllexport) const char RRXX_GRAPHICS_TEST_ONLY[] = "test";
 #endif
 
 bool startClient(const fs::path& root, Request request, bool native) noexcept try {
-    if (!allowClient || !native || !root.is_absolute()) return false;
+    if (!native || !root.is_absolute()) return false;
     auto game = root.parent_path() / "game";
     for (auto name : {"ReShade.ini","ReShade64.dll","dxgi.dll","d3d12.dll"})
         if (fs::exists(game / name)) return false;

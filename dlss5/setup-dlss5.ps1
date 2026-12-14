@@ -158,23 +158,35 @@ try {
     if ((Expand-Entries $Package $file "$target/$file") -ne 1) {throw "Missing or duplicate $file"}
     if ($manifest.files.$file -ne (Sha256 "$target/$file")) {throw "Component mismatch $file"}
   }
+  # The helper runs outside game/ and cannot resolve its app-local VC runtime there.
+  foreach ($dll in 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
+    if (Test-Path -LiteralPath "$parent/game/$dll") { Copy-Item -LiteralPath "$parent/game/$dll" $Host64 }
+  }
   foreach ($item in @(@('fp16/nvngx_dlssnr.dll',$Fp16),@('nvngx_dlssnr.dll',$Signed))) {
     $name,$source=$item
-    if (!$source) {
+    $retained = !$source
+    if ($retained) {
       $source="$Destination/models/$name"
       if (!(Test-Path -LiteralPath $source)) {continue}
     }
-    $file="$payload/models/$name"
+    $file="$work/$([guid]::NewGuid()).dll"
     Copy-Item -LiteralPath $source -Destination $file
+    $rejection=$null
     if ($name.StartsWith('fp16/')) {
-      if ((Sha256 $file) -ne 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED') { throw 'Invalid FP16 model' }
+      if ((Sha256 $file) -ne 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED') { $rejection='FP16 DLL rejected.' }
     } else {
       $sig=Get-AuthenticodeSignature -LiteralPath $file
       $vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($file)
       if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'NVIDIA Corporation' -or
           $vi.FileMajorPart -ne 310 -or $vi.FileMinorPart -ne 9 -or $vi.FileBuildPart -ne 16 -or
-          $vi.ProductName -ne 'NVIDIA DLSSNR') { throw 'Invalid signed neural model' }
+          $vi.ProductName -ne 'NVIDIA DLSSNR') { $rejection='NVIDIA-signed 310.9.16 DLL required.' }
     }
+    if ($rejection) {
+      if (!$retained) { throw $rejection }
+      Say "Skipped existing $name. $rejection"
+      continue
+    }
+    [IO.File]::Move($file,"$payload/models/$name")
   }
 New-Item -ItemType Directory -Force $Dl | Out-Null
 $P = @{}; foreach ($f in $Files) { $P[$f.Name] = Get-Verified $f }
@@ -193,11 +205,9 @@ $sh = Join-Path $D 'shaders\Shaders'; $tx = Join-Path $D 'shaders\Textures'
 
 $opti = $P['OptiScaler-NR-v0.8.92.zip']
 $runtime = Join-Path $Host64 'winmm.dll'
-if ($manifest.files.'OptiScaler-RRXX.dll') {
-  # Only the private tuning build contains a locally compiled OptiScaler.
-  if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
+# The Feeder host requires the RRXXTuneV1 export, even for DLAA.
+if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
       (Sha256 $runtime) -ne $manifest.files.'OptiScaler-RRXX.dll') {throw 'Tuning runtime mismatch'}
-} elseif ((Expand-Entries $opti 'OptiScaler.dll' $runtime) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
 if ((Expand-Entries $opti 'OptiScaler.ini' (Join-Path $Host64 'OptiScaler.ini')) -ne 1) { throw 'OptiScaler zip: OptiScaler.ini missing' }
 $od = Join-Path $Host64 'OptiScaler'
 if ((Expand-Entries $opti '' $od -Tree -TreeRoot 'OptiScaler/') -lt 1) { throw 'OptiScaler folder missing' }

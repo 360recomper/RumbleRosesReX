@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace RRXXLauncher;
 
 public record GraphicsStatus(int Schema, int Pid, string State, int Width, int Height,
-                             int RequestedNr, long Delivered, long Timeouts);
+                             int RequestedNr, long Delivered, long Timeouts, string? Reason = null);
 public static class Dlss5
 {
     public static string Root => Path.Combine(Paths.Root, "rrxx-graphics");
@@ -23,7 +23,26 @@ public static class Dlss5
         catch (UnauthorizedAccessException) { return false; }
     }
     public static bool Available => Marker("RRXX_GRAPHICS_V1");
-    public static bool TestBuild => Marker("RRXX_GRAPHICS_TEST_ONLY");
+    public static string? EmulationNotice(DiscRegion? region, bool tu2) => region switch
+    {
+        DiscRegion.Usa when tu2 => "Play uses the emulated TU2 build. DLAA and DLSS 5 require the native USA base game.",
+        DiscRegion.Japan => "The Japanese edition uses emulation. DLAA and DLSS 5 require the native USA base game.",
+        _ => null
+    };
+    public static string? PlayNotice => EmulationNotice(Paths.InstalledRegion, TitleUpdate.IsInstalled);
+    public static bool Bundled => typeof(Dlss5).Assembly.GetManifestResourceInfo("Graphics.Package") != null;
+
+    public static bool MatchesGame()
+    {
+        try
+        {
+            using var game = File.OpenRead(Paths.GameExe);
+            var expected = File.ReadAllText(Path.Combine(Root, "game.sha256")).Trim();
+            return Convert.ToHexString(SHA256.HashData(game)).Equals(expected, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public static string? Pin => typeof(Dlss5).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == "GraphicsPackageSha256")?.Value;
 
@@ -58,11 +77,29 @@ public static class Dlss5
             var dir = new DirectoryInfo(Path.Combine(Root,"sessions"));
             var last = dir.EnumerateDirectories().MaxBy(d => d.CreationTimeUtc);
             if (last != null && ReadStatus(Path.Combine(last.FullName, "status.json")) is { } s)
-                return $"Last session {s.State} · {s.Width}×{s.Height} · {s.Delivered} frames · {s.Timeouts} timeouts";
+                return $"Last session {s.State} · {s.Width}×{s.Height} · {s.Delivered} frames · {s.Timeouts} timeouts {s.Reason}".TrimEnd();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return "No verified session yet.";
     }
+
+    public static async Task<int> RunBundledSetup(string? fp16, string? signed, string? localFiles,
+        IProgress<string> log, CancellationToken ct)
+    {
+        using var input = typeof(Dlss5).Assembly.GetManifestResourceStream("Graphics.Package")
+            ?? throw new InvalidOperationException("Graphics package missing.");
+        var package = Path.Combine(Path.GetTempPath(), $"rrxx-{Guid.NewGuid():N}.zip");
+        try
+        {
+            await using (var output = new FileStream(package, FileMode.CreateNew, FileAccess.Write))
+                await input.CopyToAsync(output, ct);
+            return await RunSetup(package, fp16, signed, localFiles, log, ct);
+        }
+        finally { File.Delete(package); }
+    }
+
+    public const string InvalidFp16 = "FP16 DLL rejected.";
+    public const string InvalidSigned = "NVIDIA-signed 310.9.16 DLL required.";
 
     public static async Task<int> RunSetup(string package, string? fp16, string? signed, string? localFiles,
         IProgress<string> log, CancellationToken ct)
@@ -82,6 +119,8 @@ public static class Dlss5
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
+            // A launcher started from PowerShell 7 can inherit incompatible module versions.
+            psi.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(psi.FileName)!, "Modules");
             foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-File", script,
                 "-Package", package, "-ExpectedSha256", pin, "-Destination", Root, "-NoPause" })
                 psi.ArgumentList.Add(arg);
@@ -98,7 +137,16 @@ public static class Dlss5
             while (await child.StandardOutput.ReadLineAsync() is { } line) log.Report(line);
             await child.WaitForExitAsync();
             if (child.ExitCode != 0) ct.ThrowIfCancellationRequested();
-            if (child.ExitCode != 0) throw new IOException(await error);
+            if (child.ExitCode != 0)
+            {
+                var detail = await error;
+                var messageText = string.Join(" ", detail.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                if (messageText.Contains("PSSecurityException") || messageText.Contains("running scripts is disabled"))
+                    throw new IOException("Windows PowerShell policy blocked setup. Ask your administrator to allow the installer.", new IOException(detail));
+                foreach (var message in new[] { InvalidFp16, InvalidSigned })
+                    if (messageText.Contains(message)) throw new InvalidDataException(message, new IOException(detail));
+                throw new IOException(detail);
+            }
             return child.ExitCode;
         }
         finally { File.Delete(script); File.Delete(script + ".cancel"); }

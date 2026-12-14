@@ -4,12 +4,13 @@ rem Usage: build-game-release.bat <game source> <sdk install dir> <build dir> [c
 rem "codegen" runs rexglue codegen first (needs <game source>\assets\default.xex).
 setlocal
 call "%~dp0env.bat" || exit /b 1
-set "SRC=%~1"
+set "SRC=%~f1"
 set "SDK=%~2"
 set "BLD=%~3"
 set "TU2=OFF"
-set "NATIVE="
-if defined RRXX_NATIVE_ROOT set NATIVE=-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON "-DRRXX_NATIVE_ROOT=%RRXX_NATIVE_ROOT%"
+if not defined RRXX_NATIVE_ROOT set "RRXX_NATIVE_ROOT=%SRC%\out\graphics\native"
+if not defined RRXX_FEEDER_ROOT set "RRXX_FEEDER_ROOT=%SRC%\out\graphics\feeder"
+set NATIVE=-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON -DRRXX_GRAPHICS_TEST_MODES=OFF "-DRRXX_NATIVE_ROOT=%RRXX_NATIVE_ROOT%" "-DRRXX_FEEDER_ROOT=%RRXX_FEEDER_ROOT%"
 set "MANIFEST=rumble_roses_xx_manifest.toml"
 set "EXE=rumble_roses_xx.exe"
 if /i "%~5"=="tu2" (

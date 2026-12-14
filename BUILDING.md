@@ -2,12 +2,11 @@
 
 Windows 10/11 x64. You need your own `default.xex` from your own copy of the game.
 
-Tools: Visual Studio 2022 Build Tools (C++ workload + Windows SDK), LLVM/Clang, CMake, Ninja, Git, .NET 8 SDK (launcher only).
-Edit `build\env.bat` so it points at them.
+Use Visual Studio with the v143 x64 C++ toolset and runtime, Windows SDK, LLVM/Clang, CMake, Ninja, Git, Python 3, PowerShell 7.3+ and .NET 8 SDK.
 
 ## Fork build checks
 
-On fork main, GitHub Actions checks the launcher, camera and SDK patch with no game files. Run the full build on a trusted Windows PC with the tools below, Git, Python 3, PowerShell 7.2+ and an SDK that can publish .NET 8. The build uses the current commit. Commit source edits first.
+On fork main, GitHub Actions checks the launcher, camera and SDK patch with no game files. Run the full build on a trusted Windows PC with the tools below, Git, Python 3, PowerShell 7.3+ and an SDK that can publish .NET 8. The build uses the current commit. Commit source edits first.
 
 ```powershell
 # If LLVM isn't in Program Files\LLVM\bin, set $env:RRXX_LLVM_BIN to its bin folder.
@@ -17,7 +16,7 @@ $build
 
 The verified ZIP is at $build.Zip under the private snapshot in source\dist. Compare its SHA-256 with $build.Sha256. A failed invocation returns no package result.
 
-Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, fetches pinned SDK and renderer sources and builds the shader tools. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
+Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
 ### Future fork releases
 
@@ -31,28 +30,15 @@ With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (form
 
 It builds a fresh `RRXX-Recomp-<tag>.zip`, checks the tag, commit, CI, archive and launcher versions, and returns the local result. Only a separate invocation with `-Publish` creates a release. That invocation rebuilds and verifies its own archive. It uploads just the verified ZIP and refuses an existing release.
 
-## 1. SDK (ReXGlue v0.10.0 + our patch)
+## 1. Manual build preparation
 
-Rebuild and package `rexruntime.dll` with the SDK patch to include the native
-subdivision and wireframe controls in F4.
+Run these steps from the repo root in an x64 Visual Studio developer shell. The automated fork build above already runs them in its own dependency cache.
 
-```bat
-git clone https://github.com/rexglue/rexglue-sdk.git
-cd rexglue-sdk
-git checkout c94f5eb
-git submodule update --init --recursive
-git apply ..\RumbleRosesReX\sdk-patch\rexglue-sdk-v0.10-all-fixes.patch
-cd ..\RumbleRosesReX
-build\build-sdk-release.bat ..\rexglue-sdk ..\sdk-build ..\sdk-install
+```powershell
+pwsh -NoProfile -File build/prepare-graphics.ps1
 ```
 
-`c94f5eb` is the "Release v0.10.0" commit of the SDK. The patch adds the save/file fixes, the mods overlay, the F4 menu
-(settings, pad control, saves buttons, backend pick, sharpening), pause on focus loss and the portable `..\saves` / `..\mods` paths.
-
-Rebuild older SDK installs with this patch. Free camera needs the input driver to report when a controller disconnects or quick settings takes control.
-
-Windows note: if your clone checks symlinks out as one-line text files, `thirdparty/libmspack/cabextract/mspack/*`
-will fail to compile. Copy the real files over the stubs (they live one folder up under `mspack/`).
+Use the resulting SDK for both executables. The patched runtime supplies free camera, subdivision and the F4 graphics controls.
 
 ## 2. Game
 
@@ -73,21 +59,18 @@ shader extraction depends on the USA startup pack.
 ```powershell
 dotnet run --project tests/Regional -- disc discs-real base media media-real selection
 pwsh -File launcher/tests/regional-test.ps1 -Suite Media
-pwsh -File tests/run-media-vfs.ps1 -Sdk ..\sdk-install
+pwsh -File tests/run-media-vfs.ps1 -Sdk out\graphics\sdk-install
 ```
 
 Build the shared executable:
 
 ```bat
-build\build-game-release.bat . ..\sdk-install ..\game-build codegen
+build\build-game-release.bat . out\graphics\sdk-install ..\game-build codegen
 ```
 
 Result: `..\game-build\rumble_roses_xx.exe`.
 
-Native renderer (what the release ships): clone https://github.com/360recomper/rrxx-native as `..\native` (next to this
-folder), run `python ..\native\tools\rr_fetch_third_party.py`, and configure with
-`-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON` (cmake/native_renderer.cmake finds `..\native`). Without it the
-game builds with the emulated renderer only.
+The base build includes the native D3D12 renderer and graphics client. No separate graphics flag is required.
 
 ### Title Update 2 variant
 
@@ -96,7 +79,7 @@ the matching `default.xexp` from your TU2 package next to each other under `asse
 ReXGlue applies the sibling patch during codegen. Build it with the same SDK install as the base game.
 
 ```bat
-build\build-game-release.bat . ..\sdk-install ..\game-build-tu2 codegen tu2
+build\build-game-release.bat . out\graphics\sdk-install ..\game-build-tu2 codegen tu2
 ```
 
 The output is `..\game-build-tu2\rumble_roses_xx_tu2.exe`. `rumble_roses_xx_tu2_manifest.toml` holds the TU2 hook
@@ -110,55 +93,19 @@ After building the game, run these checks from the repository root. The input te
 call build\env.bat
 clang++ -std=c++23 -Isrc tests\free_camera_test.cpp src\free_camera.cpp -o ..\game-build\free_camera_test.exe
 ..\game-build\free_camera_test.exe
-clang++ -std=c++23 -msse4.1 -D_DLL -D_MT -Xclang --dependent-lib=msvcrt -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DSPDLOG_FMT_EXTERNAL -I..\sdk-install\include tests\input_system_test.cpp ..\sdk-install\lib\rexruntime.lib -o ..\game-build\input_system_test.exe
+clang++ -std=c++23 -msse4.1 -D_DLL -D_MT -Xclang --dependent-lib=msvcrt -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DSPDLOG_FMT_EXTERNAL -Iout\graphics\sdk-install\include tests\input_system_test.cpp out\graphics\sdk-install\lib\rexruntime.lib -o ..\game-build\input_system_test.exe
 ..\game-build\input_system_test.exe
 ```
 
 ## 3. Launcher and package
 
-Run packaging from a Visual Studio x64 developer prompt for its app-local C++ runtime. For native graphics testing first follow section 4.
-
-```bat
-cd launcher
-dotnet publish -c Release -o publish
-cd ..
-powershell -File build\package.ps1 -GameBuild ..\game-build -Tu2GameBuild ..\game-build-tu2
-```
-
-This creates `dist\RRXX-Recomp-<date>.zip` with both PC executables and shared runtime files. Game inputs stay local.
-For native-renderer releases, stage `rrxx_shader_cache.exe` and `XenosRecomp.exe` from
-`..\native\tools\build-shader-tools.bat` in the base build directory. The native build stages `rrxx_prelink.exe`,
-`pipelines_seed.bin` and the DXC DLLs there.
-
-## 4. Optional D3D12 graphics
-
-Use a disposable tree under `out/graphics`. Follow steps 1 and 2 with ReXGlue `c94f5eb` and the full SDK patch, install to `out/graphics/sdk-install`, and use the native checkout below for third-party setup. Keep game data outside distributable packages.
-
-From a developer PowerShell with Clang, Ninja and CMake on PATH, use clean checkouts of [rrxx-native](https://github.com/360recomper/rrxx-native) `ac5495fcc1503d08b31ff09481eed55adf44cbd2` in `native`, [Feeder](https://github.com/jlrouzies-fr/DLSS5-Feeder) `3c09eabcd138a68d144b6cc396a23e6b493eea4d` in `feeder` and [NVIDIA DLSS](https://github.com/NVIDIA/DLSS) `v310.9.16` in `DLSS`, all under `out/graphics`. Apply patches once. Install the SDK headers and x64 import library per Feeder's `external/ngx/README.md`.
+From the same developer shell, run
 
 ```powershell
-$lab = "$PWD/out/graphics"
-$feed = "$lab/feeder"
-git -C "$lab/native" apply --ignore-space-change "$PWD/native-patch/rrxx-sr.patch"
-git -C $feed apply "$PWD/dlss5/feeder-rrxx.patch"
-& "$feed/host/build-host.bat"
-pwsh -NoProfile -File tests/graphics/host-contract.ps1 -FeedRoot $feed
-foreach ($test in 'ON','OFF') {
-  cmake -S . -B "$lab/game-$test" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_PREFIX_PATH=$lab/sdk-install" "-DRRXX_NATIVE_ROOT=$lab/native" "-DRRXX_FEEDER_ROOT=$feed" -DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON -DRRXX_GRAPHICS=ON "-DRRXX_GRAPHICS_TEST_MODES=$test"
-  cmake --build "$lab/game-$test" --target rumble_roses_xx rrxx_graphics
-}
+pwsh -NoProfile -File build/package.ps1 -GameBuild ..\game-build -Tu2GameBuild ..\game-build-tu2
 ```
 
-For isolated local testing, `pwsh -NoProfile -File tests/graphics/setup.ps1 -StageTest` creates a fresh test directory with a matching launcher, game and `TEST-ONLY.zip`. Supply your own data in this private copy and follow [setup](dlss5/README-DLSS5.txt). Never ship this fixture. See [qualification](docs/graphics-support.md).
-
-To verify a local release candidate use fresh output paths. The archive pin comes from the launcher build. Without a pin, setup is disabled. Release has no approved modes yet and hides the setup tab. Before any distribution, review the linked SDK terms and bundled notices.
-
-```powershell
-$zip = "$lab/components.zip"
-pwsh -NoProfile -File dlss5/package-dlss5.ps1 -Client "$lab/game-OFF/rrxx_graphics.addon64" -HostExe "$feed/host/dlss5-feed-host64.exe" -Output $zip
-$digest = (Get-FileHash -LiteralPath $zip).Hash
-dotnet publish launcher/RRXXLauncher.csproj -c Release -o launcher/publish "-p:GraphicsPackageSha256=$digest"
-```
+The packager publishes the launcher with the matching graphics components and SHA-256. The archive in `dist` includes the base and TU2 executables, shared runtime, native shader tools, notices and OptiScaler source archive. Game assets and neural models stay local. See [graphics setup](dlss5/README-DLSS5.txt). Diagnostic builds cannot ship.
 
 ## Native subdivision tests
 

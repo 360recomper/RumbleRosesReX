@@ -1,14 +1,16 @@
 RRXX optional native graphics
 
-Release builds currently use stock graphics. See docs/graphics-support.md for
-measured results. Test builds can request DLAA and DLAA with DLSS 5 neural
-rendering. Both operate at equal input and output size. Use native D3D12,
-render scale 2 at 2560x1440 and Auto or Bilinear. Higher internal scales
-downsample. Existing spatial FSR and sharpening remain separate.
+DLAA and DLAA + DLSS 5 are experimental. Temporal starts Off.
+Use native D3D12 and Auto or Bilinear with matching render and output
+sizes (for example scale 2 at 2560x1440). FSR disables Temporal.
 
-Close the game before setup. Use the DLSS tab with the matching pinned
-package. An empty package pin disables installation. Repair verifies and
-preserves imported runtimes. Launcher settings apply at launch. Use F4
+Close the game. Open DLSS in the launcher. Choose your model below for
+DLSS 5 or skip that step for DLAA. Select Install or repair. The launcher
+includes the matching helper and downloads verified dependencies unless
+you choose an offline folder. Repair keeps valid models. Windows PowerShell
+script restrictions can prevent setup. The launcher reports this inline.
+
+Launcher settings apply at launch. Use F4
 to switch live between Off, DLAA and DLAA + DLSS 5. The optional client
 loads at native startup when installed, including when Temporal is Off.
 The helper starts only when needed. Switching uses stock frames while a
@@ -59,6 +61,6 @@ Keep a .previous directory for interrupted repair recovery.
 Turn temporal processing off from F4. To unload the client, close the game and
 launcher and move rrxx-graphics aside. Preserve models and personal files.
 Restore by moving the folder back with its matching game build. Updates
-retain this folder. Repair with the matching package after a build change.
+retain this folder. Run Install or repair in the launcher after a build change.
 The legacy dlss5 folder is independent. No changes to saves, mods or runtime
 DLLs are needed. Never publish private sessions, game data or models.

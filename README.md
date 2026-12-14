@@ -5,7 +5,7 @@
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
 - **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), merged locally, pending upstream review). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
-- **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). Test builds support live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. Background blur defaults to off.
+- **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). The native USA base game now includes DLAA and DLSS 5 in standard Windows builds. Temporal starts off. Install matching components in the launcher and switch modes in Settings or F4. This change is pending the next fork release. TU2 and the Japanese edition still use the emulated renderer.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
@@ -187,7 +187,9 @@ Reiko Hinomoto’s entrance with both layers enabled at 4×. The selected meshes
 
 ### Experimental D3D12 graphics
 
-Test builds can expose live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. See [graphics support](docs/graphics-support.md) and [test-build setup](dlss5/README-DLSS5.txt).
+For the USA base game, choose Native and open **DLSS → Install or repair**. Temporal starts **Off**. Select DLAA or DLAA + DLSS 5 in Settings or F4. Use Auto or Bilinear with matching render and output sizes. With Title Update 2 installed, Play launches the emulated TU2 executable. The Japanese edition also uses emulation. Neither supports Temporal.
+
+DLAA works without a model. For DLSS 5, supply the RTX 4090 FP16 DLL or the NVIDIA-signed 310.9.16 DLL for RTX 5090. The 4090 path has been tested. RTX 5090 remains unverified. See [graphics support](docs/graphics-support.md) and [setup and fallback](dlss5/README-DLSS5.txt).
 
 ### Cheats
 

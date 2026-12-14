@@ -1,6 +1,14 @@
 # Native graphics qualification
 
-13 December 2026. No optional temporal mode has release approval. The release game bypasses the optional loader even with test preferences on disk. Existing stock bilinear, FSR, render scale, supersampling and emulated presentation remain separate.
+Native Windows releases include the graphics client and matched installer. Temporal starts Off. The following test-build measurements describe quality and pacing, independently of release availability. See [release setup](../dlss5/README-DLSS5.txt).
+
+## Release smoke test
+
+The extracted Windows package built 317 native shaders from a cold cache. With Temporal Off the game started without a helper. On RTX 4090, DLAA without a model delivered 266 frames by submission 300 at 1280×720. Setup rejected the FP16 DLL in the signed slot and accepted it in the 4090 slot.
+
+At 2560×1440 the FP16 helper created feature 18 and reported 256 GPU samples. By submission 600 the game had delivered 183 DLSS 5 frames with 10 timeouts. It subsequently fell back to DLAA. A 720p run also fell back. These runs establish delivery and fallback, not sustained performance. RTX 5090 has policy tests only.
+
+A separate scripted singles match with the release helper on the game adapter delivered 3,586 of 3,600 submissions on the RTX 4090 at 2560×1440. Between submissions 3,000 and 6,600 the timeout count rose from 15 to 29. DLSS 5 stayed active. This counts helper submissions after warmup, excluding frames the renderer skipped before submission. Presentation rate varied during the match.
 
 ## D3D12 test runs
 
@@ -18,21 +26,7 @@ Private 1440p RTX 4090 FP16 run (game PID 124572, helper PID 110044) exercised a
 
 The private F4 tuning build uses Feeder protocol `5252000C`. Each frame carries a validated snapshot of the controls. The helper applies it on the NGX thread. Model changes can require a fresh history. F4 commits those sliders on release. Stock frames are shown while the profile warms up. The normal 12 ms limit and three consecutive misses rule still apply to active frames.
 
-Use clean checkouts in `out/graphics`. Pin [Feeder](https://github.com/jlrouzies-fr/DLSS5-Feeder) to `3c09eabcd138a68d144b6cc396a23e6b493eea4d` in `feeder` and [OptiScaler NR](https://github.com/jlrouzies-fr/OptiScaler-DLSSNR-PreSR-Multipass) to `57aa64e03c3e6f74903fbd1d550748904cb9fd58` in `optisrc`. Initialize their submodules. From a Visual Studio developer PowerShell with the v143 toolset, run these steps before building the game and add-on.
-
-```powershell
-$lab = "$PWD/out/graphics"
-git -C "$lab/feeder" apply "$PWD/dlss5/feeder-rrxx.patch"
-git -C "$lab/optisrc" apply "$PWD/dlss5/optiscaler-rrxx.patch"
-Copy-Item src/graphics/rrxx_tuning.h "$lab/feeder/src/"
-Copy-Item src/graphics/rrxx_tuning.h "$lab/optisrc/OptiScaler/"
-& "$lab/feeder/host/build-host.bat"
-'#define VER_BUILD_COMMIT "57aa64e-rrxx"' | Set-Content -Encoding ascii "$lab/optisrc/OptiScaler/resource_build_commit.h"
-('#define VER_BUILD_DATE "' + (Get-Date -Format yyyyMMdd_HHmmss) + '"') | Set-Content -Encoding ascii "$lab/optisrc/OptiScaler/resource_build_date.h"
-msbuild "$lab/optisrc/OptiScaler.sln" /p:Configuration=Release /p:Platform=x64 /p:PreBuildEventUseInBuild=false /p:PostBuildEventUseInBuild=false
-```
-
-After rebuilding the patched SDK, game and add-on, run `tests/graphics/setup.ps1 -StageTest`. The private archive pins the local OptiScaler build with the `RRXXTuneV1` export. Keep it local. The release packager still excludes third-party DLLs and the release client remains disabled.
+Build the helper and add-on with the [Windows release instructions](../BUILDING.md).
 
 To check live changes, compare the `RRXX tuning` and `NR diagnostic creation` entries in the active helper's `OptiScaler.log`. Confirm the same helper PID continues delivering frames in `status.json`. Reset from F4, close and reopen the menu, and check that the temporal mode stays selected.
 
@@ -65,6 +59,6 @@ The first three runs share EXE SHA-256 beginning `B7EBF1E9`. The last two use `9
 2. Save the game PID in `pid.txt` and game EXE SHA-256 in `build.txt`. Record two QPC ticks in `qpc.txt`, one per line, inside the same uninterrupted active match. Keep diagnostic captures outside this interval. Check the match clock, window, adapter, scale and present mode.
 3. After verified shutdown of both owned processes, confirm installed hashes, mark `exit.ok` and move `rrxx-intervals.bin` to `timing.bin`. Collect `game.log` plus the matching `status.json`, `ReShade.log`, `dlss5-feed-host.log` and `OptiScaler.log` for temporal runs. Review full-size sequences separately for motion, cuts, HUD and faces. Save boolean fields `motion`, `cuts`, `hud`, `faces` in `review.json` only after review.
 4. For temporal runs save the session snapshot just before the window as `status-start.json`. Without it, any logged timeout fails. The recorder aligns host timings to the log timestamp of the first native present. The checker requires a 256-sample neural timing report at least every 15 seconds during active NR and rejects missing returns independently.
-5. Run `python -B tests/graphics/record.py DIR stock`, then the same command with `DIR dlaa CONTROL_ID`, `DIR fp16 CONTROL_ID` or `DIR signed CONTROL_ID`. Use the stock `cold` ID from its `run.json`. Evaluate the parent directory with `python -B tests/graphics/acceptance.py DIR_PARENT`. Two cold sessions per combination need distinct stock controls. Keep failed runs. Inspect every diagnostic and verify the actual runtime before changing the release allowlist.
+5. Run `python -B tests/graphics/record.py DIR stock`, then the same command with `DIR dlaa CONTROL_ID`, `DIR fp16 CONTROL_ID` or `DIR signed CONTROL_ID`. Use the stock `cold` ID from its `run.json`. Evaluate the parent directory with `python -B tests/graphics/acceptance.py DIR_PARENT`. Two cold sessions per combination need distinct stock controls. Keep failed runs. Inspect every diagnostic and verify the actual runtime before reporting a configuration as hardware validated.
 
-Require 60 continuous seconds, ≥59.5 FPS, nearest-rank p95 ≤18 ms and maximum ≤50 ms, with the requested output on every measured frame. Any fallback, unresolved visual review or missing evidence fails. A 5090 needs independent signed feature-18 evidence. Super Resolution, other temporal providers and Vulkan wait for the D3D12 gate. Frame Generation stays separate.
+Require 60 continuous seconds, ≥59.5 FPS, nearest-rank p95 ≤18 ms and maximum ≤50 ms, with the requested output on every measured frame. Any fallback, unresolved visual review or missing evidence fails. A 5090 needs independent signed feature-18 evidence. These measurements cover native-resolution D3D12 modes. Frame Generation stays separate.

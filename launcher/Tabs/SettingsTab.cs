@@ -295,9 +295,15 @@ public class SettingsTab : ILauncherTab
     {
         upscale.Visible = effectLabel.Visible = !native;
         nativeScale.Visible = sharp.Visible = native;
-        temporal.Visible = modeInfo.Visible = native && Dlss5.Available && Dlss5.TestBuild;
-        temporal.Enabled = Dlss5.Installed;
-        modeInfo.Text = !Dlss5.Installed ? "Install components on the DLSS tab first." :
+        modeInfo.Visible = Dlss5.Available;
+        temporal.Visible = native && Dlss5.Available;
+        bool installed = Dlss5.Installed;
+        bool ready = installed && Dlss5.MatchesGame();
+        temporal.Enabled = ready || temporal.SelectedIndex > 0;
+        modeInfo.Text = Dlss5.PlayNotice is { } notice ? notice :
+            !native ? "DLAA and DLSS 5 require the native renderer." :
+            !installed ? "Install components on the DLSS tab first." :
+            !ready ? "Repair components on the DLSS tab." :
             "Temporal mode (experimental). Match render size to output for DLAA. Higher scale downsamples. Use F4 to switch live. " +
             (Dlss5.HasModel(true) || Dlss5.HasModel(false) ? "" : "No model installed. DLSS 5 falls back to DLAA. ") + Dlss5.LastRun();
     }

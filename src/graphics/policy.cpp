@@ -21,7 +21,9 @@ Choice resolve(Request r, Adapter a, Inventory files) {
     if (!r.nr) return {r.mode, Model::None, "DLAA"};
     if (a.device == 0x2684 && files.fp16) return {r.mode, Model::Fp16, "FP16"};
     if (a.device == 0x2b85 && files.signedModel) return {r.mode, Model::Signed, "Signed"};
-    return {r.mode, Model::None, "Neural runtime unavailable"};
+    if (a.device == 0x2684) return {r.mode, Model::None, "DLAA only. RTX 4090 requires FP16."};
+    if (a.device == 0x2b85) return {r.mode, Model::None, "DLAA only. RTX 5090 requires NVIDIA-signed 310.9.16."};
+    return {r.mode, Model::None, "DLAA only. DLSS 5 unavailable on this GPU."};
 }
 
 std::string digest(const fs::path& path) {
