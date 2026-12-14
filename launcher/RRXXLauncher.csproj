@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../dlss5/setup-dlss5.ps1" LogicalName="Graphics.Setup" />
+    <EmbeddedResource Include="$(GraphicsPackagePath)" LogicalName="Graphics.Package" Condition="'$(GraphicsPackagePath)' != ''" />
     <AssemblyMetadata Include="GraphicsPackageSha256" Value="$(GraphicsPackageSha256)" />
     <EmbeddedResource Include="art\rose-64.png" LogicalName="RRXXLauncher.art.rose-64.png" />
     <EmbeddedResource Include="art\rose-256.png" LogicalName="RRXXLauncher.art.rose-256.png" />

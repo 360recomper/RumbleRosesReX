@@ -3260,7 +3260,7 @@ index 4ede107..968c1bd 100644
 +    });
 +#ifdef _WIN32
 +    if (rex::cvar::GetFlagInfo("rrxx_temporal") &&
-+        GetProcAddress(GetModuleHandleW(nullptr),"RRXX_GRAPHICS_TEST_ONLY")) {
++        GetProcAddress(GetModuleHandleW(nullptr),"RRXX_GRAPHICS_V1")) {
 +      auto dir = rex::filesystem::GetExecutableFolder().parent_path() / "rrxx-graphics";
 +      std::error_code ec;
 +      bool installed = std::filesystem::is_regular_file(dir / "manifest.txt",ec);
@@ -3278,8 +3278,8 @@ index 4ede107..968c1bd 100644
 +      auto status = addon ? reinterpret_cast<const char* (*)()>(
 +          GetProcAddress(addon,"RRXXTemporalStatus")) : nullptr;
 +      const char* output = !installed ? "Install graphics components in the launcher." :
-+          !status ? "Graphics client unavailable. Check setup." :
-+          scale == "fsr" ? "FSR disables Temporal. Choose Auto or Bilinear." : status();
++          !status ? "Graphics unavailable. Repair in launcher." :
++          scale == "fsr" ? "FSR disables Temporal. Choose Auto or Bilinear." : !has_nr && !aa ? "DLSS 5 requires a model in the launcher." : status();
 +      if (aa || scale == "fsr") {
 +        const bool live = std::string_view(output) == (nr ? "DLAA + DLSS 5 active" : "DLAA active");
 +        ImGui::TextColored(live ? ImVec4(0.45f,1,0.45f,1) : ImVec4(1,0.82f,0.3f,1),

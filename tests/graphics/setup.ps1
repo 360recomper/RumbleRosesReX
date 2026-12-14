@@ -38,8 +38,13 @@ if ($StageTest) {
 $argsSetup = @{Package="$root/check.zip"; ExpectedSha256=$hash; Destination=$dest; LocalFiles=$LocalFiles; NoPause=$true}
 function Install-Test { & ./dlss5/setup-dlss5.ps1 @argsSetup @args }
 function Reject-Test {
+  param([string]$ExpectedMessage)
   $failed=$false
-  try { Install-Test @args } catch { $failed=$true }
+  try { Install-Test @args } catch {
+    if ($ExpectedMessage -and $_.Exception.Message -ne $ExpectedMessage) { throw }
+    $failed=$true
+  }
+  if ((Get-FileHash "$dest/models/fp16/nvngx_dlssnr.dll").Hash -ne $priorModel) {throw 'lost model'}
   if (!$failed) { throw "unexpected setup success" }
   if ((Get-FileHash "$dest/manifest.txt").Hash -ne $script:prior) { throw "lost old install" }
 }
@@ -47,16 +52,17 @@ Install-Test
 if (!(Test-Path "$dest/host/OptiScaler/dlssnr/README.md")) { throw 'missing component tree' }
 if (!(Test-Path "$dest/host/nvngx_dlss.dll") -or (Test-Path "$dest/host/nvngx_dlssnr.dll")) {throw 'AA install'}
 Install-Test -Fp16 $Model
+$priorModel=(Get-FileHash "$dest/models/fp16/nvngx_dlssnr.dll").Hash
 $prior=(Get-FileHash "$dest/manifest.txt").Hash
 Copy-Item ./dlss5/setup-dlss5.ps1 "$root/setup.ps1"
 New-Item "$root/setup.ps1.cancel" -ItemType File | Out-Null
 $cancelled=$false
 try { & "$root/setup.ps1" @argsSetup } catch { $cancelled=$_.Exception.Message -eq 'Cancelled' }
 if (!$cancelled -or (Get-FileHash "$dest/manifest.txt").Hash -ne $prior) {throw 'cancel failed'}
-Reject-Test -Fp16 "$root/check.zip"
-Reject-Test -Signed $Model
+Reject-Test -ExpectedMessage "FP16 DLL rejected." -Fp16 "$root/check.zip"
+Reject-Test -ExpectedMessage "NVIDIA-signed 310.9.16 DLL required." -Signed $Model
 [IO.Directory]::Move($dest,"$dest.previous")
-Reject-Test -Fp16 "$root/check.zip"
+Reject-Test -ExpectedMessage "FP16 DLL rejected." -Fp16 "$root/check.zip"
 $zip=[IO.Compression.ZipFile]::Open("$root/check.zip",'Update')
 try { $zip.CreateEntry('../foreign.exe') | Out-Null } finally { $zip.Dispose() }
 $argsSetup.ExpectedSha256=(Get-FileHash "$root/check.zip").Hash

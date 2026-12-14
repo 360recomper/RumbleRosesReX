@@ -167,13 +167,13 @@ try {
     $file="$payload/models/$name"
     Copy-Item -LiteralPath $source -Destination $file
     if ($name.StartsWith('fp16/')) {
-      if ((Sha256 $file) -ne 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED') { throw 'Invalid FP16 model' }
+      if ((Sha256 $file) -ne 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED') { throw 'FP16 DLL rejected.' }
     } else {
       $sig=Get-AuthenticodeSignature -LiteralPath $file
       $vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($file)
       if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'NVIDIA Corporation' -or
           $vi.FileMajorPart -ne 310 -or $vi.FileMinorPart -ne 9 -or $vi.FileBuildPart -ne 16 -or
-          $vi.ProductName -ne 'NVIDIA DLSSNR') { throw 'Invalid signed neural model' }
+          $vi.ProductName -ne 'NVIDIA DLSSNR') { throw 'NVIDIA-signed 310.9.16 DLL required.' }
     }
   }
 New-Item -ItemType Directory -Force $Dl | Out-Null

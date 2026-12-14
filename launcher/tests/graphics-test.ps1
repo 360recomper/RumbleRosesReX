@@ -30,7 +30,19 @@ t=new Toml();
 Check(t.Get("present_effect")=="fsr3" && t.Get("unknown")=="43","preserve");
 Check(!t.GetBool("rrxx_dlss5",true),"off clears NR");
 Check(Dlss5.ReadStatus(Paths.Toml)==null,"bad status");
+File.Delete(Paths.GameExe);
 Check(!Dlss5.Available,"old binary");
+File.WriteAllText(Paths.GameExe, "RRXX_GRAPHICS_V1");
+Check(Dlss5.Available, "public build");
+string Status(int pid, string extra) {
+    var path=Path.Combine(Directory.CreateDirectory(Path.Combine(Paths.Game,$"{pid}-test")).FullName,"status.json");
+    File.WriteAllText(path, $"{{\"schema\":1,\"pid\":{pid},\"width\":1280,\"height\":720,\"state\":\"Closed\"{extra}}}");
+    return path;
+}
+Check(Dlss5.ReadStatus(Status(1,"")) is { Reason: null }, "legacy status");
+Check(Dlss5.ReadStatus(Status(2,",\"reason\":\"RTX 4090 requires FP16.\""))?.Reason=="RTX 4090 requires FP16.", "fallback");
+File.WriteAllText(Paths.GameExe, "old");
+
 try { Dlss5.SaveGraphics(t,"dlaa",true,"fsr",1.5); }
 catch (ArgumentException) { Console.Error.WriteLine("FSR conflict"); Environment.Exit(1); }
 Check(t.GetStr("rrxx_temporal","")=="off" && !t.GetBool("rrxx_dlss5",true),"FSR clears temporal");
