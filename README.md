@@ -51,7 +51,9 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 ### Cheats
 
-Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause all cheats while keeping your selections visible and editable. Money and unlocks already granted stay in place.
+
+Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
 | Team cheat | What it does |
 |---|---|

@@ -104,16 +104,17 @@ public class SettingsTab : ILauncherTab
             return rows;
         }
 
-        void AddCheat(Control parent, string key, string label)
+        void AddCheat(Control parent, string key, string label, bool defaultValue = false)
         {
             var check = new DarkCheck { Text = label, AutoSize = true };
-            loadCheats.Add(t => check.Checked = t.GetBool(key, false));
+            loadCheats.Add(t => check.Checked = t.GetBool(key, defaultValue));
             parent.Controls.Add(check);
             check.CheckedChanged += (_, _) =>
                 SaveCheat(t => t.Set(key, check.Checked), () => check.Checked = !check.Checked);
         }
 
         var group = AddGroup(col, "Cheats");
+        AddCheat(group, "cheats_enabled", "Enable cheats", defaultValue: true);
         AddCheat(group, "unlock_all", "Unlock everything (costumes, items, characters)");
         AddCheat(group, "infinite_money", "Infinite money");
         group.Controls.Add(Ui.Text("Settings apply to the whole team, including CPU wrestlers."));
