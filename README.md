@@ -51,9 +51,11 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 ### Cheats
 
-Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause all cheats while keeping your selections visible and editable. Money and unlocks already granted stay in place.
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable team cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
 
-Unlock everything and Infinite money are global. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+**Unlock everything**, **Infinite money** and **Keep Super Star unlocked** work independently of the team switch. Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+
+**Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
 | Team cheat | What it does |
 |---|---|
@@ -73,7 +75,7 @@ Unlock everything and Infinite money are global. **Player 1** and **Player 2** e
 | Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
 | Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
 
-If you previously enabled `infinite_special` in Advanced, turn it off to limit finishing moves to the selected team.
+The old `infinite_special` setting is retired. Select **Infinite finishing moves** for each team you want to use it.
 
 ## Mods
 
