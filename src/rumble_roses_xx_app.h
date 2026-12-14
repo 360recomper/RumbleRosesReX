@@ -78,7 +78,7 @@ REXCVAR_DECLARE(std::string, rrxx_shader_cache);  // native/src/reblue/gpu/shade
 inline bool g_rrxx_native = false;
 #endif
 
-// title_hooks.cpp: hashes default.xex; a different XEX (title update) turns the data-writing hooks off.
+// Check the mounted disc executable before the SDK applies its sibling patch.
 void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::VirtualFileSystem& vfs);
 
 class RumbleRosesXxApp : public rex::ReXApp {
@@ -99,7 +99,7 @@ class RumbleRosesXxApp : public rex::ReXApp {
   static constexpr int kNativeDeviceFailedExitCode = 0x52520003;
 
   // rrxx_renderer is read once, here (from UFC-native ufc3_app.h LatchRenderer).
-  static void LatchRenderer() {
+  void LatchRenderer() {
     const std::string& renderer = REXCVAR_GET(rrxx_renderer);
     g_rrxx_native = false;
     if (renderer == "native") {
@@ -121,6 +121,11 @@ class RumbleRosesXxApp : public rex::ReXApp {
       if (cache.is_relative())
         cache = rex::filesystem::GetExecutableFolder() / cache;
       std::error_code ec;
+      // The shader cache builder only supports the USA startup pack.
+      if (std::filesystem::is_regular_file(game_data_root_ / "pac" / "_startup_jpn.pac", ec)) {
+        REXLOG_INFO("rrxx: Japanese disc, using the emulated renderer");
+        return;
+      }
       if (!std::filesystem::is_regular_file(cache, ec)) {
         REXLOG_WARN("rrxx native: shader cache {} missing (the launcher builds it), using the "
                     "emulated renderer", cache.string());
@@ -317,10 +322,10 @@ class RumbleRosesXxApp : public rex::ReXApp {
   }
   void OnPostLoadXexImage() override {
 #ifdef RRXX_TU2
-    constexpr uint32_t version = 0x00000203;
+    constexpr uint32_t usa_version = 0x00000203, japan_version = 0x00000201;
     constexpr auto variant = "TU2";
 #else
-    constexpr uint32_t version = 0x00000003;
+    constexpr uint32_t usa_version = 0x00000003, japan_version = 0x00000001;
     constexpr auto variant = "base";
 #endif
     auto module = runtime()->kernel_state()->GetExecutableModule();
@@ -328,17 +333,14 @@ class RumbleRosesXxApp : public rex::ReXApp {
     const uint32_t title = info ? uint32_t(info->title_id) : 0;
     const uint32_t media = info ? uint32_t(info->media_id) : 0;
     const uint32_t actual = info ? uint32_t(info->version_value) : 0;
-    bool supported = media == 0x1A6D4362 && actual == version;
-#ifndef RRXX_TU2
-    supported |= media == 0x638D2D9F && actual == 0x00000001;
-#endif
+    const bool supported = (media == 0x1A6D4362 && actual == usa_version) ||
+                           (media == 0x638D2D9F && actual == japan_version);
     if (title != 0x4B4E07D1 || !supported) {
-      REXLOG_ERROR("RRXX {} unsupported XEX {:08X}/{:08X}/{:08X}",
-                   variant, title, media, actual);
+      REXLOG_ERROR("RRXX {} unsupported XEX {:08X}/{:08X}/{:08X}", variant, title, media, actual);
       rex::FlushLogging();
       std::_Exit(EXIT_FAILURE);
     }
-    REXLOG_INFO("RRXX game image: {}", variant);
+    REXLOG_INFO("RRXX game image: {} media {:08X} version {:08X}", variant, media, actual);
   }
   // void OnPostSetup() override {}
   // Self-tests (RR-NR-7): rrxx_selftest_keys = "F4@75,F4@83" presses host keys (key binds such as the

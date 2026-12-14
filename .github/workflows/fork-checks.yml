@@ -47,8 +47,15 @@ jobs:
           $env:RRXX_US_XEX = "$env:RUNNER_TEMP/fake.xex"
           Set-Content $env:RRXX_US_XEX 'fake xex' -Encoding ascii
           $hash = (Get-FileHash $env:RRXX_US_XEX -Algorithm SHA1).Hash.ToLowerInvariant()
-          $xgd = [IO.File]::ReadAllText("$src/Xgd.cs")
-          [IO.File]::WriteAllText("$src/Xgd.cs", $xgd.Replace('78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf', $hash))
+          $env:RRXX_US_XEXP = "$env:RUNNER_TEMP/fake.xexp"
+          Set-Content $env:RRXX_US_XEXP 'fake patch' -Encoding ascii
+          $patchHash = (Get-FileHash $env:RRXX_US_XEXP).Hash.ToLowerInvariant()
+          foreach ($file in 'Xgd.cs', 'TitleUpdate.cs', 'tests/native-test.ps1') {
+            $text = [IO.File]::ReadAllText("$src/$file")
+            $text = $text.Replace('78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf', $hash)
+            $text = $text.Replace('e95b624196e630e81505062aef595e4686e759b0855bd19d869787a39fb8083e', $patchHash)
+            [IO.File]::WriteAllText("$src/$file", $text)
+          }
           & "$src/tests/native-test.ps1" -Work "$env:RUNNER_TEMP/smoke"
 
       - name: Check fork update feed

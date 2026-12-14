@@ -5,7 +5,7 @@
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
 - **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), merged locally, pending upstream review). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
-- **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). The native USA base game now includes DLAA and DLSS 5 in standard Windows builds. Temporal starts off. Each native executable has its own SHA-256 in the graphics manifest. Install matching components in the launcher and switch modes in Settings or F4. This change is pending the next fork release. TU2 and the Japanese edition still use the emulated renderer.
+- **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). The native USA game with or without TU2 includes DLAA and DLSS 5 in standard Windows builds. Temporal starts off. Each native executable has its own SHA-256 in the graphics manifest. Install matching components in the launcher and switch modes in Settings or F4. This change is pending the next fork release. The Japanese edition uses the emulated renderer.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
@@ -30,7 +30,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
   - **Prevent grapple escape**. Stops standing grapples from timing out. Follow-up moves still work.
   - **Prevent pin escape**. Stops opponents from kicking out of your pins.
   - **Prevent submission escape**. Stops opponents from struggling out of your holds. To hold until you release, enable Infinite submission endurance for the opponent and leave their Instant submission escape off.
-- **Optional Xbox 360 game update for USA discs** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting. **Pending in PR #9** — Native D3D12 for TU2 follows the renderer selected in Settings and keeps the update active during emulated fallback. Native match and photo testing is still pending.
+- **Title Update 2 for USA and Japanese discs** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9), merged into this fork, pending upstream review). Setup finds the matching package in loose files or ZIPs, including multi-region archives. USA TU2 follows your renderer choice and stays active on fallback. Japanese TU2 uses Emulated. Remove the update in Setup to return to the original game.
 - **Save match photos.** With the update installed, buy the Digital Camera in the Shop. Pause a match, press **Back**, then **A** to save a photo.
 - **Free camera in the base game** ([PR #14](https://github.com/360recomper/RumbleRosesReX/pull/14)). [Free camera demo (30 s, 720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4). Press **R3** to fly the camera in a match, Locker Room or Photo Shoot. Use **D-pad Left/Right** to orbit wrestlers, **Up** to detach without moving the camera, **Y/B** to zoom and **X** to reset.
 - **Frame stepping and photos.** Press **Back** to freeze or resume and tap **D-pad Down** to advance one tick. Hold to repeat. Free camera hides the HUD on entry. **L3** toggles it while framing a shot. **R3** restores the previous HUD setting on exit. With free camera active, **A** saves a HUD-free photo to **Game Snapshot**, even while frozen. These controls work without Title Update 2.
@@ -74,7 +74,7 @@ It runs the original game code natively. It is not an emulator.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
    - **Game** — Choose your USA or Japanese ISO. Setup checks the disc version and copies the game files (about 3.6 GB). Use a separate installation for each base.
-   - **Game update (USA only, optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the matching Media ID `1A6D4362` package.
+   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. One ZIP can contain several regions. Setup scans subfolders and installs only the package matching your disc (USA `1A6D4362`, Japan `638D2D9F`).
    - **Use Japanese voices** — On USA, check this box and choose your Japanese ISO or its extracted folder containing `pac` and `movies`. Setup keeps the voice bank, opening and credits locally (about 327 MB). You can switch back and forth offline. Clearing the box restores the USA voices and movies.
    - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits. This edition uses the emulated renderer.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
@@ -83,8 +83,11 @@ It runs the original game code natively. It is not an emulator.
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
-With the game update installed, **Play** uses the emulated renderer. **Remove update** in Setup returns Play to the base game
-with its saved renderer preference.
+On a USA disc, **Play** uses the renderer selected in **Settings** with or without Title Update 2.
+Japanese discs use Emulated for both versions and keep your renderer preference. Native D3D12 is the USA default
+on supported builds. If shader preparation or device startup fails, the launcher keeps TU2 active and falls back
+to Emulated. Older emulated-only TU2 builds keep your saved preference. **Remove update** in Setup returns Play
+to the base game with the current renderer setting.
 
 ### Launcher updates
 
@@ -187,7 +190,7 @@ Reiko Hinomoto’s entrance with both layers enabled at 4×. The selected meshes
 
 ### Experimental D3D12 graphics
 
-For the USA base game, choose Native and open **DLSS → Install or repair**. Temporal starts **Off**. Select DLAA or DLAA + DLSS 5 in Settings or F4. Use Auto or Bilinear with matching render and output sizes. With Title Update 2 installed, Play launches the emulated TU2 executable. The Japanese edition also uses emulation. Neither supports Temporal.
+For the USA game with or without Title Update 2, choose Native and open **DLSS → Install or repair**. Temporal starts **Off**. Select DLAA or DLAA + DLSS 5 in Settings or F4. Use Auto or Bilinear with matching render and output sizes. The Japanese edition uses Emulated and does not support Temporal.
 
 DLAA works without a model. For DLSS 5, supply the RTX 4090 FP16 DLL or the NVIDIA-signed 310.9.16 DLL for RTX 5090. The 4090 path has been tested. RTX 5090 remains unverified. See [graphics support](docs/graphics-support.md) and [setup and fallback](dlss5/README-DLSS5.txt).
 

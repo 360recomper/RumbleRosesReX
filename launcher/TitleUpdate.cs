@@ -5,23 +5,36 @@ namespace RRXXLauncher;
 
 static class TitleUpdate
 {
-    const string MediaId = "1A6D4362";
+    sealed record Update(string MediaId, string PackageHash, string PatchHash);
+    static readonly Update Usa = new("1A6D4362",
+        "A0CA0320202D0263D94C889F8F8D30F07AA2C04672EDBD520C77FBF046050B31",
+        "e95b624196e630e81505062aef595e4686e759b0855bd19d869787a39fb8083e");
+    static readonly Update Japan = new("638D2D9F",
+        "3FE7B98A346CA736D5D4070632B90F51060728C519D5A9520D09045C2C570E2D",
+        "e54b68923479cb68de3c29fcae35f658f37a398af17756209b6c08ce2010ae4c");
+
+    static Update ForDisc(DiscRegion region) => region switch
+    {
+        DiscRegion.Usa => Usa,
+        DiscRegion.Japan => Japan,
+        _ => throw new InvalidDataException("No game update for this disc.")
+    };
+
     const int PackageSize = 376832;
-    const string PackageHash = "A0CA0320202D0263D94C889F8F8D30F07AA2C04672EDBD520C77FBF046050B31";
-    const string PatchHash = "e95b624196e630e81505062aef595e4686e759b0855bd19d869787a39fb8083e";
     const string Xex = "default.xex";
     const string Patch = "default.xexp";
 
     public static bool IsInstalled => Directory.Exists(Paths.Tu2Assets);
-    public static bool CanPlay => Paths.SupportsTitleUpdate && File.Exists(Paths.Tu2Exe) &&
-        File.Exists(Path.Combine(Paths.Tu2Assets, Xex)) && File.Exists(Path.Combine(Paths.Tu2Assets, Patch));
+    public static bool CanPlay => Paths.IsInstalled && File.Exists(Paths.Tu2Exe) &&
+        Paths.InstalledRegion is { } region && Matches(Paths.Tu2Assets, region);
 
     public static void Install(string folder, IProgress<(string, double)> progress, CancellationToken ct)
     {
         if (!Paths.IsInstalled) throw new InvalidOperationException("Install the game files first.");
-        if (!Paths.SupportsTitleUpdate) throw new InvalidOperationException("Title Update 2 requires the USA disc.");
         if (!File.Exists(Paths.Tu2Exe)) throw new InvalidOperationException("Install a Recomp release that supports Title Update 2.");
         RequireGameClosed();
+        var region = Disc.Installed(Paths.Assets);
+        var update = ForDisc(region);
 
         string stage = Path.Combine(Paths.Assets, $".tu2-install-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stage);
@@ -29,7 +42,7 @@ static class TitleUpdate
         {
             progress.Report(("Looking for the game update...", 0));
             string package = Path.Combine(stage, "update.stfs");
-            CopyMatchingPackage(folder, package, ct);
+            CopyMatchingPackage(folder, package, update, ct);
             using (var stfs = new Stfs(package))
             {
                 if (stfs.ContentType != 0x000B0000 || stfs.Extract(stage) != 1)
@@ -37,13 +50,13 @@ static class TitleUpdate
             }
             File.Delete(package);
             File.Copy(Path.Combine(Paths.Assets, Xex), Path.Combine(stage, Xex));
-            if (!Matches(stage)) throw new InvalidDataException("The game update files failed verification.");
+            if (!Matches(stage, region)) throw new InvalidDataException("The game update files failed verification.");
             ct.ThrowIfCancellationRequested();
 
             if (IsInstalled)
             {
-                if (!Matches(Paths.Tu2Assets))
-                    throw new InvalidOperationException("Remove the incomplete game update before installing it again.");
+                if (!Matches(Paths.Tu2Assets, region))
+                    throw new InvalidOperationException("Remove the incomplete or mismatched game update before installing it again.");
                 return;
             }
 
@@ -65,22 +78,22 @@ static class TitleUpdate
         CleanStage(stage);
     }
 
-    static void CopyMatchingPackage(string folder, string destination, CancellationToken ct)
+    static void CopyMatchingPackage(string folder, string destination, Update update, CancellationToken ct)
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
         byte[] bytes = new byte[PackageSize];
         foreach (string path in Directory.EnumerateFiles(folder, "*", options))
         {
             ct.ThrowIfCancellationRequested();
-            if (!TryReadPackage(path, bytes, ct)) continue;
+            if (!TryReadPackage(path, bytes, update, ct)) continue;
             ct.ThrowIfCancellationRequested();
             File.WriteAllBytes(destination, bytes);
             return;
         }
-        throw new InvalidDataException($"No verified Title Update 2 package for Media ID {MediaId} was found in this folder.");
+        throw new InvalidDataException($"No verified Title Update 2 package for Media ID {update.MediaId} was found in this folder.");
     }
 
-    static bool TryReadPackage(string path, byte[] bytes, CancellationToken ct)
+    static bool TryReadPackage(string path, byte[] bytes, Update update, CancellationToken ct)
     {
         try
         {
@@ -88,7 +101,7 @@ static class TitleUpdate
             if (file.Length == PackageSize)
             {
                 using var source = file.OpenRead();
-                if (IsMatchingPackage(source, bytes)) return true;
+                if (IsMatchingPackage(source, bytes, update)) return true;
             }
 
             if (!file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) return false;
@@ -100,7 +113,7 @@ static class TitleUpdate
                 try
                 {
                     using var source = entry.Open();
-                    if (IsMatchingPackage(source, bytes)) return true;
+                    if (IsMatchingPackage(source, bytes, update)) return true;
                 }
                 catch (InvalidDataException) { /* other entries can still contain the update */ }
             }
@@ -112,18 +125,22 @@ static class TitleUpdate
         return false;
     }
 
-    static bool IsMatchingPackage(Stream source, byte[] bytes) =>
+    static bool IsMatchingPackage(Stream source, byte[] bytes, Update update) =>
         source.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false) == bytes.Length &&
-        source.ReadByte() == -1 && Convert.ToHexString(SHA256.HashData(bytes)) == PackageHash;
+        source.ReadByte() == -1 && Convert.ToHexString(SHA256.HashData(bytes)) == update.PackageHash;
 
-    static bool Matches(string directory)
+    static bool Matches(string directory, DiscRegion region)
     {
-        string xex = Path.Combine(directory, Xex);
         string patch = Path.Combine(directory, Patch);
-        if (!File.Exists(xex) || !File.Exists(patch)) return false;
-        using var source = File.OpenRead(xex);
-        return Convert.ToHexString(SHA1.HashData(source)).Equals(Xgd.XexSha1, StringComparison.OrdinalIgnoreCase)
-            && Updater.Sha256(patch) == PatchHash;
+        try
+        {
+            return File.Exists(patch) && Disc.Installed(Paths.Assets) == region && Disc.Installed(directory) == region &&
+                Updater.Sha256(patch) == ForDisc(region).PatchHash;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     static void RequireGameClosed()

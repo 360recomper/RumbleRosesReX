@@ -19,7 +19,6 @@ if /i "%~5"=="tu2" (
     exit /b 1
   )
   set "TU2=ON"
-  set "NATIVE=-DRRXX_NATIVE_RENDERER=OFF -DRRXX_NATIVE_HOOKS=OFF"
   set "MANIFEST=rumble_roses_xx_tu2_manifest.toml"
   set "EXE=rumble_roses_xx_tu2.exe"
 ) else if exist "%SRC%\assets\default.xexp" (

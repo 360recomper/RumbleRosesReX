@@ -82,7 +82,7 @@ public class PlayTab : ILauncherTab
         UpdatePlayText();
     }
 
-    void UpdatePlayText() => play.Text = !TitleUpdate.IsInstalled && NativeRenderer.Selected
+    void UpdatePlayText() => play.Text = NativeRenderer.Selected
         ? "Play (Native renderer)" : "Play";
 
     /// <summary>Asks GitHub for the latest release; shows the update row when it is newer. Quiet on errors unless asked.</summary>
@@ -214,40 +214,37 @@ public class PlayTab : ILauncherTab
                 NativeRenderer.Log(warning);
                 if (!Headless) DarkBox.Show(warning, "Japanese voices", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            if (TitleUpdate.IsInstalled && Paths.SupportsTitleUpdate)
+            string gameExe = NativeRenderer.ActiveGameExe;
+            bool tu2 = gameExe == Paths.Tu2Exe;
+            if (tu2 && !TitleUpdate.CanPlay)
             {
-                if (!TitleUpdate.CanPlay)
-                {
-                    fail?.Invoke("The game update is incomplete. Remove it in Setup to play the original game.");
-                    return false;
-                }
-                Started = NativeRenderer.LaunchEmulated(Paths.Tu2Exe);
-                StartedNative = false;
-                return true;
+                fail?.Invoke("The game update is incomplete or does not match this disc. Remove it in Setup to play the original game.");
+                return false;
             }
-            if (Paths.InstalledRegion == DiscRegion.Japan)
-            {
-                Started = NativeRenderer.LaunchEmulated();
-                StartedNative = false;
-                return true;
-            }
-            if (NativeRenderer.Selected)
+            bool supported = NativeRenderer.SupportsNative(gameExe);
+            if (supported && NativeRenderer.Chosen)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);
                 if (failed != null)
                 {
                     if (!Headless) DarkBox.Show(NativeRenderer.FallbackText(failed), "RRXX Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    Started = NativeRenderer.LaunchEmulated();
+                    Started = NativeRenderer.LaunchEmulated(gameExe);
                     StartedNative = false;
                     return true;
                 }
-                if (NativeRenderer.KeyMissing) NativeRenderer.SetChoice(true);
-                Started = NativeRenderer.Launch();
+                if (NativeRenderer.KeyMissing)
+                {
+                    // The game defaults to Native even when the settings file is read-only.
+                    try { NativeRenderer.SetChoice(true); }
+                    catch (Exception ex) { NativeRenderer.Log("Could not save the default renderer: " + ex.Message); }
+                }
+                Started = NativeRenderer.Launch(gameExe);
                 StartedNative = true;
                 NativeRenderer.Log("game started on the native renderer");
                 return true;
             }
-            Started = NativeRenderer.Launch();
+            Started = Paths.InstalledRegion == DiscRegion.Japan || (tu2 && !supported)
+                ? NativeRenderer.LaunchEmulated(gameExe) : NativeRenderer.Launch(gameExe);
             StartedNative = false;
             return true;
         }

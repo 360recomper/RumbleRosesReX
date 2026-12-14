@@ -60,9 +60,7 @@ bool IsLikelyGuestPointer(uint32_t address) {
   return address >= kMinimumGuestPointer && address < kMaximumGuestPointer;
 }
 
-// R7-FIX-EXE #4: the data addresses below (game data, heap table, stage id, music manager) are
-// shared by the retail USA and Japan base images. A title update keeps the game running but turns
-// off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
+// Both regions use the same code within a given build. The mounted disc XEX is unpatched.
 constexpr uint64_t kUsaXexFnv1a = 0xDBC7BBD7F5A11762ull;
 constexpr uint64_t kJapanXexFnv1a = 0x858C6F4D4DF081F5ull;
 enum class XexStatus { Unknown, Base, Mismatch };
@@ -89,7 +87,7 @@ void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::Vi
   for (size_t i = 0; i < image->size(); ++i) {
     hash = (hash ^ image->data()[i]) * 0x100000001B3ull;
   }
-  if (hash == kUsaXexFnv1a || RRXX_IMAGE_VALUE(hash == kJapanXexFnv1a, false)) {
+  if (hash == kUsaXexFnv1a || hash == kJapanXexFnv1a) {
     g_xex_status = XexStatus::Base;
     // The assets directory may be a junction. Keep the selection beside the launcher-installed game.
     const auto exe = rex::filesystem::GetExecutableFolder();

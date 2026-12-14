@@ -15,7 +15,7 @@ void Check(bool ok,string why) { if(!ok) throw new Exception(why); }
 Directory.CreateDirectory(Paths.Game);
 File.WriteAllText(Paths.Toml,"present_effect = \"fsr3\"\nunknown = 43\n");
 Check(Dlss5.EmulationNotice(DiscRegion.Usa, false) == null, "base game supports native");
-Check(Dlss5.EmulationNotice(DiscRegion.Usa, true)?.Contains("TU2") == true, "TU2 explains emulation");
+Check(Dlss5.EmulationNotice(DiscRegion.Usa, true)?.Contains("TU2") == true, "legacy TU2 explains emulation");
 Check(Dlss5.EmulationNotice(DiscRegion.Japan, false)?.Contains("Japanese") == true, "Japanese disc explains emulation");
 var t=new Toml();
 Check(!t.BackgroundBlur,"blur off by default");
@@ -38,7 +38,7 @@ Check(!Dlss5.Available,"old binary");
 File.WriteAllText(Paths.GameExe, "RRXX_GRAPHICS_V1");
 Check(Dlss5.Available && !Dlss5.CanInstall, "graphics marker alone cannot enable emulated rendering");
 File.AppendAllText(Paths.GameExe, "native: renderer on (");
-Check(Dlss5.CanInstall, "public native build");
+Check(!Dlss5.CanInstall, "native graphics require an installed disc");
 var pins=Directory.CreateDirectory(Path.Combine(Dlss5.Root,"games")).FullName;
 var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Paths.GameExe)));
 File.WriteAllText(Path.Combine(pins,"rumble_roses_xx_alt.exe.sha256"),hash);

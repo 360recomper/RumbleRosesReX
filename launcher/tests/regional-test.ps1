@@ -42,7 +42,6 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     using (var output = File.Create(exe)) disc.CopyEntry(disc.Find("default.xex"), output, ct);
     Check(Paths.IsInstalled && Disc.Installed(Paths.Assets) == region, "Edition mismatch");
     Check(NativeRenderer.Available == (region == DiscRegion.Usa), "Native cache eligibility");
-    Check(Paths.SupportsTitleUpdate == (region == DiscRegion.Usa), "Title Update 2 eligibility");
     Reject(() => Setup.ImportIso(Iso(region == DiscRegion.Usa ? "JP" : "US"), progress, ct, true));
     Check(!File.Exists(Paths.ImportMarker) && Disc.Installed(Paths.Assets) == region, "Repair changed region");
     if (args[0] == "Media") {

@@ -19,7 +19,7 @@ public class SettingsTab : ILauncherTab
     readonly ComboBox aniso = Combo("Off", "4x", "8x", "16x");
     readonly List<Action<Toml>> loadCheats = new();
     readonly Label saved = Ui.Text("");
-    // Native renderer (RR-NR-11): shown only when rumble_roses_xx.exe has it (NativeRenderer.Available).
+    // Native renderer (RR-NR-11): shown only when the selected game executable has it (NativeRenderer.Available).
     readonly FlowLayoutPanel nativeBox = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Bg };
     readonly ComboBox renderer = Combo("Native (default)", "Emulated (fallback)");
     readonly Label rendererHint = Ui.Text("");

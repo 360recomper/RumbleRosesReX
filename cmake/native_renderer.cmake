@@ -208,8 +208,13 @@ function(rrxx_add_native_renderer target)
     list(REMOVE_ITEM RRXX_HOOKED_SOURCES
         "${RRXX_NATIVE_ROOT}/src/reblue/gpu/shaders/dxc_link.cpp"
         "${RRXX_NATIVE_ROOT}/src/reblue/gpu/shaders/shader_cache_file.cpp")
+    if(RRXX_TU2)
+        set(RRXX_D3D_NAMES "${CMAKE_CURRENT_SOURCE_DIR}/src/rr_d3d_names_tu2.h")
+    else()
+        set(RRXX_D3D_NAMES "${RRXX_NATIVE_ROOT}/src/rr_d3d_names.h")
+    endif()
     set_source_files_properties(${RRXX_HOOKED_SOURCES} PROPERTIES
-        COMPILE_OPTIONS "-include;${RRXX_NATIVE_ROOT}/src/rr_d3d_names.h;-include;${RRXX_NATIVE_ROOT}/src/native/ufc_hook_gate.h")
+        COMPILE_OPTIONS "-include;${RRXX_D3D_NAMES};-include;${RRXX_NATIVE_ROOT}/src/native/ufc_hook_gate.h")
     target_link_options(${target} PRIVATE "-Wl,/MAP:${CMAKE_BINARY_DIR}/rumble_roses_xx.map")
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

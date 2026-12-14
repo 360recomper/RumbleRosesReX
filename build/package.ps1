@@ -31,6 +31,11 @@ $makers = 'rrxx_shader_cache.exe','XenosRecomp.exe'
 foreach ($file in $programs) { Get-Item -LiteralPath "$GameBuild/$file" | Out-Null }
 foreach ($file in $makers) { Get-Item -LiteralPath "$tools/$file" | Out-Null }
 $tu2Exe = (Get-Item -LiteralPath "$Tu2GameBuild/rumble_roses_xx_tu2.exe").FullName
+foreach ($binary in $exe, $tu2Exe) {
+  if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($binary)).Contains('native: renderer on (')) {
+    throw "Native renderer missing from $binary"
+  }
+}
 foreach ($dll in 'rexruntime.dll', 'rexgpu-xenos.dll') {
   if ((Get-FileHash -LiteralPath "$GameBuild/$dll").Hash -ne (Get-FileHash -LiteralPath "$Tu2GameBuild/$dll").Hash) {
     throw "Build both executables against the same SDK install ($dll differs)."

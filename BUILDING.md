@@ -16,7 +16,7 @@ $build
 
 The verified ZIP is at $build.Zip under the private snapshot in source\dist. Compare its SHA-256 with $build.Sha256. A failed invocation returns no package result.
 
-Supply a local assets directory with the base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
+For the automated fork build, supply a local assets directory with the USA base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
 ### Future fork releases
 
@@ -75,11 +75,12 @@ build\build-game-release.bat . out\graphics\sdk-install ..\game-build codegen
 
 Result: `..\game-build\rumble_roses_xx.exe`.
 
-The base build includes the native D3D12 renderer and graphics client. No separate graphics flag is required.
+Both release builds include the native D3D12 renderer and graphics client. No separate graphics flag is required.
 
 ### Title Update 2 variant
 
-The TU2 build uses Media ID `1A6D4362` and the emulated renderer. Put a copy of the base disc's `default.xex` and
+The verified USA (`1A6D4362`, TU2 `0.0.2.3`) and Japan (`638D2D9F`, TU2 `0.0.2.1`) pairs produce identical code. Both use one TU2 executable.
+Put a copy of the base disc's `default.xex` and
 the matching `default.xexp` from your TU2 package next to each other under `assets\tu2\`.
 ReXGlue applies the sibling patch during codegen. Build it with the same SDK install as the base game.
 
@@ -88,7 +89,16 @@ build\build-game-release.bat . out\graphics\sdk-install ..\game-build-tu2 codege
 ```
 
 The output is `..\game-build-tu2\rumble_roses_xx_tu2.exe`. `rumble_roses_xx_tu2_manifest.toml` holds the TU2 hook
-addresses. For local play, use Setup to install the TU2 ZIP in the packaged game folder.
+addresses. Native builds use `src/rr_d3d_names_tu2.h` for D3D calls. Check the map after codegen
+with `python tests/tu2_native_map.py "%RRXX_NATIVE_ROOT%" generated/tu2` (Python 3.9+).
+For local play, use Setup to install the TU2 ZIP in the packaged game folder.
+
+To test update selection, pass both original disc executables and a ZIP containing the two TU2 packages.
+Keep the Media IDs in the ZIP entry paths for the negative tests.
+
+```bat
+dotnet run --project tests/Tu2/Tu2.csproj -c Release -- "USA\default.xex" "Japan\default.xex" "TU2.zip"
+```
 
 ### Free camera tests
 

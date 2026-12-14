@@ -33,7 +33,7 @@ foreach ($file in Get-ChildItem "$root\licenses" -File | Where-Object Name -ne '
 }
 foreach ($name in 'rumble_roses_xx.exe','rumble_roses_xx_tu2.exe') {
     $native = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($expected["game/$name"])).Contains('native: renderer on (')
-    if ($native -ne ($name -eq 'rumble_roses_xx.exe')) { throw "Wrong renderer: $name" }
+    if (!$native) { throw "Wrong renderer: $name" }
 }
 $defaults = @'
 # Rumble Roses XX Recomp settings.

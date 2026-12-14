@@ -47,6 +47,5 @@ public static class Paths
 
     public static void InvalidateRegion() => cached = null;
 
-    public static bool SupportsTitleUpdate => IsInstalled && InstalledRegion == DiscRegion.Usa;
     public static bool IsInstalled => File.Exists(GameExe) && !File.Exists(ImportMarker) && InstalledRegion.HasValue;
 }
