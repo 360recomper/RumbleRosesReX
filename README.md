@@ -27,7 +27,8 @@ It runs the original game code natively. It is not an emulator.
 3. First-time setup (the **Setup** tab opens by itself):
    - **Game** — Choose your USA or Japanese ISO. Setup checks the disc version and copies the game files (about 3.6 GB). Use a separate installation for each base.
    - **Use Japanese voices** — On USA, check this box and choose your Japanese ISO or its extracted folder containing `pac` and `movies`. Setup keeps the voice bank, opening and credits locally (about 327 MB). You can switch back and forth offline. Clearing the box restores the USA voices and movies.
-   - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits. This edition uses the emulated renderer.
+   - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits.
+   - **Renderer** — Native D3D12 builds use your own disc's startup pack. Keep the Japanese and USA installations separate. Changing voices leaves the shader cache intact. If the cache build fails, Play falls back to Emulated. Install the matching game, launcher and shader tools together before selecting Native again.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 

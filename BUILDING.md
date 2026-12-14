@@ -69,6 +69,9 @@ git -C ../native apply --ignore-space-change $patch
 python ../native/tools/rr_fetch_third_party.py
 cmake -S ../native/tools/native/shader_extract -B out/native-tools -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build out/native-tools --target rrxx_shader_cache
+cmake -S ../native/third_party/XenosRecomp -B out/xenos -G Ninja -DCMAKE_BUILD_TYPE= -DBUILD_SHARED_LIBS:BOOL=OFF -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_RC_COMPILER=llvm-rc -DCMAKE_C_FLAGS=-O2 "-DCMAKE_CXX_FLAGS=-O2 -g -DREBLUE_RECOMP"
+cmake --build out/xenos --target XenosRecomp
+Copy-Item out/xenos/XenosRecomp/XenosRecomp.exe out/native-tools
 # After stage-real, compare both sets of raw shaders without running the translator.
 pwsh -File tests/Regional/native-shaders.ps1 -Tool out/native-tools/rrxx_shader_cache.exe
 ```
@@ -79,10 +82,22 @@ pwsh -File tests/Regional/native-shaders.ps1 -Tool out/native-tools/rrxx_shader_
 cd launcher
 dotnet publish -c Release -o publish
 cd ..
-powershell -File build\package.ps1 -GameBuild ..\game-build
+powershell -File build\package.ps1 -GameBuild ..\game-build -ShaderTools out\native-tools
 ```
 
 This creates `dist\RRXX-Recomp-<date>.zip`, the same layout as the GitHub release.
+Omit -ShaderTools for an Emulated-only game. With both regional exports staged,
+check a native package from the repository root in the same developer shell.
+
+```powershell
+pwsh -File tests/Regional/native-package.ps1 -GameBuild out/jp-build -ShaderTools out/native-tools
+```
+
+In a test install with a verified disc, run the launcher with --shader-cache
+twice. Check launcher-native.log for a successful build followed by reuse.
+Use --force with --shader-cache to rebuild. The stamp must name only the
+installed edition's startup pack. After a Japanese match, pass the fresh
+game log to tests/Regional/japan-runtime.ps1 with -RunLog and -RequireNative.
 
 ## Files this fork changes relative to upstream
 
