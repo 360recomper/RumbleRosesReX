@@ -250,6 +250,16 @@ Clear-Run
 Check-Tu2 '[]' 0 'native'
 Reset '0' '0' 'emulated'
 Check-Tu2 '[]' 0 'emulated'
+Reset '0' '0' $null
+Add-Content $toml 'rrxx_renderer = "emulated" # keep this setting'
+Check-Tu2 '[]' 0 'emulated'
+Reset '0' '0' $null
+(Get-Item $toml).IsReadOnly = $true
+try {
+  Check-Tu2 '[]' 1 '^$'
+} finally {
+  (Get-Item $toml).IsReadOnly = $false
+}
 Reset '3'
 Check-Tu2 '[--rrxx_renderer=emulated]' 1 'native'
 Reset '4'

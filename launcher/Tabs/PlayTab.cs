@@ -225,7 +225,12 @@ public class PlayTab : ILauncherTab
                     StartedNative = false;
                     return true;
                 }
-                if (NativeRenderer.KeyMissing) NativeRenderer.SetChoice(true);
+                if (NativeRenderer.KeyMissing)
+                {
+                    // The game defaults to Native even when the settings file is read-only.
+                    try { NativeRenderer.SetChoice(true); }
+                    catch (Exception ex) { NativeRenderer.Log("Could not save the default renderer: " + ex.Message); }
+                }
                 Started = NativeRenderer.Launch(gameExe);
                 StartedNative = true;
                 NativeRenderer.Log("game started on the native renderer");
