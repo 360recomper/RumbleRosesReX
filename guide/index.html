@@ -128,7 +128,7 @@ footer { color: var(--muted); font-size: .9rem; padding: 40px 0 56px; border-top
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>
         <h3>Your disc image</h3>
-        <p>A <code>.iso</code> of <b>Rumble Roses XX (USA)</b>. The launcher checks the version before it copies anything.</p>
+        <p>A <code>.iso</code> of <b>Rumble Roses XX (USA or Japan)</b>. The launcher checks the version before it copies anything.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
@@ -167,8 +167,8 @@ footer { color: var(--muted); font-size: .9rem; padding: 40px 0 56px; border-top
       </li>
       <li>
         <h3>Add the game update (optional)</h3>
-        <p>Press <b>Choose update folder...</b> and pick the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the package for Media ID <code>1A6D4362</code>. With the Digital Camera from the Shop, pause a match and press <b>Back</b>, then <b>A</b> to save a photo.</p>
-        <p><b>Play</b> uses the renderer selected in <b>Settings</b>. Native D3D12 is the default on supported builds. If shader preparation or device startup fails, the launcher switches to Emulated and keeps the update active. Older emulated-only updates keep your saved preference. <b>Remove update</b> returns Play to the base game with the current setting.</p>
+        <p>Press <b>Choose update folder...</b> and pick the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs only the package matching your disc (USA <code>1A6D4362</code>, Japan <code>638D2D9F</code>). A single ZIP can contain both. With the Digital Camera from the Shop, pause a match and press <b>Back</b>, then <b>A</b> to save a photo.</p>
+        <p>Japanese discs use Emulated with or without the update. For USA discs, <b>Play</b> uses the renderer selected in <b>Settings</b>. Native D3D12 is the default on supported USA builds. If shader preparation or device startup fails, the launcher switches to Emulated and keeps the update active. Older emulated-only updates keep your saved preference. <b>Remove update</b> returns Play to the base game with the current setting.</p>
       </li>
       <li>
         <h3>Add your DLC (optional)</h3>
@@ -248,7 +248,7 @@ save-backups\         backups made by the launcher or F4</pre>
     <h2>Help</h2>
     <p class="sub">The usual problems and what to do.</p>
     <details><summary>"Wrong game version" or "different version" in the launcher</summary>
-      <p>The recomp and the mod pack are built for one specific release of the game (USA). Another disc version won't work. If you installed from the right disc and still see it in the Mod packs tab, choose your ISO again in Setup to refresh the game files.</p></details>
+      <p>Use a separate installation for each disc region. Repair with the original region. Mod packs may require a specific release. If you installed from the right disc and still see it in the Mod packs tab, choose your ISO again in Setup to refresh the game files.</p></details>
     <details><summary>"The pack file is damaged"</summary>
       <p>The download was cut short or changed. Download the pack again; nothing was changed in your install.</p></details>
     <details><summary>The created wrestlers still have default names</summary>

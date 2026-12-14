@@ -46,7 +46,8 @@ Result: `..\game-build\rumble_roses_xx.exe`.
 
 ### Title Update 2 variant
 
-The TU2 build uses Media ID `1A6D4362`. Put a copy of the base disc's `default.xex` and
+The verified USA (`1A6D4362`, TU2 `0.0.2.3`) and Japan (`638D2D9F`, TU2 `0.0.2.1`) pairs produce identical code. Both use one TU2 executable.
+Put a copy of the base disc's `default.xex` and
 the matching `default.xexp` from your TU2 package next to each other under `assets\tu2\`.
 ReXGlue applies the sibling patch during codegen. Build it with the same SDK install as the base game.
 
@@ -58,6 +59,13 @@ The output is `..\game-build-tu2\rumble_roses_xx_tu2.exe`. `rumble_roses_xx_tu2_
 addresses. Native builds use `src/rr_d3d_names_tu2.h` for D3D calls. Check the map after codegen
 with `python tests/tu2_native_map.py "%RRXX_NATIVE_ROOT%" generated/tu2` (Python 3.9+).
 For local play, use Setup to install the TU2 ZIP in the packaged game folder.
+
+To test update selection, pass both original disc executables and a ZIP containing the two TU2 packages.
+Keep the Media IDs in the ZIP entry paths for the negative tests.
+
+```bat
+dotnet run --project tests/Tu2/Tu2.csproj -c Release -- "USA\default.xex" "Japan\default.xex" "TU2.zip"
+```
 
 ## 3. Launcher and package
 

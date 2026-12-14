@@ -22,7 +22,7 @@ public class SetupTab : ILauncherTab
         isoBtn = Ui.Primary(Ui.Btn("Choose game ISO...", async (_, _) => await RunIso()));
         col.Controls.Add(isoBtn);
         col.Controls.Add(Ui.Head("Game update (optional)"));
-        col.Controls.Add(Ui.Text("Choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup checks subfolders for the matching update. "
+        col.Controls.Add(Ui.Text("Choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup checks subfolders for the update matching your USA or Japanese disc. "
             + "With the Digital Camera from the Shop, pause a match and press Back, then A to save a photo."));
         col.Controls.Add(tu2Status);
         tu2Btn = Ui.Btn("Choose update folder...", async (_, _) => await RunTu2());
@@ -60,7 +60,9 @@ public class SetupTab : ILauncherTab
 
     public void OnShown()
     {
-        status.Text = Paths.IsInstalled ? "Game files: installed." : "Game files: not installed yet. Choose your ISO to begin.";
+        status.Text = Paths.IsInstalled
+            ? Paths.InstalledRegion == DiscRegion.Japan ? "Game files: Japanese disc." : "Game files: USA disc."
+            : "Game files: not installed yet. Choose your ISO to begin.";
         RefreshTitleUpdate();
     }
 
@@ -70,7 +72,7 @@ public class SetupTab : ILauncherTab
         removeTu2Btn.Enabled = cts == null && TitleUpdate.IsInstalled;
         removeTu2Btn.Visible = TitleUpdate.IsInstalled;
         tu2Status.Text = TitleUpdate.CanPlay ? "Game update installed." : TitleUpdate.IsInstalled
-            ? "The game update is incomplete. Remove it to play the original game."
+            ? "The game update is incomplete or does not match this disc. Remove it to play the original game."
             : !Paths.IsInstalled ? "Install the game files first."
             : !File.Exists(Paths.Tu2Exe) ? "Install a Recomp release that supports Title Update 2."
             : "";

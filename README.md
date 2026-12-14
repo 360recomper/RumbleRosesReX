@@ -25,15 +25,16 @@ It runs the original game code natively. It is not an emulator.
 1. Unzip anywhere, for example `C:\Games\Rumble Roses XX Recomp\`.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
-   - **Game:** choose your `Rumble Roses XX.iso`. The launcher checks it's the right version and copies the game files (about 3.6 GB).
-   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. Setup scans subfolders and installs the matching Media ID `1A6D4362` package.
+   - **Game:** choose a USA or Japanese ISO. Use a separate installation for each disc region. Repair with the same region.
+   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. One ZIP can contain several regions. Setup scans subfolders and installs only the package matching your disc (USA `1A6D4362`, Japan `638D2D9F`).
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
-With Title Update 2 installed, **Play** uses the renderer selected in **Settings**. Native D3D12 is the default
+On a USA disc, **Play** uses the renderer selected in **Settings** with or without Title Update 2.
+Japanese discs use Emulated for both versions and keep your renderer preference. Native D3D12 is the USA default
 on supported builds. If shader preparation or device startup fails, the launcher keeps TU2 active and falls back
 to Emulated. Older emulated-only TU2 builds keep your saved preference. **Remove update** in Setup returns Play
 to the base game with the current renderer setting.
@@ -91,7 +92,7 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 ## Troubleshooting
 
 - **Game won't start:** open the launcher and run setup again. The logs are in `game\logs\`.
-- **Wrong game version:** the recomp is built for one specific release. A different disc version won't work.
+- **Wrong game version:** use a supported USA or Japanese disc and the update for its Media ID. Mod packs may require a specific disc region.
 - **A costume doesn't show:** check the Mods tab. Costumes must contain a `cos.dat` file.
 
 ## For developers

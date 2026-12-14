@@ -211,7 +211,7 @@ public class PlayTab : ILauncherTab
             bool tu2 = gameExe == Paths.Tu2Exe;
             if (tu2 && !TitleUpdate.CanPlay)
             {
-                fail?.Invoke("The game update is incomplete. Remove it in Setup to play the original game.");
+                fail?.Invoke("The game update is incomplete or does not match this disc. Remove it in Setup to play the original game.");
                 return false;
             }
             bool supported = NativeRenderer.SupportsNative(gameExe);
@@ -236,7 +236,8 @@ public class PlayTab : ILauncherTab
                 NativeRenderer.Log("game started on the native renderer");
                 return true;
             }
-            Started = tu2 && !supported ? NativeRenderer.LaunchEmulated(gameExe) : NativeRenderer.Launch(gameExe);
+            Started = Paths.InstalledRegion == DiscRegion.Japan || (tu2 && !supported)
+                ? NativeRenderer.LaunchEmulated(gameExe) : NativeRenderer.Launch(gameExe);
             StartedNative = false;
             return true;
         }

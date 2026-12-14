@@ -35,6 +35,8 @@ public static class NativeRenderer
     {
         try
         {
+            // Shader extraction requires the USA startup pack, even with shared TU2 code.
+            if (Paths.InstalledRegion != DiscRegion.Usa) return false;
             var fi = new FileInfo(gameExe);
             if (!fi.Exists) return false;
             var s = $"{fi.FullName}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";

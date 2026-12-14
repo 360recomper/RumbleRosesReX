@@ -23,6 +23,29 @@ public static class Paths
 
     public static string ImportMarker => Path.Combine(Game, ".iso-import-unfinished");
 
-    /// <summary>Exe + xex present and no unfinished-import marker (written before extraction, removed after it succeeds).</summary>
-    public static bool IsInstalled => File.Exists(GameExe) && File.Exists(Path.Combine(Assets, "default.xex")) && !File.Exists(ImportMarker);
+    static (long size, long ticks, DiscRegion? region)? cached;
+    public static DiscRegion? InstalledRegion
+    {
+        get
+        {
+            try
+            {
+                var file = new FileInfo(Path.Combine(Assets, "default.xex"));
+                if (!file.Exists) return null;
+                if (cached is { } c && c.size == file.Length && c.ticks == file.LastWriteTimeUtc.Ticks)
+                    return c.region;
+                var region = Disc.Installed(Assets);
+                cached = (file.Length, file.LastWriteTimeUtc.Ticks, region);
+                return region;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return null;
+            }
+        }
+    }
+
+    public static void InvalidateRegion() => cached = null;
+
+    public static bool IsInstalled => File.Exists(GameExe) && !File.Exists(ImportMarker) && InstalledRegion.HasValue;
 }
