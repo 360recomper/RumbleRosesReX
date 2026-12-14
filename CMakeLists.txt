@@ -9,8 +9,9 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(RRXX_TU2 "Build against the Rumble Roses XX Title Update 2 XEX" OFF)
-if(RRXX_TU2 AND (RRXX_NATIVE_RENDERER OR RRXX_NATIVE_HOOKS))
-    message(FATAL_ERROR "The TU2 build requires the emulated renderer")
+if(RRXX_TU2 AND ((RRXX_NATIVE_RENDERER AND NOT RRXX_NATIVE_HOOKS) OR
+                 (RRXX_NATIVE_HOOKS AND NOT RRXX_NATIVE_RENDERER)))
+    message(FATAL_ERROR "TU2 requires RRXX_NATIVE_RENDERER and RRXX_NATIVE_HOOKS both ON or both OFF")
 endif()
 
 include(cmake/rexglue.cmake)
