@@ -29,7 +29,7 @@ int main() {
     live.fail(true);
     assert(!live.select(nr) && !live.effective().nr && live.effective().mode == Mode::Dlaa);
     live.fail(false);
-    assert(live.effective().mode == Mode::Off);
+    assert(!live.select(nr) && live.effective().mode == Mode::Off);
     assert(live.select({}) && live.select(nr) && live.effective().nr);
     assert(live.select(aa) && !live.effective().nr);
     assert(live.select({}) && live.effective().mode == Mode::Off);
@@ -57,6 +57,11 @@ int main() {
     assert(t.begin(9) && t.reset);
     assert(!t.finish(9,5,5,true,2));
     assert(!t.delivered || t.delivered==1);
+    const auto signedRun = std::string("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success\n") +
+        "NR diagnostic CreateFeature(18): result=0x00000001\nDLSS-NR GPU window: ";
+    assert(proven(signedRun + "256 samples,",Model::Signed));
+    assert(!proven(signedRun + "256 samples,",Model::Fp16));
+    assert(!proven(signedRun + "255 samples,",Model::Signed));
     assert(!proven("",Model::Fp16));
     const auto started = std::string("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success\n") +
         fp16Hash + "\nNR compatibility: CreateFeature(18) result=0x00000001\n";

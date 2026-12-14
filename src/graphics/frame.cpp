@@ -31,6 +31,8 @@ struct Session {
     ComPtr<ID3D12Fence> in, out;
     uint32_t w,h;
     Request request;
+    const bool requestedNr;
+    const char* reason = ""; // Published with ready. Only string literals cross the session boundary.
     Timeline timeline;
     HANDLE wake = CreateEventW(nullptr,FALSE,FALSE,nullptr);
     HANDLE done = CreateEventW(nullptr,FALSE,FALSE,nullptr);
@@ -48,8 +50,8 @@ struct Session {
     Adapter adapter{};
     std::string modelHash;
 
-    Session(fs::path session, ID3D12Device* d, Request req, uint32_t width, uint32_t height)
-        : dev(d), w(width), h(height), request(req) {
+    Session(fs::path session, ID3D12Device* d, Request req, uint32_t width, uint32_t height, bool wantedNr)
+        : dev(d), w(width), h(height), request(req), requestedNr(wantedNr) {
         host.session = session;
         worker = std::thread([this] {
             try { work(); } catch (...) { failed = true; }
@@ -75,7 +77,8 @@ struct Session {
         std::ofstream f(temp);
         f << "{\"schema\":1,\"pid\":" << GetCurrentProcessId()
           << ",\"state\":\"" << state << "\",\"width\":" << w << ",\"height\":" << h
-          << ",\"device\":" << adapter.device << ",\"requestedNr\":" << request.nr
+          << ",\"device\":" << adapter.device << ",\"requestedNr\":" << requestedNr
+          << ",\"reason\":\"" << reason << "\""
           << ",\"model\":" << int(choice.model) << ",\"sha256\":\"" << modelHash
           << "\",\"submitted\":" << submitted.load() << ",\"delivered\":" << delivered.load()
           << ",\"timeouts\":" << misses.load() << "}\n";
@@ -118,6 +121,8 @@ struct Session {
         choice = resolve(request,adapter,inventory);
         if (choice.mode == Mode::Off || !qualified(adapter,choice,w,h)) { status("Unavailable"); return; }
         neural = choice.model != Model::None;
+        if (requestedNr && !neural)
+            reason = request.nr ? choice.reason : "DLAA only. DLSS 5 initialization failed.";
 #ifdef RRXX_GRAPHICS_TEST_MODES
         transport = fs::exists(root/"transport.flag");
 #endif
@@ -250,6 +255,7 @@ static std::recursive_mutex mutex;
 extern "C" __declspec(dllexport) void RRXXBeforeOverlay(uint64_t frame, bool submitted) {
     std::lock_guard lock(mutex);
     if (frame <= last) return;
+    state = "Stock (frame skipped)";
     if (submitted && active) {
         auto dev = active->get_device();
         auto back = active->get_current_back_buffer();
@@ -337,13 +343,13 @@ void onEffects(effect_runtime* rt, command_list* list, resource_view rtv, resour
     try {
         if (!current) {
             auto device = reinterpret_cast<ID3D12Device*>(dev->get_native());
-            current = new Session(sessionPath(),device,requested,p.width,p.height);
+            current = new Session(sessionPath(),device,requested,p.width,p.height,req.nr);
         }
         auto prior = current->delivered.load();
         current->process({rt->get_command_queue(),list,back,depth,motion,p.frame},requested.tuning);
         if (current->delivered != prior) {
             state = current->transport ? "Transport test" : current->neural ? "DLAA + DLSS 5 active" :
-                    req.nr ? "DLAA only. DLSS 5 unavailable." : "DLAA active";
+                    req.nr ? current->reason : "DLAA active";
         } else if (!current->ready) {
             state = "Stock | Starting helper. Changes queued.";
         } else if (!current->verified) {
