@@ -24,7 +24,12 @@ foreach ($dll in 'rexruntime.dll', 'rexgpu-xenos.dll') {
 
 $nativeFiles = 'rrxx_shader_cache.exe', 'XenosRecomp.exe', 'rrxx_prelink.exe', 'pipelines_seed.bin'
 # Use the same executable marker as the launcher.
-if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $baseExe).Path)).Contains('native: renderer on (')) {
+function Test-NativeRenderer($exe) {
+  [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $exe).Path)).Contains('native: renderer on (')
+}
+$native = Test-NativeRenderer $baseExe
+if ($native -ne (Test-NativeRenderer $tu2Exe)) { throw 'Base and TU2 native renderer support must match' }
+if ($native) {
   foreach ($file in $nativeFiles + @('dxcompiler.dll', 'dxil.dll')) {
     if (-not (Test-Path -LiteralPath (Join-Path $GameBuild $file) -PathType Leaf)) {
       throw "Native game build is missing $file. Stage the native shader tools before packaging."
@@ -57,9 +62,8 @@ Copy-Item (Join-Path $rel 'launcher\publish\RRXX Launcher.exe') $out
 # Game exe + its runtime DLLs. Refuse dev-build leftovers.
 Copy-Item -LiteralPath $baseExe, $tu2Exe -Destination "$out\game"
 Get-ChildItem $GameBuild -Filter *.dll | ForEach-Object { Copy-Item $_.FullName "$out\game" }
-foreach ($file in $nativeFiles) {
-  $source = Join-Path $GameBuild $file
-  if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination "$out\game" }
+if ($native) {
+  foreach ($file in $nativeFiles) { Copy-Item -LiteralPath (Join-Path $GameBuild $file) -Destination "$out\game" }
 }
 # App-local VC++ runtime (redistributable), so players don't need the VC++ installer.
 Copy-Item -LiteralPath $runtimeFiles -Destination "$out\game"
