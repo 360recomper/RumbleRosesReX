@@ -1,6 +1,6 @@
 # Rumble Roses XX Recomp
 
-## Fork changelog · 2026-12-13
+## Fork changelog · 2026-12-14
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
@@ -9,7 +9,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
-- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15)). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
+- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything and Infinite money stay global. All other cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.
   - **Infinite health**. Restores overall and body-part health.
@@ -24,6 +24,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
   - **Instant submission escape**. Breaks free as soon as the game checks the hold.
   - **Auto reversal**. Automatically counters eligible attacks, even against Prevent reversals.
   - **Prevent reversals**. Stops opponents from reversing your attacks.
+  - **Prevent grapple escape**. Stops standing grapples from timing out. Follow-up moves still work.
   - **Prevent pin escape**. Stops opponents from kicking out of your pins.
   - **Prevent submission escape**. Stops opponents from struggling out of your holds. To hold until you release, enable Infinite submission endurance for the opponent and leave their Instant submission escape off.
 - **Optional Xbox 360 game update for USA discs** ([PR #9](https://github.com/360recomper/RumbleRosesReX/pull/9)). In **Setup → Choose update folder**, select a folder containing your Title Update 2 files or ZIPs. The launcher scans subfolders and verifies the package for Media ID `1A6D4362`. **Play** automatically launches the updated game using the emulated renderer. **Remove update** restores the base game and your previous renderer setting.
@@ -148,6 +149,7 @@ Open **Cheats** in launcher Settings or press **F4** in game. Team cheats requir
 | Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
 | Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
 | Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent grapple escape | Stops standing grapples from timing out. Use a follow-up move as usual. Prevent reversals is separate. |
 | Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
 | Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
 

@@ -3168,7 +3168,7 @@ index 00000000..3e6c5a90
 +}
 +}
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..69e801e3 100644
+index 4ede1074..64eb7def 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -11,21 +11,77 @@
@@ -3251,7 +3251,7 @@ index 4ede1074..69e801e3 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,494 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,495 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3588,6 +3588,7 @@ index 4ede1074..69e801e3 100644
 +      option("Instant submission escape", "instant_submission_escape");
 +      option("Auto reversal", "auto_reversal");
 +      option("Prevent reversals", "prevent_reversals");
++      option("Prevent grapple escape", "prevent_grapple_escape");
 +      option("Prevent pin escape", "prevent_pin_escape");
 +      option("Prevent submission escape", "prevent_submission_escape");
 +      ImGui::TreePop();
@@ -3747,7 +3748,7 @@ index 4ede1074..69e801e3 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +737,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +738,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3801,7 +3802,7 @@ index 4ede1074..69e801e3 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +791,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +792,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3814,7 +3815,7 @@ index 4ede1074..69e801e3 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +804,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +805,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3829,7 +3830,7 @@ index 4ede1074..69e801e3 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +868,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +869,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3842,7 +3843,7 @@ index 4ede1074..69e801e3 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +916,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +917,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3858,7 +3859,7 @@ index 4ede1074..69e801e3 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +951,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +952,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3867,7 +3868,7 @@ index 4ede1074..69e801e3 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +1012,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +1013,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }

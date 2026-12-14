@@ -206,6 +206,13 @@ REXCVAR_DEFINE_BOOL(p2_prevent_reversals, false, "Game",
                     "Player 2 team: stop opponents reversing your attacks.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(p1_prevent_grapple_escape, false, "Game",
+                    "Player 1 team: keep opponents in a standing grapple until you follow up.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_grapple_escape, false, "Game",
+                    "Player 2 team: keep opponents in a standing grapple until you follow up.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(p1_prevent_pin_escape, false, "Game",
                     "Player 1 team: stop opponents kicking out of your pins.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
