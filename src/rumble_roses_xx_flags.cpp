@@ -75,8 +75,8 @@ REXCVAR_DEFINE_BOOL(free_camera_screenshots, true, "Game",
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 #endif
 
-REXCVAR_DEFINE_BOOL(cheats_enabled, true, "Game",
-                    "Apply global and team cheats without changing individual selections.")
+REXCVAR_DEFINE_BOOL(team_cheats_enabled, true, "Game",
+                    "Apply Player 1 and Player 2 cheats without changing individual selections.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 REXCVAR_DEFINE_BOOL(unlock_all, false, "Game",
@@ -120,11 +120,6 @@ REXCVAR_DEFINE_BOOL(select_non_non, false, "Game",
 
 REXCVAR_DEFINE_BOOL(select_sebastian, false, "Game",
                     "Select Sebastian when confirming Mistress in Exhibition")
-    .lifecycle(rex::cvar::Lifecycle::kHotReload);
-
-REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
-                    "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
-                    "for human players")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 REXCVAR_DEFINE_BOOL(p1_infinite_health, false, "Game",

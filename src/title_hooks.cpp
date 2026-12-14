@@ -205,7 +205,6 @@ bool RRXX_SkipNullResolve(PPCRegister& r6) {
 // Cheats. sub_8216DFA0 returns the static game data object (the save file is a
 // raw copy of it, so save offsets == object offsets). It runs on the game thread
 // right before the game reads its data, so patching here avoids races.
-REXCVAR_DECLARE(bool, cheats_enabled);
 REXCVAR_DECLARE(bool, unlock_all);
 REXCVAR_DECLARE(bool, infinite_money);
 
@@ -244,7 +243,7 @@ void RRXX_ApplyCheats() {
   LogMovesDumpImage();
   const bool unlock = REXCVAR_GET(unlock_all);
   const bool money = REXCVAR_GET(infinite_money);
-  if (!REXCVAR_GET(cheats_enabled) || (!unlock && !money) || !XexMatches()) {
+  if ((!unlock && !money) || !XexMatches()) {
     return;
   }
   uint8_t* base = rex::system::kernel_state()->memory()->virtual_membase();
@@ -2492,9 +2491,7 @@ REXCVAR_DECLARE(double, selftest_down_near);
 REXCVAR_DECLARE(int32_t, selftest_down_act);
 REXCVAR_DECLARE(int32_t, selftest_corner);
 REXCVAR_DECLARE(double, selftest_run_gap);
-// infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
-// partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
-REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, team_cheats_enabled);
 REXCVAR_DECLARE(bool, p1_prevent_ko);
 REXCVAR_DECLARE(bool, p2_prevent_ko);
 REXCVAR_DECLARE(bool, p1_auto_reversal);
@@ -2591,7 +2588,7 @@ int WrestlerTeam(uint32_t wrestler) {
 }
 
 int CheatSide(uint32_t wrestler) {
-  if (!REXCVAR_GET(cheats_enabled)) {
+  if (!REXCVAR_GET(team_cheats_enabled)) {
     return -1;
   }
   for (unsigned i = 0; i < 8; ++i) {
@@ -2635,6 +2632,7 @@ void ApplyTeamCheats(uint32_t controller, uint32_t active) {
       std::memcpy(data + 28, data + 38, 10);
     }
     if (moves[side]) {
+      // +748 holds finishing charges and +760 is the displayed bar count.
       StoreBE32(GuestBase() + wrestler + 748, 4);
       StoreBE32(GuestBase() + wrestler + 760, 4);
     }
@@ -2805,12 +2803,6 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     return;
   }
   ApplyTeamCheats(r3.u32, att);
-  if (REXCVAR_GET(cheats_enabled) && REXCVAR_GET(infinite_special)) {
-    if (int32_t(GuestU32(att + 748)) < 4) {
-      StoreBE32(GuestBase() + att + 748, 4);
-    }
-    StoreBE32(GuestBase() + att + 760, 4);
-  }
   const int32_t act = REXCVAR_GET(selftest_act);
   if (act <= 0) {
     return;
