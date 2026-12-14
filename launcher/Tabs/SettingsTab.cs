@@ -12,7 +12,7 @@ public class SettingsTab : ILauncherTab
     readonly CheckBox unlock = new DarkCheck { Text = "Unlock all (costumes, items, characters)", AutoSize = true };
     readonly CheckBox money = new DarkCheck { Text = "Infinite money", AutoSize = true };
     readonly Label saved = Ui.Text("");
-    // Native renderer (RR-NR-11): shown only when rumble_roses_xx.exe has it (NativeRenderer.Available).
+    // Native renderer (RR-NR-11): shown only when the selected game executable has it (NativeRenderer.Available).
     readonly FlowLayoutPanel nativeBox = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Bg };
     readonly ComboBox renderer = Combo("Native (default)", "Emulated (fallback)");
     readonly Label rendererHint = Ui.Text("");

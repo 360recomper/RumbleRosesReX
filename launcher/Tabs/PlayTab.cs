@@ -207,34 +207,31 @@ public class PlayTab : ILauncherTab
         catch (Exception ex) { NativeRenderer.Log("could not add readback_resolve to the toml: " + ex.Message); }
         try
         {
-            if (TitleUpdate.IsInstalled)
+            string gameExe = NativeRenderer.ActiveGameExe;
+            bool tu2 = gameExe == Paths.Tu2Exe;
+            if (tu2 && !TitleUpdate.CanPlay)
             {
-                if (!TitleUpdate.CanPlay)
-                {
-                    fail?.Invoke("The game update is incomplete. Remove it in Setup to play the original game.");
-                    return false;
-                }
-                Started = NativeRenderer.LaunchEmulated(Paths.Tu2Exe);
-                StartedNative = false;
-                return true;
+                fail?.Invoke("The game update is incomplete. Remove it in Setup to play the original game.");
+                return false;
             }
-            if (NativeRenderer.Selected)
+            bool supported = NativeRenderer.SupportsNative(gameExe);
+            if (supported && NativeRenderer.Chosen)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);
                 if (failed != null)
                 {
                     if (!Headless) DarkBox.Show(NativeRenderer.FallbackText(failed), "RRXX Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    Started = NativeRenderer.LaunchEmulated();
+                    Started = NativeRenderer.LaunchEmulated(gameExe);
                     StartedNative = false;
                     return true;
                 }
                 if (NativeRenderer.KeyMissing) NativeRenderer.SetChoice(true);
-                Started = NativeRenderer.Launch();
+                Started = NativeRenderer.Launch(gameExe);
                 StartedNative = true;
                 NativeRenderer.Log("game started on the native renderer");
                 return true;
             }
-            Started = NativeRenderer.Launch();
+            Started = tu2 && !supported ? NativeRenderer.LaunchEmulated(gameExe) : NativeRenderer.Launch(gameExe);
             StartedNative = false;
             return true;
         }

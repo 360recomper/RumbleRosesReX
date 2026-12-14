@@ -77,7 +77,7 @@ function GameLog() { if (Test-Path "$game\game-log.txt") { (Get-Content "$game\g
 function ToolRuns() { if (Test-Path "$game\tool-log.txt") { @(Get-Content "$game\tool-log.txt").Count } else { 0 } }
 function Renderer() { ((Get-Content $toml) -match '^rrxx_renderer') -join '' }
 function Log() { if (Test-Path "$play\launcher-native.log") { Get-Content "$play\launcher-native.log" -Raw -Encoding UTF8 } else { '' } }
-function Clear-Run() { foreach ($n in 'tool-log.txt', 'game-log.txt') { if (Test-Path "$game\$n") { Remove-Item "$game\$n" } } }
+function Clear-Run() { foreach ($n in 'tool-log.txt', 'game-log.txt', 'game-exe-log.txt') { if (Test-Path "$game\$n") { Remove-Item "$game\$n" } } }
 function Touch-Bytes($file) { $b = [IO.File]::ReadAllBytes($file); [IO.File]::WriteAllBytes($file, $b + [byte[]](0)) }
 
 Write-Host "== No rrxx_renderer key (existing install): Native is the default"
@@ -229,25 +229,51 @@ Check (Test-Path "$game\cache\shader_cache.stamp") "stamp beside it"
 Check ((GameLog) -eq '[]') "game started native"
 Remove-Item -Recurse -Force "$game\cache"
 
-Write-Host "== TU2 starts its emulated build and retains the native preference"
+Write-Host "== TU2 uses its own renderer support and keeps the active executable"
 $tu2Assets = "$game\assets\tu2"
 $tu2Exe = "$game\rumble_roses_xx_tu2.exe"
 New-Item -ItemType Directory $tu2Assets | Out-Null
 Copy-Item -LiteralPath "$game\assets\default.xex" -Destination $tu2Assets
 Set-Content -LiteralPath "$tu2Assets\default.xexp" 'fake patch'
 Copy-Item -LiteralPath $fake -Destination $tu2Exe
+function Check-Tu2($argsLog, $runs, $choice) {
+  Check ((Run '--play') -eq 0) "TU2 launcher exit 0"
+  $names = (Get-Content "$game\game-exe-log.txt") -join ' '
+  $expected = if ($argsLog -eq '[] [--rrxx_renderer=emulated]') { 'rumble_roses_xx_tu2.exe rumble_roses_xx_tu2.exe' } else { 'rumble_roses_xx_tu2.exe' }
+  Check ($names -eq $expected -and (GameLog) -eq $argsLog) "TU2 launches: $argsLog"
+  Check ((ToolRuns) -eq $runs) "TU2 tool runs: $runs"
+  Check ((Renderer) -match $choice) "TU2 saved choice: $choice"
+}
+Reset '0' '0' $null
+Check-Tu2 '[]' 1 'native'
+Clear-Run
+Check-Tu2 '[]' 0 'native'
+Reset '0' '0' 'emulated'
+Check-Tu2 '[]' 0 'emulated'
+Reset '3'
+Check-Tu2 '[--rrxx_renderer=emulated]' 1 'native'
+Reset '4'
+Check-Tu2 '[--rrxx_renderer=emulated]' 1 'emulated'
+Reset '0' ([string]0x52520003)
+Check-Tu2 '[] [--rrxx_renderer=emulated]' 1 'native'
+Reset '0' '3'
+Check-Tu2 '[]' 1 'native'
+
+Write-Host "== legacy emulated-only TU2 beside native base"
+Copy-Item "$game\rrxx_shader_cache.exe" $tu2Exe -Force
 Reset '0'
-Check ((Run '--play') -eq 0) "TU2 launcher exit 0"
-Check ((Get-Content -LiteralPath "$game\game-exe-log.txt" -Raw).Trim() -eq 'rumble_roses_xx_tu2.exe') "TU2 executable started"
-Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "TU2 used the emulated renderer"
-Check ((ToolRuns) -eq 0) "TU2 skipped native shader preparation"
-Check ((Renderer) -match '"native"') "TU2 kept the saved native renderer preference"
+Check-Tu2 '[--rrxx_renderer=emulated]' 0 'native'
+Check ((Run '--shader-cache') -eq 2) "legacy TU2 has no native renderer"
+Copy-Item $fake $tu2Exe -Force
 
 Write-Host "== incomplete TU2 leaves Play blocked"
-Remove-Item -LiteralPath $tu2Exe
-Reset '0'
-Check ((Run '--play') -eq 1) "incomplete TU2 launcher exit 1"
-Check ((GameLog) -eq '') "incomplete TU2 starts neither executable"
+foreach ($file in "$tu2Assets\default.xexp", "$tu2Assets\default.xex", $tu2Exe) {
+  Move-Item -LiteralPath $file -Destination "$file.bak"
+  Reset '0'
+  Check ((Run '--play') -eq 1) "blocked without $file"
+  Check ((GameLog) -eq '' -and (ToolRuns) -eq 0) "no game or cache preparation"
+  Move-Item -LiteralPath "$file.bak" -Destination $file
+}
 
 Write-Host "== removing TU2 restores base Play"
 Remove-Item -LiteralPath "$tu2Assets\default.xex", "$tu2Assets\default.xexp"
