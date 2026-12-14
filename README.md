@@ -4,7 +4,7 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
-- **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), pending upstream review and available on the PR branch only). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
+- **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), merged locally, pending upstream review). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
 - **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). Test builds support live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. Background blur defaults to off.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
@@ -58,6 +58,20 @@ It runs the original game code natively. It is not an emulator.
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
 - Bloom setting (off / reduced / original) and live background blur control in F4
+- **F5** toggles wrestler subdivision (off by default). Rebind it under
+  **Input → Keybinds → System**. In **F4**, choose Body, Clothing or both.
+  Both start selected. Toggling subdivision preserves your choices.
+  **Edge divisions** applies to both layers. At 2× (recommended), 3× or 4×,
+  each triangle becomes 4, 9 or 16 triangles. Higher levels can slow gameplay.
+- **F4 → Wireframe** shows edges alone or over textures. Choose Wrestlers or
+  Entire scene. White marks original edges and green marks new interior edges.
+  **Turn wireframe off before taking photos.** The game saves the scene lines.
+- **F4 → Statistics** defaults to Off. FPS shows the game frame rate in the
+  lower-right corner. Full adds original and drawn triangle counts for each
+  layer, excluding shadows. “No matching mesh” means no verified geometry for
+  that layer in this frame.
+- Experimental, native D3D12 only. Verified pieces include Reiko's red and
+  Superstar outfits and Dixie's cowprint outfit. Other meshes stay stock.
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)

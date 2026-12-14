@@ -33,6 +33,9 @@ It builds a fresh `RRXX-Recomp-<tag>.zip`, checks the tag, commit, CI, archive a
 
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
 
+Rebuild and package `rexruntime.dll` with the SDK patch to include the native
+subdivision and wireframe controls in F4.
+
 ```bat
 git clone https://github.com/rexglue/rexglue-sdk.git
 cd rexglue-sdk
@@ -155,6 +158,17 @@ $zip = "$lab/components.zip"
 pwsh -NoProfile -File dlss5/package-dlss5.ps1 -Client "$lab/game-OFF/rrxx_graphics.addon64" -HostExe "$feed/host/dlss5-feed-host64.exe" -Output $zip
 $digest = (Get-FileHash -LiteralPath $zip).Hash
 dotnet publish launcher/RRXXLauncher.csproj -c Release -o launcher/publish "-p:GraphicsPackageSha256=$digest"
+```
+
+## Native subdivision tests
+
+Run from the source root with Clang and the Windows SDK on PATH. The tests use
+synthetic geometry and require no game files.
+
+```bat
+if not exist out mkdir out
+clang++ -std=c++23 -O2 -Isrc tests/subdivision/test.cpp src/subdivision/mesh.cpp -o out/subdivision-test.exe
+out\subdivision-test.exe
 ```
 
 ## Files this fork changes relative to upstream
