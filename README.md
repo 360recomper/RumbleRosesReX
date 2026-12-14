@@ -4,6 +4,7 @@
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
+- **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), pending upstream review and available on the PR branch only). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
 - **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). Test builds support live DLAA and DLSS 5 controls in F4. The RTX 4090 FP16 path has been tested. RTX 5090 support remains unverified. Release builds keep stock rendering. Background blur defaults to off.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). The Japanese edition uses English menus and Japanese voices. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline.
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
