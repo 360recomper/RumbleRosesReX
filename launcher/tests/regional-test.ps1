@@ -51,7 +51,14 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     File.WriteAllText(ShaderCache.StampFile, stamp);
     Check(ShaderCache.Current, "warm cache");
     Check(Paths.IsInstalled && Disc.Installed(Paths.Assets) == region, "Edition mismatch");
-    Check(NativeRenderer.Available == (region == DiscRegion.Usa), "Native cache eligibility");
+    Check(NativeRenderer.Available, "native-capable executable on both discs");
+    File.WriteAllText(Paths.GameExe, "emulated");
+    Check(!NativeRenderer.Available, "no native renderer marker");
+    File.WriteAllText(Paths.GameExe, "native: renderer on (");
+    File.WriteAllText(Paths.Toml, "rrxx_renderer = \"emulated\" # keep this choice\n");
+    Check(!NativeRenderer.Selected, "explicit Emulated with comment");
+    File.Delete(Paths.Toml);
+    Check(NativeRenderer.Selected, "default Native");
     Reject(() => Setup.ImportIso(Iso(region == DiscRegion.Usa ? "JP" : "US"), progress, ct, true));
     Check(!File.Exists(Paths.ImportMarker) && Disc.Installed(Paths.Assets) == region, "Repair changed region");
     if (args[0] == "Media") {
@@ -71,6 +78,7 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
             File.WriteAllText(Paths.Toml, "mods_enabled = false");
             Check(Setup.MediaWarning() == null, "Ignored mods blocked selection");
             Check(File.ReadAllText(mod) == "keep", "Mod changed");
+            File.Delete(mod);
             var credits = Path.Combine(Paths.Game, "japanese-media/movies/movie001.wmv");
             using (var file = File.OpenWrite(credits)) file.WriteByte(0);
             Check(Setup.MediaWarning()?.Contains("movie001.wmv") == true, "Same-size corruption not reported");

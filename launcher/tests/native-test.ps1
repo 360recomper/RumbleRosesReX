@@ -3,13 +3,15 @@
 # Ported from UFC-native launcher/tests/shader-cache-test.ps1. The fake rumble_roses_xx.exe logs its arguments and exits
 # with what fake-game.txt says (0 when started with --rrxx_renderer=emulated); rrxx_shader_cache.exe is the same fake
 # exe, doing what fake-tool.txt says. Covered: --play (= the Play button and the skip-launcher start, minus message boxes),
-# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, exit 3.
+# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, device failure.
 # Not covered: anything on screen (Settings dropdown, GPU list, the build dialog, message boxes), the ISO import step.
 param(
   [string]$Launcher,
+  [ValidateSet('Usa','Japan')][string]$Region = 'Usa',
   [string]$Work = (Join-Path $env:TEMP 'rrxx-native-launcher-test')
 )
 $ErrorActionPreference = 'Stop'
+$Work = [IO.Path]::GetFullPath((Join-Path $Work "$Region-$([guid]::NewGuid())"))
 $proj = Split-Path $PSScriptRoot -Parent
 if (-not $Launcher) {
   $pub = Join-Path $Work '_publish'
@@ -21,18 +23,24 @@ if (-not $Launcher) {
 
 # Non-ASCII on purpose: paths go to the tool through the wide command line.
 $play = Join-Path $Work "play $([char]0xE9)"
-if (Test-Path $play) { Remove-Item -Recurse -Force $play }   # plain folder made by this script (no junctions)
 $game = "$play\game"
 New-Item -ItemType Directory -Force $play, $game, "$game\assets\pac" | Out-Null
 Copy-Item $Launcher $play
 $exe = Join-Path $play 'RRXX Launcher.exe'
 # Play verifies the disc before starting the simulated renderer.
-$xex = if ($env:RRXX_US_XEX) { $env:RRXX_US_XEX } else { Join-Path $proj '..\assets\default.xex' }
-if ((Get-FileHash -LiteralPath $xex -Algorithm SHA1).Hash -ne '78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf') {
-  throw 'Set RRXX_US_XEX to a supported USA default.xex.'
+if ($Region -eq 'Japan') {
+  $xex = $env:RRXX_JP_XEX
+  $sha = 'f2eaed0952654911835737b87a9d714ebe66329a'
+  $pack = '_startup_jpn.pac'
+} else {
+  $xex = $env:RRXX_US_XEX
+  $sha = '78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf'
+  $pack = '_startup_usa.pac'
 }
+if (!$xex) { $xex = Join-Path $proj '..\assets\default.xex' }
+if ((Get-FileHash -LiteralPath $xex -Algorithm SHA1).Hash -ne $sha) { throw "Expected $Region default.xex" }
 Copy-Item -LiteralPath $xex -Destination "$game\assets\default.xex"
-Set-Content "$game\assets\pac\_startup_usa.pac" 'fake pac'
+Set-Content "$game\assets\pac\$pack" 'fake pac'
 
 $src = @'
 using System; using System.IO; using System.Linq; using System.Text;
@@ -43,6 +51,7 @@ static class Fake {
       File.AppendAllText(Path.Combine(dir, "tool-log.txt"), string.Join("|", a) + "\r\n", Encoding.UTF8);
       string[] plan = File.ReadAllText(Path.Combine(dir, "fake-tool.txt")).Trim().Split(new[]{' '}, 2);
       int code = int.Parse(plan[0]);
+      if (!File.Exists(Path.Combine(dir, "XenosRecomp.exe"))) return 4;
       if (plan.Length > 1 && plan[1] == "nofiles") return 0;
       if (code != 0) { Console.Error.WriteLine("rrxx_shader_cache: error: fake failure " + code); return code; }
       Console.WriteLine("317 containers (fake)");
@@ -57,7 +66,7 @@ static class Fake {
 }
 '@
 $fake = Join-Path $game 'rumble_roses_xx.exe'
-Add-Type -TypeDefinition $src -OutputAssembly $fake -OutputType ConsoleApplication -ReferencedAssemblies System.Core
+Add-Type -TypeDefinition $src -OutputAssembly $fake -OutputType WindowsApplication -ReferencedAssemblies System.Core
 Copy-Item $fake "$game\rrxx_shader_cache.exe"
 foreach ($n in 'XenosRecomp.exe', 'rrxx_prelink.exe', 'dxcompiler.dll', 'dxil.dll') { Set-Content "$game\$n" "fake $n" }
 # The launcher's check for native code (NativeRenderer.Marker); the real exe logs "rrxx native: renderer on (experimental, ...".
@@ -76,7 +85,7 @@ function Reset($tool, $gameCode = '0', $renderer = 'native') {
   Set-Content "$game\fake-tool.txt" $tool
   Set-Content "$game\fake-game.txt" $gameCode
 }
-function Run([string[]]$a) { (Start-Process $exe -ArgumentList $a -Wait -PassThru).ExitCode }
+function Run([string[]]$a) { (Start-Process $exe -WindowStyle Hidden -ArgumentList $a -Wait -PassThru).ExitCode }
 function GameLog() { if (Test-Path "$game\game-log.txt") { (Get-Content "$game\game-log.txt") -join ' ' } else { '' } }
 function ToolRuns() { if (Test-Path "$game\tool-log.txt") { @(Get-Content "$game\tool-log.txt").Count } else { 0 } }
 function Renderer() { ((Get-Content $toml) -match '^rrxx_renderer') -join '' }
@@ -99,6 +108,17 @@ Check ((ToolRuns) -eq 0) "tool not run"
 Check (-not (Test-Path "$game\shader_cache.bin")) "no cache built"
 Check ((Renderer) -match '"emulated"') "toml still emulated"
 
+Reset '0' '0' $null
+Add-Content $toml 'rrxx_renderer = "emulated" # keep this setting'
+[void](Run '--play')
+Check ((ToolRuns) -eq 0 -and (GameLog) -eq '[]' -and (Renderer) -match 'emulated') "Emulated with comment"
+Reset '0' '0' $null
+(Get-Item $toml).IsReadOnly = $true
+try {
+  [void](Run '--play')
+  Check ((ToolRuns) -eq 1 -and (GameLog) -eq '[]' -and !(Renderer)) "read-only default"
+} finally { (Get-Item $toml).IsReadOnly = $false }
+
 Write-Host "== Native, no cache, tool works"
 Reset '0'
 [void](Run '--play')
@@ -109,7 +129,7 @@ Check ((GameLog) -eq '[]') "game started with no renderer override"
 Check ((Renderer) -match '"native"') "toml still native"
 Check (Test-Path "$game\shader_cache.stamp") "stamp written"
 $stamp = Get-Content "$game\shader_cache.stamp" -Raw
-Check ($stamp -match '(?m)^rrxx shader cache stamp 1$' -and $stamp -match 'tool XenosRecomp.exe [0-9A-F]{64}' -and $stamp -match 'source pac/_startup_usa.pac [0-9A-F]{64}') "stamp lists tools + sources"
+Check ($stamp -match '(?m)^rrxx shader cache stamp 1$' -and $stamp -match 'tool XenosRecomp.exe [0-9A-F]{64}' -and $stamp -match "source pac/$pack [0-9A-F]{64}") "stamp lists tools + sources"
 Check ((Log) -match 'shader cache ready') "tool output logged"
 
 Write-Host "== Native, cache current: tool not run"
@@ -125,7 +145,7 @@ $cases = @(
   @{ what = 'rrxx_prelink.exe updated'; file = "$game\rrxx_prelink.exe"; reason = 'tool rrxx_prelink.exe' },
   @{ what = 'dxcompiler.dll updated'; file = "$game\dxcompiler.dll"; reason = 'tool dxcompiler.dll' },
   @{ what = 'default.xex changed'; file = "$game\assets\default.xex"; reason = 'source default.xex' },
-  @{ what = '_startup_usa.pac changed (repair / mod)'; file = "$game\assets\pac\_startup_usa.pac"; reason = 'source pac/_startup_usa.pac' }
+  @{ what = "$pack changed (repair / mod)"; file = "$game\assets\pac\$pack"; reason = "source pac/$pack" }
 )
 foreach ($c in $cases) {
   Clear-Run
@@ -169,7 +189,8 @@ foreach ($c in 1, 2, 3, 4, 5, 77) {
   Reset "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "exit $c`: game started on emulated, once: $(GameLog)"
-  Check ((Renderer) -match '"emulated"') "exit $c`: toml back on emulated"
+  $expected = if ($c -eq 3) { 'native' } else { 'emulated' }
+  Check ((Renderer) -match $expected) "saved choice after exit $c"
   Check ((Log) -match "FAILED" -and (Log) -match "fake failure $c") "exit $c`: reason logged"
   Check (-not (Test-Path "$game\shader_cache.stamp")) "exit $c`: no stamp"
 }
@@ -192,21 +213,28 @@ Rename-Item "$game\tool.off" 'rrxx_shader_cache.exe'
 Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "game started on emulated"
 Check ((Log) -match 'is not in the game folder') "reason logged"
 
+Write-Host "== compiler missing"
+Reset '0'
+Rename-Item "$game\XenosRecomp.exe" 'compiler.off'
+try { [void](Run '--play') } finally { Rename-Item "$game\compiler.off" 'XenosRecomp.exe' }
+Check ((GameLog) -eq '[--rrxx_renderer=emulated]' -and (Log) -match 'XenosRecomp.exe') "compiler fallback"
+Check (!(Test-Path "$game\shader_cache.stamp")) "missing compiler has no stamp"
+
 Write-Host "== exit 0 but no cache files"
 Reset '0 nofiles'
 [void](Run '--play')
 Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "game started on emulated"
 Check ((Log) -match 'finished, but') "reason logged"
 
-Write-Host "== exit 3 (native device failed) after a good build"
-Reset '0' '3'
+Write-Host "== native device failed after a good build"
+Reset '0' ([string]0x52520003)
 Check ((Run '--play') -eq 0) "launcher exit 0"
 Check ((GameLog) -eq '[] [--rrxx_renderer=emulated]') "ran native, then emulated: $(GameLog)"
 Check ((Renderer) -match '"native"') "toml untouched by that path (headless; the window asks Yes/No)"
-Check ((Log) -match 'exit code 3') "logged"
+Check ((Log) -match 'exit code 0x52520003') "logged"
 
 Write-Host "== other native exit codes: no restart"
-foreach ($c in 0, 1, -1073741819) {
+foreach ($c in 0, 1, 3, -1073741819) {
   Reset '0' "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[]') "exit $c`: game ran once: $(GameLog)"

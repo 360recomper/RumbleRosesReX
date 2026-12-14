@@ -213,12 +213,6 @@ public class PlayTab : ILauncherTab
                 NativeRenderer.Log(warning);
                 if (!Headless) DarkBox.Show(warning, "Japanese voices", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            if (Paths.InstalledRegion == DiscRegion.Japan)
-            {
-                Started = NativeRenderer.LaunchEmulated();
-                StartedNative = false;
-                return true;
-            }
             if (NativeRenderer.Selected)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);
@@ -229,7 +223,11 @@ public class PlayTab : ILauncherTab
                     StartedNative = false;
                     return true;
                 }
-                if (NativeRenderer.KeyMissing) NativeRenderer.SetChoice(true);
+                if (NativeRenderer.KeyMissing)
+                {
+                    try { NativeRenderer.SetChoice(true); }
+                    catch (Exception ex) { NativeRenderer.Log("Could not save the default renderer: " + ex.Message); }
+                }
                 Started = NativeRenderer.Launch();
                 StartedNative = true;
                 NativeRenderer.Log("game started on the native renderer");

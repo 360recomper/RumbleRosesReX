@@ -49,7 +49,7 @@ public class Dlss5Tab : ILauncherTab
     {
         bool scripts = Dlss5.ScriptsPresent, ready = Dlss5.IsSetUp;
         status.Text = !Paths.IsInstalled ? "Install the game first (Setup tab)."
-            : Paths.InstalledRegion == DiscRegion.Japan ? "Japanese discs use the emulated renderer. Start from Play."
+            : Paths.InstalledRegion == DiscRegion.Japan ? "The legacy DLSS 5 add-on requires a USA disc. Use Play for native rendering."
             : !scripts ? "DLSS 5 add-on: not installed. Download it here, or install the add-on zip from the release page."
             : !ready ? "DLSS 5 add-on: installed, not set up yet. Press \"Set up DLSS 5...\" and pick your nvngx_dlssnr.dll."
             : "DLSS 5: set up and ready.";
