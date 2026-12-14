@@ -16,7 +16,7 @@ $build
 
 The verified ZIP is at $build.Zip under the private snapshot in source\dist. Compare its SHA-256 with $build.Sha256. A failed invocation returns no package result.
 
-For the automated fork build, supply a local assets directory with the USA base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or the SDK patch change. Use `-Jobs 4` (default) to limit compiler parallelism.
+For the automated fork build, supply a local assets directory with the USA base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It runs the two C++ checks locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or SDK or native patches change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
 ### Future fork releases
 
@@ -58,10 +58,12 @@ verify the Japanese executable passed the runtime hook check.
 
 With both ISO variables set, run the regional checks from the repo root.
 The VFS test needs a Visual Studio developer shell and a rebuilt SDK with the
-current patch. The Japanese edition uses the emulated renderer because native
-shader extraction depends on the USA startup pack.
+current patch. Native shader extraction uses the verified disc executable to select
+the matching startup pack. After staging both discs, set `$Install` to the extracted
+release folder and run the checks below.
 
 ```powershell
+pwsh -File tests/Regional/native-shaders.ps1 -Tool "$Install/game/rrxx_shader_cache.exe"
 dotnet run --project tests/Regional -- disc discs-real base media media-real selection
 pwsh -File launcher/tests/regional-test.ps1 -Suite Media
 pwsh -File tests/run-media-vfs.ps1 -Sdk out\graphics\sdk-install

@@ -48,8 +48,8 @@ static class Tu2Test
                 Check(TitleUpdate.CanPlay && Updater.Sha256(update) == patch &&
                     Updater.Sha256(Path.Combine(Paths.Tu2Assets, "default.xex")) == Updater.Sha256(disc),
                     id + " selected matching pair from ZIP");
-                Check(NativeRenderer.Available == (id == "1A6D4362"), id + " renderer");
-                Check(Dlss5.CanInstall == (id == "1A6D4362") && (Dlss5.PlayNotice == null) == Dlss5.CanInstall, id + " graphics availability notice");
+                Check(NativeRenderer.Available, id + " renderer");
+                Check(Dlss5.CanInstall && Dlss5.PlayNotice == null, id + " graphics availability notice");
                 Reject();
                 Check(TitleUpdate.CanPlay && Updater.Sha256(update) == patch, id + " kept installed update");
                 File.WriteAllText(update, "bad patch");

@@ -26,8 +26,7 @@ public static class Dlss5
     public static bool CanInstall => NativeRenderer.Available && Available;
     public static string? EmulationNotice(DiscRegion? region, bool emulatedTu2) => region switch
     {
-        DiscRegion.Usa when emulatedTu2 => "Play uses the emulated TU2 build. DLAA and DLSS 5 require the native USA renderer.",
-        DiscRegion.Japan => "The Japanese edition uses emulation. DLAA and DLSS 5 require the native USA renderer.",
+        DiscRegion.Usa or DiscRegion.Japan when emulatedTu2 => "Play uses the emulated TU2 build. DLAA and DLSS 5 require the native renderer.",
         _ => null
     };
     public static string? PlayNotice => EmulationNotice(Paths.InstalledRegion, TitleUpdate.IsInstalled && !NativeRenderer.Available);

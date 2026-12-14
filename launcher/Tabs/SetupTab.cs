@@ -105,7 +105,7 @@ public class SetupTab : ILauncherTab
         sources.Enabled = cts == null;
         mediaInfo.Text = region switch
         {
-            DiscRegion.Japan => "Japanese game installed. Both voice tracks are included. The opening and credits stay Japanese. Uses the emulated renderer.",
+            DiscRegion.Japan => "Japanese game installed. Both voice tracks are included. The opening and credits stay Japanese.",
             DiscRegion.Usa when needSource => "Choose your Japanese ISO or its extracted folder containing pac and movies.",
             DiscRegion.Usa => "USA game installed. Japanese voices include the Japanese opening and credits. Changes apply next launch.",
             _ => "Install the base game first."
