@@ -67,6 +67,7 @@ Open **Cheats** in launcher Settings or press **F4** in game. Changes save immed
 | Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
 | Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
 | Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent grapple escape | Stops standing grapples from timing out. Use a follow-up move as usual. Prevent reversals is separate. |
 | Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
 | Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
 

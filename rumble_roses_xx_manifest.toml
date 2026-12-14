@@ -695,6 +695,13 @@ address = 0x82205148
 name = "RRXX_Reversal"
 registers = ["r3", "r30", "r29"]
 
+# Grapple timeout: skip the new act and variant stores, then restart the paired animation.
+[[entrypoint.midasm_hook]]
+address = 0x820D2F10
+name = "RRXX_PreventGrappleEscape"
+registers = ["r28", "r11"]
+jump_address_on_true = 0x820D2F24
+
 # Skip only the pinned wrestler's meter check. Still honor the referee's decision.
 [[entrypoint.midasm_hook]]
 address = 0x821C04C0

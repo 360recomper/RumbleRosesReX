@@ -2433,6 +2433,8 @@ REXCVAR_DECLARE(bool, p1_auto_reversal);
 REXCVAR_DECLARE(bool, p2_auto_reversal);
 REXCVAR_DECLARE(bool, p1_prevent_reversals);
 REXCVAR_DECLARE(bool, p2_prevent_reversals);
+REXCVAR_DECLARE(bool, p1_prevent_grapple_escape);
+REXCVAR_DECLARE(bool, p2_prevent_grapple_escape);
 REXCVAR_DECLARE(bool, p1_prevent_pin_escape);
 REXCVAR_DECLARE(bool, p2_prevent_pin_escape);
 REXCVAR_DECLARE(bool, p1_prevent_submission_escape);
@@ -2626,6 +2628,20 @@ void RRXX_Reversal(PPCRegister& r3, PPCRegister& r30, PPCRegister& r29) {
   } else if (prevent[attacker]) {
     r3.u64 = 0;
   }
+}
+
+bool RRXX_PreventGrappleEscape(PPCRegister& attacker, PPCRegister& next) {
+  // Standing grapples loop in variant 250 before the script requests the matching break animation.
+  if (next.u32 != 10901 && next.u32 != 10911 && next.u32 != 10921) {
+    return false;
+  }
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_grapple_escape), REXCVAR_GET(p2_prevent_grapple_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(attacker.u32);
+  return side >= 0 && prevent[side] && GuestU32(attacker.u32 + 184) == next.u32 - 1 &&
+         GuestU32(attacker.u32 + 188) == 250 && CheatSide(GuestU32(attacker.u32 + 76)) == 1 - side;
 }
 
 // Both the referee's button check and the separate kick-out meter can end a pin.

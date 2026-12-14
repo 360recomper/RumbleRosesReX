@@ -150,6 +150,7 @@ public class SettingsTab : ILauncherTab
             AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
             AddCheat(team, prefix + "auto_reversal", "Auto reversal");
             AddCheat(team, prefix + "prevent_reversals", "Prevent reversals");
+            AddCheat(team, prefix + "prevent_grapple_escape", "Prevent grapple escape");
             AddCheat(team, prefix + "prevent_pin_escape", "Prevent pin escape");
             AddCheat(team, prefix + "prevent_submission_escape", "Prevent submission escape");
         }
