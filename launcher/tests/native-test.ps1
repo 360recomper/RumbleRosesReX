@@ -84,7 +84,7 @@ function Reset($tool, $gameCode = '0', $renderer = 'native') {
 function Run([string[]]$a) { (Start-Process $exe -ArgumentList $a -WindowStyle Hidden -Wait -PassThru).ExitCode }
 function GameLog() { if (Test-Path "$game\game-log.txt") { (Get-Content "$game\game-log.txt") -join ' ' } else { '' } }
 function ToolRuns() { if (Test-Path "$game\tool-log.txt") { @(Get-Content "$game\tool-log.txt").Count } else { 0 } }
-function Renderer() { ((Get-Content $toml) -match '^rrxx_renderer') -join '' }
+function Renderer() { (@(Get-Content $toml) -match '^rrxx_renderer') -join '' }
 function Log() { if (Test-Path "$play\launcher-native.log") { Get-Content "$play\launcher-native.log" -Raw -Encoding UTF8 } else { '' } }
 function Clear-Run() { foreach ($n in 'tool-log.txt', 'game-log.txt', 'game-exe-log.txt') { if (Test-Path "$game\$n") { Remove-Item "$game\$n" } } }
 function Touch-Bytes($file) { $b = [IO.File]::ReadAllBytes($file); [IO.File]::WriteAllBytes($file, $b + [byte[]](0)) }
