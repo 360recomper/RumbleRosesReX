@@ -36,8 +36,7 @@ verify the Japanese executable passed the runtime hook check.
 
 With both ISO variables set, run the regional checks from the repo root.
 The VFS test needs a Visual Studio developer shell and a rebuilt SDK with the
-current patch. The Japanese edition uses the emulated renderer because native
-shader extraction depends on the USA startup pack.
+current patch.
 
 ```powershell
 dotnet run --project tests/Regional -- disc discs-real base media media-real selection
@@ -57,6 +56,22 @@ Native renderer (what the release ships): clone https://github.com/360recomper/r
 folder), run `python ..\native\tools\rr_fetch_third_party.py`, and configure with
 `-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON` (cmake/native_renderer.cmake finds `..\native`). Without it the
 game builds with the emulated renderer only.
+
+Build the native shader extractor in a clean checkout of rrxx-native. The patch
+selects the startup pack from the disc executable. Leave both filenames intact.
+From the game repository in a Visual Studio x64 developer shell, run
+
+```powershell
+git -C ../native checkout --detach ac5495fcc1503d08b31ff09481eed55adf44cbd2
+$patch = (Resolve-Path native-patch/japanese-shaders.patch).Path
+git -C ../native apply --ignore-space-change --check $patch
+git -C ../native apply --ignore-space-change $patch
+python ../native/tools/rr_fetch_third_party.py
+cmake -S ../native/tools/native/shader_extract -B out/native-tools -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build out/native-tools --target rrxx_shader_cache
+# After stage-real, compare both sets of raw shaders without running the translator.
+pwsh -File tests/Regional/native-shaders.ps1 -Tool out/native-tools/rrxx_shader_cache.exe
+```
 
 ## 3. Launcher and package
 
