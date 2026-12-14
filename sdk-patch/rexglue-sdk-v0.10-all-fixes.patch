@@ -3020,7 +3020,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..db151063 100644
+index 4ede1074..3e10edd6 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3279,10 +3279,10 @@ index 4ede1074..db151063 100644
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
 +  if (ImGui::CollapsingHeader("Cheats")) {
-+    checkbox("Enable team cheats", "team_cheats_enabled");
 +    checkbox("Unlock everything", "unlock_all");
 +    checkbox("Infinite money", "infinite_money");
-+    ImGui::TextWrapped("The team switch affects only Player 1 and Player 2, including CPU wrestlers and tag partners.");
++    checkbox("Enable cheats", "team_cheats_enabled");
++    ImGui::TextWrapped("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners.");
 +    auto draw_team = [&](const char* title, const char* prefix) {
 +      if (!ImGui::TreeNode(title))
 +        return;
