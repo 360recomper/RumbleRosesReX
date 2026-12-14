@@ -7,7 +7,8 @@ sizes (for example scale 2 at 2560x1440). FSR disables Temporal.
 Close the game. Open DLSS in the launcher. Choose your model below for
 DLSS 5 or skip that step for DLAA. Select Install or repair. The launcher
 includes the matching helper and downloads verified dependencies unless
-you choose an offline folder. Repair keeps valid models.
+you choose an offline folder. Repair keeps valid models. Windows PowerShell
+script restrictions can prevent setup. The launcher reports this inline.
 
 Launcher settings apply at launch. Use F4
 to switch live between Off, DLAA and DLAA + DLSS 5. The optional client

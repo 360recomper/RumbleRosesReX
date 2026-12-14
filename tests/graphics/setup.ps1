@@ -10,6 +10,8 @@ $opti="$PWD/out/graphics/optisrc/x64/Release/OptiScaler.dll"
 Copy-Item $opti "$root/pkg/OptiScaler-RRXX.dll"
 'host-test' | Set-Content "$root/pkg/dlss5-feed-host64.exe"
 New-Item -ItemType Directory "$root/game" | Out-Null
+$crt='msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll'
+if (!$StageTest) { foreach ($file in $crt) { $file | Set-Content "$root/game/$file" } }
 'game-test' | Set-Content "$root/game/rumble_roses_xx.exe"
 if ($StageTest) {
   $build="$PWD/out/graphics/game-ON"
@@ -52,6 +54,12 @@ Install-Test
 if (!(Test-Path "$dest/host/OptiScaler/dlssnr/README.md")) { throw 'missing component tree' }
 if (!(Test-Path "$dest/host/nvngx_dlss.dll") -or (Test-Path "$dest/host/nvngx_dlssnr.dll")) {throw 'AA install'}
 Install-Test -Fp16 $Model
+foreach ($file in $crt) {
+  if ((Get-Content "$dest/host/$file") -ne $file) { throw "helper missing $file" }
+}
+'bad retained model' | Set-Content "$dest/models/nvngx_dlssnr.dll"
+Install-Test
+if (Test-Path "$dest/models/nvngx_dlssnr.dll") {throw 'corrupt retained model installed'}
 $priorModel=(Get-FileHash "$dest/models/fp16/nvngx_dlssnr.dll").Hash
 $prior=(Get-FileHash "$dest/manifest.txt").Hash
 Copy-Item ./dlss5/setup-dlss5.ps1 "$root/setup.ps1"

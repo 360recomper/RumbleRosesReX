@@ -8,6 +8,8 @@ The extracted Windows package built 317 native shaders from a cold cache. With T
 
 At 2560×1440 the FP16 helper created feature 18 and reported 256 GPU samples. By submission 600 the game had delivered 183 DLSS 5 frames with 10 timeouts. It subsequently fell back to DLAA. A 720p run also fell back. These runs establish delivery and fallback, not sustained performance. RTX 5090 has policy tests only.
 
+A separate scripted singles match with the release helper on the game adapter delivered 3,586 of 3,600 submissions on the RTX 4090 at 2560×1440. Between submissions 3,000 and 6,600 the timeout count rose from 15 to 29. DLSS 5 stayed active. This counts helper submissions after warmup, excluding frames the renderer skipped before submission. Presentation rate varied during the match.
+
 ## D3D12 test runs
 
 ### Live F4 controls

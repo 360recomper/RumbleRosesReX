@@ -97,7 +97,8 @@ bool Host::start(Choice choice, LUID adapter, DWORD pid, const std::string& sign
     }
     if (cancelled()) return false;
     auto exe = dir/"dlss5-feed-host64.exe";
-    auto cmd = L"\"" + exe.wstring() + L"\" " + std::to_wstring(pid) + L" --hide";
+    auto cmd = L"\"" + exe.wstring() + L"\" " + std::to_wstring(pid) + L" --hide --luid " +
+               std::to_wstring(adapter.HighPart) + L":" + std::to_wstring(adapter.LowPart);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     job = CreateJobObjectW(nullptr,nullptr);

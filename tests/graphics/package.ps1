@@ -42,6 +42,9 @@ try {
   if(($z.Entries.FullName -cne 'OptiScaler-RRXX.dll') -match '(?i)\.dll$|\.bat$|\.log$|[/\\:]'){throw 'foreign files'}
 }finally{$z.Dispose()}
 Copy-Item "$release/*.dll","$release/rumble_roses_xx.exe" $game
+foreach ($crt in 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
+  if (!(Test-Path "$game/$crt")) { $crt | Set-Content "$game/$crt" }
+}
 'user save'|Set-Content "$root/save"
 'user proxy'|Set-Content "$game/dxgi.dll"
 function Baseline {

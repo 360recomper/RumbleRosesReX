@@ -14,14 +14,36 @@ function Prepare-Source($Name, $Repository, $Commit, $Patch) {
         git -C $dir remote add origin "https://github.com/$Repository.git"
         git -C $dir fetch --depth 1 origin $Commit
         git -C $dir checkout -q --detach FETCH_HEAD
-        if (Test-Path "$dir/.gitmodules") {
+        if ($Patch -and (Test-Path "$dir/.gitmodules")) {
             git -C $dir -c core.longpaths=true submodule update --init --recursive
         }
     }
     if (!(Test-Path "$dir/.git") -or (git -C $dir rev-parse HEAD) -ne $Commit) {
         throw "Wrong checkout at $dir. Use a fresh graphics directory."
     }
-    if (!$Patch) { return }
+    if (!$Patch) {
+        # Only the tracked DLSS SDK headers and library are used.
+        git -C $dir diff --exit-code --stat HEAD
+        return
+    }
+    if (Test-Path "$dir/.gitmodules") {
+        if (git -C $dir -c core.longpaths=true submodule status --recursive | Where-Object { $_ -match '^[-+U]' }) {
+            throw "Missing or mismatched submodule in $dir"
+        }
+        # Windows checkouts may have materialized cabextract's tracked symlinks.
+        $mspack = "$dir/thirdparty/libmspack"
+        if ($Name -eq 'rexglue-sdk') {
+            foreach ($path in git -C $mspack diff --name-only HEAD) {
+                if ($path -notmatch '^cabextract/mspack/([\w.]+)$' -or
+                    (git -C $mspack show "HEAD:$path") -ne "../../libmspack/mspack/$($Matches[1])" -or
+                    (Get-FileHash "$mspack/$path").Hash -ne (Get-FileHash "$mspack/libmspack/mspack/$($Matches[1])").Hash) {
+                    throw "Modified libmspack file $path"
+                }
+            }
+        }
+        git -C $dir -c core.longpaths=true diff --exit-code --stat --ignore-submodules=untracked HEAD -- `
+            thirdparty external ':(exclude)thirdparty/libmspack'
+    }
     $file = Join-Path $root $Patch
     # Compare against the expected patched tree without changing the checkout index.
     if (!(git -C $dir status --porcelain --untracked-files=no --ignore-submodules=all)) {

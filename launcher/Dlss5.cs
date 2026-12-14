@@ -133,8 +133,11 @@ public static class Dlss5
             if (child.ExitCode != 0)
             {
                 var detail = await error;
+                var messageText = string.Join(" ", detail.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                if (messageText.Contains("PSSecurityException") || messageText.Contains("running scripts is disabled"))
+                    throw new IOException("Windows PowerShell policy blocked setup. Ask your administrator to allow the installer.", new IOException(detail));
                 foreach (var message in new[] { InvalidFp16, InvalidSigned })
-                    if (detail.Contains(message)) throw new InvalidDataException(message, new IOException(detail));
+                    if (messageText.Contains(message)) throw new InvalidDataException(message, new IOException(detail));
                 throw new IOException(detail);
             }
             return child.ExitCode;

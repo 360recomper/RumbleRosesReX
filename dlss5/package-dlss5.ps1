@@ -19,6 +19,7 @@ function Check-Binary($file,$tag,[switch]$Peer) {
 Check-Binary $game 'RRXX_GRAPHICS_V1'
 Check-Binary $Client 'RRXX graphics' -Peer
 Check-Binary $HostExe 'RRXX D3D12' -Peer
+Check-Binary $HostExe '--luid'
 $OptiScaler=(Resolve-Path -LiteralPath $OptiScaler).Path
 $exports = dumpbin /nologo /exports $OptiScaler
 if ($LASTEXITCODE -or !($exports -match '\sRRXXTuneV1\s*$')) { throw 'OptiScaler lacks RRXXTuneV1' }

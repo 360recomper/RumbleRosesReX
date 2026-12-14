@@ -62,6 +62,9 @@ int main() {
     assert(proven(signedRun + "256 samples,",Model::Signed));
     assert(!proven(signedRun + "256 samples,",Model::Fp16));
     assert(!proven(signedRun + "255 samples,",Model::Signed));
+    const auto oldProfile = signedRun + "256 samples,";
+    assert(!proven(oldProfile,Model::Signed,oldProfile.size()));
+    assert(proven(oldProfile + "DLSS-NR GPU window: 256 samples,",Model::Signed,oldProfile.size()));
     assert(!proven("",Model::Fp16));
     const auto started = std::string("DLSSFeatureDx12::InitDLSS _CreateFeature result: NVSDK_NGX_Result_Success\n") +
         fp16Hash + "\nNR compatibility: CreateFeature(18) result=0x00000001\n";

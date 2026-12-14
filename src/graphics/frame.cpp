@@ -142,6 +142,8 @@ struct Session {
         status("Pending");
         ready = true;
         verified = transport;
+        size_t profileStart = 0;
+        uint64_t profileFrame = 0, priorDelivered = 0;
         while (!stop && !failed && host.alive()) {
             if (!warm && GetTickCount64() >= deadline) { status("WarmupTimeout"); return; }
             if (WaitForSingleObject(wake,100) != WAIT_OBJECT_0) continue;
@@ -149,6 +151,13 @@ struct Session {
             const auto frame = message;
             if (rebuilding) {
                 warm = false;
+                verified = transport;
+                if (!transport) {
+                    profileStart = fs::file_size(dir/"OptiScaler.log");
+                    profileFrame = frame.n;
+                    priorDelivered = delivered;
+                    status("Pending");
+                }
                 startup = {};
                 deadline = GetTickCount64()+60000;
             }
@@ -169,12 +178,12 @@ struct Session {
             // Only one packet can be outstanding. The render thread checks the GPU fence separately.
             if (frame.n == 2 || frame.n%300 == 0 || (!verified && frame.n%60 == 0)) {
                 if (!verified) {
-                    std::ifstream f(dir/"OptiScaler.log");
+                    std::ifstream f(dir/"OptiScaler.log",std::ios::binary);
                     std::string log{std::istreambuf_iterator<char>(f),{}};
-                    verified = proven(log,choice.model);
-                    if (!verified && frame.n >= 1200) { status("Unverified"); return; }
+                    verified = proven(log,choice.model,profileStart);
+                    if (!verified && frame.n-profileFrame >= 1200) { status("Unverified"); return; }
                 }
-                status(!verified || !delivered ? "Pending" : transport ? "Transport" : neural ? "DLSS5" : "DLAA");
+                status(!verified || delivered == priorDelivered ? "Pending" : transport ? "Transport" : neural ? "DLSS5" : "DLAA");
             }
         }
         if (!stop) status("HostLost");
@@ -208,7 +217,7 @@ struct Session {
         f.queue->flush_immediate_command_list();
         auto queue = reinterpret_cast<ID3D12CommandQueue*>(f.queue->get_native());
         // Rebuilding an NGX profile can take several frames. Discard the transition output.
-        rebuilding = rebuildProfile(message.tuning,tuning,neural);
+        rebuilding = message.n && rebuildProfile(message.tuning,tuning,neural);
         if (rebuilding) strikes = 0;
         bool warming = rebuilding || !warm;
         if (FAILED(queue->Signal(in.Get(),t.sequence)) ||
