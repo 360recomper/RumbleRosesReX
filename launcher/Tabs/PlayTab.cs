@@ -243,7 +243,7 @@ public class PlayTab : ILauncherTab
                 NativeRenderer.Log("game started on the native renderer");
                 return true;
             }
-            Started = Paths.InstalledRegion == DiscRegion.Japan || (tu2 && !supported)
+            Started = tu2 && !supported
                 ? NativeRenderer.LaunchEmulated(gameExe) : NativeRenderer.Launch(gameExe);
             StartedNative = false;
             return true;

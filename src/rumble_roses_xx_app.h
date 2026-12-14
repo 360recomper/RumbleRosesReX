@@ -121,11 +121,6 @@ class RumbleRosesXxApp : public rex::ReXApp {
       if (cache.is_relative())
         cache = rex::filesystem::GetExecutableFolder() / cache;
       std::error_code ec;
-      // The shader cache builder only supports the USA startup pack.
-      if (std::filesystem::is_regular_file(game_data_root_ / "pac" / "_startup_jpn.pac", ec)) {
-        REXLOG_INFO("rrxx: Japanese disc, using the emulated renderer");
-        return;
-      }
       if (!std::filesystem::is_regular_file(cache, ec)) {
         REXLOG_WARN("rrxx native: shader cache {} missing (the launcher builds it), using the "
                     "emulated renderer", cache.string());

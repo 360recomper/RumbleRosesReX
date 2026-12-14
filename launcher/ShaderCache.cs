@@ -6,7 +6,7 @@ using System.Text;
 namespace RRXXLauncher;
 
 /// <summary>The native renderer's shader cache (RR-NR-11), built on the player's PC from their own disc files by
-/// rrxx_shader_cache.exe (native/tools/native/shader_extract): it reads default.xex + pac\_startup_usa.pac, runs
+/// rrxx_shader_cache.exe (native/tools/native/shader_extract): it reads default.xex + the regional startup pack, runs
 /// XenosRecomp.exe and rrxx_prelink.exe, and writes shader_cache.bin + shader_cache_linked.bin. The game reads them
 /// from where the cvar rrxx_shader_cache points; relative = beside rumble_roses_xx.exe (guest_shaders.cpp), so
 /// game\shader_cache.bin by default. No game shader ever ships. Ported from UFC-native launcher/ShaderCache.cs.
@@ -22,7 +22,14 @@ public static class ShaderCache
 
     /// <summary>The player's files the tool reads (relative to game\assets); a changed one (repair, a mod writing
     /// into assets) changes the shaders.</summary>
-    public static readonly string[] Sources = { "default.xex", Path.Combine("pac", "_startup_usa.pac") };
+    static string StartupSource(string gameData)
+    {
+        bool japan = Disc.Installed(gameData) == DiscRegion.Japan;
+        const string us = "pac/_startup_usa.pac", jp = "pac/_startup_jpn.pac";
+        if (File.Exists(Path.Combine(gameData, japan ? us : jp)))
+            throw new InvalidDataException("Startup files do not match this disc. Use a separate installation for each region.");
+        return japan ? jp : us;
+    }
 
     // Bump when the stamp's meaning changes (every older stamp then reads as stale once).
     const string StampHeader = "rrxx shader cache stamp 1";
@@ -102,7 +109,12 @@ public static class ShaderCache
     {
         var sb = new StringBuilder(StampHeader).Append('\n');
         foreach (var n in Makers) sb.Append("tool ").Append(n).Append(' ').Append(Sha(Path.Combine(Paths.Game, n))).Append('\n');
-        foreach (var n in Sources) sb.Append("source ").Append(n.Replace('\\', '/')).Append(' ').Append(Sha(Path.Combine(gameData, n))).Append('\n');
+        foreach (var n in new[] { "default.xex", StartupSource(gameData) })
+        {
+            var hash = Sha(Path.Combine(gameData, n));
+            if (hash == "-") throw new InvalidDataException($"Cannot read {n}. Repair the game files in Setup.");
+            sb.Append("source ").Append(n).Append(' ').Append(hash).Append('\n');
+        }
         return sb.ToString();
     }
 
@@ -113,7 +125,9 @@ public static class ShaderCache
         string have;
         try { have = File.ReadAllText(StampFile); }
         catch { return "no stamp (built before stamps or by hand)"; }
-        var want = ExpectedStamp(gameData);
+        string want;
+        try { want = ExpectedStamp(gameData); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return e.Message; }
         if (have == want) return null;
         var h = have.Split('\n'); var w = want.Split('\n');
         var changed = w.Where(l => l.Length > 0 && !h.Contains(l)).Select(l => l.Split(' ') is { Length: >= 2 } p ? p[0] + " " + p[1] : l).ToList();
@@ -156,7 +170,9 @@ public static class ShaderCache
         var tool = Tool;
         if (!File.Exists(tool)) return new Result(false, $"{ToolName} is not in the game folder ({Paths.Game}).");
         // Taken before the run: a source that changes during the build must not get a stamp that says it's current.
-        var stamp = ExpectedStamp(gameData);
+        string stamp;
+        try { stamp = ExpectedStamp(gameData); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return new Result(false, e.Message); }
         try { File.Delete(StampFile); } catch { }
         var psi = new ProcessStartInfo(tool)
         {

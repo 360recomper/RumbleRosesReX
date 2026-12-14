@@ -1,5 +1,5 @@
 param([string]$JpSource = 'out/jp-src', [string]$UsSource = 'out/us-src',
-      [string]$Build = 'out/jp-build', [string]$RunLog)
+      [string]$Build = 'out/jp-build', [string]$RunLog, [switch]$RequireNative)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path "$Build/rumble_roses_xx.exe")) { throw 'Game build missing' }
 if (Test-Path "$JpSource/assets/pac/_startup_usa.pac") { throw 'USA contamination' }
@@ -14,4 +14,9 @@ $jp = @(Get-GeneratedHashes $JpSource)
 $us = @(Get-GeneratedHashes $UsSource)
 if (!$jp.Count -or (Compare-Object $jp $us)) { throw 'Regional code generation differs' }
 if ($RunLog -and !(Select-String -Path $RunLog -Pattern '858C6F4D4DF081F5.*data hooks on' -Quiet)) { throw 'Japanese data hooks disabled' }
+if ($RequireNative) {
+    if (!$RunLog) { throw 'Native verification needs -RunLog' }
+    if (!(Select-String -LiteralPath $RunLog -SimpleMatch 'rrxx native: renderer on (plume D3D12)' -Quiet)) { throw 'Native D3D12 not active' }
+    if (!(Select-String -LiteralPath $RunLog -Pattern 'native: shader cache .+ \(317 shaders, [1-9][0-9]* prelinked variants,' -Quiet)) { throw 'Missing native shader load' }
+}
 "PASS shared game build ($($jp.Count) identical generated files)"

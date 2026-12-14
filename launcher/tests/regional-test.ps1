@@ -40,8 +40,25 @@ File.Delete(orphan);
 foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     using var disc = new Xgd(Iso(region == DiscRegion.Usa ? "US" : "JP"));
     using (var output = File.Create(exe)) disc.CopyEntry(disc.Find("default.xex"), output, ct);
+    Paths.InvalidateRegion();
+    string pack = region == DiscRegion.Japan ? "_startup_jpn.pac" : "_startup_usa.pac";
+    string path = Path.Combine(Paths.Assets, "pac", pack);
+    using (var output = File.Create(path)) disc.CopyEntry(disc.Find("pac/" + pack), output, ct);
+    File.WriteAllText(ShaderCache.CacheFile, "cache");
+    File.WriteAllText(ShaderCache.LinkedFile, "linked");
+    string stamp = ShaderCache.ExpectedStamp(Paths.Assets);
+    Check(stamp.Contains($"source pac/{pack} ") && stamp.Split("source pac/").Length == 2, "correct startup source");
+    File.WriteAllText(ShaderCache.StampFile, stamp);
+    Check(ShaderCache.Current, "warm cache");
     Check(Paths.IsInstalled && Disc.Installed(Paths.Assets) == region, "Edition mismatch");
-    Check(NativeRenderer.Available == (region == DiscRegion.Usa), "Native cache eligibility");
+    Check(NativeRenderer.Available, "native-capable executable on both discs");
+    File.WriteAllText(Paths.GameExe, "emulated");
+    Check(!NativeRenderer.Available, "no native renderer marker");
+    File.WriteAllText(Paths.GameExe, "native: renderer on (");
+    File.WriteAllText(Paths.Toml, "rrxx_renderer = \"emulated\" # keep this choice\n");
+    Check(!NativeRenderer.Selected, "explicit Emulated with comment");
+    File.Delete(Paths.Toml);
+    Check(NativeRenderer.Selected, "default Native");
     Reject(() => Setup.ImportIso(Iso(region == DiscRegion.Usa ? "JP" : "US"), progress, ct, true));
     Check(!File.Exists(Paths.ImportMarker) && Disc.Installed(Paths.Assets) == region, "Repair changed region");
     if (args[0] == "Media") {
@@ -61,6 +78,7 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
             File.WriteAllText(Paths.Toml, "mods_enabled = false");
             Check(Setup.MediaWarning() == null, "Ignored mods blocked selection");
             Check(File.ReadAllText(mod) == "keep", "Mod changed");
+            File.Delete(mod);
             var credits = Path.Combine(Paths.Game, "japanese-media/movies/movie001.wmv");
             using (var file = File.OpenWrite(credits)) file.WriteByte(0);
             Check(Setup.MediaWarning()?.Contains("movie001.wmv") == true, "Same-size corruption not reported");
@@ -79,6 +97,31 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
             Check(Setup.MediaWarning()?.Contains("repair", StringComparison.OrdinalIgnoreCase) == true, "Damaged Japanese bank");
         }
     }
+    Check(ShaderCache.Current && File.ReadAllText(ShaderCache.StampFile) == stamp, "media changed shader sources");
+    var bytes = File.ReadAllBytes(path);
+    var time = File.GetLastWriteTimeUtc(path);
+    bytes[0] ^= 1;
+    File.WriteAllBytes(path, bytes);
+    File.SetLastWriteTimeUtc(path, time);
+    Check(!ShaderCache.Current, "same-size repair missed");
+    bytes[0] ^= 1;
+    File.WriteAllBytes(path, bytes);
+    void InvalidCache(string why) {
+        Check(!ShaderCache.Current && !ShaderCache.EnsurePresent(Paths.Assets).Ok &&
+              !ShaderCache.Build(Paths.Assets).Ok, why);
+        Check(File.ReadAllText(ShaderCache.CacheFile) == "cache", "destroyed prior cache");
+    }
+    var original = File.ReadAllBytes(exe);
+    using (var other = new Xgd(Iso(region == DiscRegion.Usa ? "JP" : "US")))
+    using (var output = File.Create(exe)) other.CopyEntry(other.Find("default.xex"), output, ct);
+    InvalidCache("wrong pack");
+    File.WriteAllBytes(exe, original);
+    string foreign = Path.Combine(Paths.Assets, "pac", region == DiscRegion.Japan ? "_startup_usa.pac" : "_startup_jpn.pac");
+    File.Copy(path, foreign);
+    InvalidCache("both packs");
+    File.Delete(foreign);
+    File.Delete(path);
+    InvalidCache("no pack");
     File.WriteAllText(Paths.ImportMarker, region.ToString());
     Check(!Paths.IsInstalled, "Interrupted setup allowed Play");
     File.Delete(Paths.ImportMarker);

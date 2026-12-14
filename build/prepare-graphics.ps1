@@ -45,6 +45,7 @@ function Prepare-Source($Name, $Repository, $Commit, $Patch) {
             thirdparty external ':(exclude)thirdparty/libmspack'
     }
     $file = Join-Path $root $Patch
+    if ($Name -eq 'native') { $file = @($file, (Join-Path $root 'native-patch/japanese-shaders.patch')) }
     # Compare against the expected patched tree without changing the checkout index.
     if (!(git -C $dir status --porcelain --untracked-files=no --ignore-submodules=all)) {
         git -C $dir apply --ignore-space-change $file
