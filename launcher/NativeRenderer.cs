@@ -26,6 +26,8 @@ public static class NativeRenderer
     static string? stamp;
     static bool available;
 
+    internal static string ActiveGameExe => Paths.GameExe;
+
     /// <summary>True when rumble_roses_xx.exe has the native renderer compiled in. Scans the exe once per size + date.</summary>
     public static bool Available
     {
@@ -35,9 +37,9 @@ public static class NativeRenderer
             {
                 // The native shader extractor expects the USA startup pack.
                 if (Paths.InstalledRegion == DiscRegion.Japan) return false;
-                var fi = new FileInfo(Paths.GameExe);
+                var fi = new FileInfo(ActiveGameExe);
                 if (!fi.Exists) return false;
-                var s = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
+                var s = $"{fi.FullName}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
                 if (s != stamp) { available = ExeHasMarker(fi.FullName); stamp = s; }
                 return available;
             }

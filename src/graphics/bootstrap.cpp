@@ -93,9 +93,18 @@ extern "C" __declspec(dllexport) const char RRXX_GRAPHICS_V1[] = "1";
 extern "C" __declspec(dllexport) const char RRXX_GRAPHICS_TEST_ONLY[] = "test";
 #endif
 
-bool startClient(const fs::path& root, Request request, bool native) noexcept try {
-    if (!native || !root.is_absolute()) return false;
-    auto game = root.parent_path() / "game";
+bool matchesGame(const fs::path& root, const fs::path& executable) {
+    auto pin = root / "games" / (executable.filename().wstring() + L".sha256");
+    std::ifstream file(pin, std::ios::binary);
+    std::string expected(64, '\0');
+    return file.read(expected.data(), expected.size()) && file.peek() == EOF &&
+           expected == digest(executable);
+}
+
+bool startClient(const fs::path& executable, Request request, bool native) noexcept try {
+    if (!native || !executable.is_absolute()) return false;
+    auto game = executable.parent_path();
+    auto root = game.parent_path() / "rrxx-graphics";
     for (auto name : {"ReShade.ini","ReShade64.dll","dxgi.dll","d3d12.dll"})
         if (fs::exists(game / name)) return false;
     constexpr auto key = L"RESHADE_BASE_PATH_OVERRIDE";
@@ -103,9 +112,7 @@ bool startClient(const fs::path& root, Request request, bool native) noexcept tr
     // Hold until process exit so setup cannot change files during host startup.
     auto lock = CreateFileW((root/".lock").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
     if (lock == INVALID_HANDLE_VALUE) return false;
-    std::string expected;
-    std::ifstream(root/"game.sha256") >> expected;
-    if (expected.size()!=64 || expected!=digest(game/"rumble_roses_xx.exe") || !inspect(root).base) {
+    if (!matchesGame(root, executable) || !inspect(root).base) {
         CloseHandle(lock);
         return false;
     }

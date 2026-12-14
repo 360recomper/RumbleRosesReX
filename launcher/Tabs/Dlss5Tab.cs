@@ -45,9 +45,11 @@ public class Dlss5Tab : ILauncherTab
         playNotice.Visible = playNotice.Text.Length > 0;
         string State(bool fp, string? path) => path != null ? "selected" : Dlss5.HasModel(fp) ? "installed" : "absent";
         models.Text = $"FP16 {State(true,fp16)} · Signed {State(false,signed)}";
-        last.Text = Dlss5.Installed && !Dlss5.MatchesGame()
+        bool supported = Dlss5.CanInstall;
+        last.Text = !supported ? "DLAA and DLSS 5 require a game with native rendering support." :
+            Dlss5.Installed && !Dlss5.MatchesGame()
             ? "Game updated. Repair graphics components." : Dlss5.LastRun();
-        setup.Enabled = running == null && Dlss5.Pin?.Length == 64;
+        setup.Enabled = supported && running == null && Dlss5.Pin?.Length == 64;
         if (Dlss5.Pin?.Length != 64) info.Text = "This build has no matching optional package.";
     }
     async Task Install()

@@ -150,9 +150,17 @@ try {
   New-Item -ItemType Directory -Path $D,$Host64,"$payload/models/fp16" -Force | Out-Null
   if ((Expand-Entries $Package 'manifest.json' "$work/manifest.json") -ne 1) {throw 'Missing or duplicate manifest'}
   $manifest=Get-Content -LiteralPath "$work/manifest.json" -Raw | ConvertFrom-Json
-  if ($manifest.schema -ne 1 -or $manifest.protocol -ne '5252000C' -or
-      $manifest.game -ne (Sha256 "$parent/game/rumble_roses_xx.exe")) {throw 'Incompatible game build'}
-  [IO.File]::WriteAllText("$payload/game.sha256",$manifest.game.ToUpperInvariant())
+  if ($manifest.schema -ne 2 -or $manifest.protocol -ne '5252000C' -or
+      !$manifest.games.'rumble_roses_xx.exe') {throw 'Incompatible game build'}
+  New-Item -ItemType Directory "$payload/games" | Out-Null
+  foreach ($entry in $manifest.games.PSObject.Properties) {
+    $name=$entry.Name
+    if ($name -notmatch '\Arumble_roses_xx(_[a-z0-9_]+)?\.exe\z' -or
+        $entry.Value -isnot [string] -or $entry.Value -ne (Sha256 "$parent/game/$name")) {
+      throw "Incompatible game build $name"
+    }
+    [IO.File]::WriteAllText("$payload/games/$name.sha256",$entry.Value.ToUpperInvariant())
+  }
   foreach ($file in 'rrxx_graphics.addon64','ReShade.template.ini','ReShadePreset.ini','dlss5-feed-host64.exe') {
     $target=if ($file.EndsWith('.exe')) {$Host64} else {$D}
     if ((Expand-Entries $Package $file "$target/$file") -ne 1) {throw "Missing or duplicate $file"}

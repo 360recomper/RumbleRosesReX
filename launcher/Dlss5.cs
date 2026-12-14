@@ -18,11 +18,12 @@ public static class Dlss5
 
     static bool Marker(string value)
     {
-        try { return NativeRenderer.ExeHasMarker(Paths.GameExe, Encoding.ASCII.GetBytes(value)); }
+        try { return NativeRenderer.ExeHasMarker(NativeRenderer.ActiveGameExe, Encoding.ASCII.GetBytes(value)); }
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
     }
     public static bool Available => Marker("RRXX_GRAPHICS_V1");
+    public static bool CanInstall => NativeRenderer.Available && Available;
     public static string? EmulationNotice(DiscRegion? region, bool tu2) => region switch
     {
         DiscRegion.Usa when tu2 => "Play uses the emulated TU2 build. DLAA and DLSS 5 require the native USA base game.",
@@ -36,9 +37,9 @@ public static class Dlss5
     {
         try
         {
-            using var game = File.OpenRead(Paths.GameExe);
-            var expected = File.ReadAllText(Path.Combine(Root, "game.sha256")).Trim();
-            return Convert.ToHexString(SHA256.HashData(game)).Equals(expected, StringComparison.OrdinalIgnoreCase);
+            using var game = File.OpenRead(NativeRenderer.ActiveGameExe);
+            var expected = File.ReadAllText(Path.Combine(Root, "games", Path.GetFileName(game.Name) + ".sha256"));
+            return Convert.ToHexString(SHA256.HashData(game)) == expected;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -104,7 +105,7 @@ public static class Dlss5
     public static async Task<int> RunSetup(string package, string? fp16, string? signed, string? localFiles,
         IProgress<string> log, CancellationToken ct)
     {
-        if (!Available || Pin is not { Length: 64 } pin) throw new InvalidOperationException("Matching package unavailable.");
+        if (!CanInstall || Pin is not { Length: 64 } pin) throw new InvalidOperationException("Matching package unavailable.");
         if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
         using var archive = File.OpenRead(package);
         if (!Convert.ToHexString(await SHA256.HashDataAsync(archive, ct)).Equals(pin, StringComparison.OrdinalIgnoreCase))

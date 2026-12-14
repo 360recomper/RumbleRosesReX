@@ -39,24 +39,24 @@ foreach ($dll in 'rexruntime.dll', 'rexgpu-xenos.dll') {
 $runtimeFiles = & "$PSScriptRoot/get-vc-runtime.ps1"
 
 New-Item -ItemType Directory $stage | Out-Null
-$components = "$stage/components.zip"
-& "$rel/dlss5/package-dlss5.ps1" -Client "$GameBuild/rrxx_graphics.addon64" -Output $components -Lab $Lab `
-    -HostExe "$lab/feeder/host/dlss5-feed-host64.exe" -OptiScaler "$lab/optisrc/x64/Release/OptiScaler.dll"
-$pin = (Get-FileHash -LiteralPath $components).Hash
-dotnet publish "$rel/launcher/RRXXLauncher.csproj" -c Release -o "$stage/launcher" `
-    "-p:SourceRevisionId=$SourceRevisionId" "-p:GraphicsPackagePath=$components" "-p:GraphicsPackageSha256=$pin"
-
 $out = Join-Path $stage $name
 $zip = Join-Path $rel "dist\$name.zip"
 New-Item -ItemType Directory -Force "$rel/dist" | Out-Null
 New-Item -ItemType Directory -Force "$out\game", "$out\mods", "$out\saves" | Out-Null
-Copy-Item "$stage/launcher/RRXX Launcher.exe" $out
 foreach ($file in $programs) { Copy-Item -LiteralPath "$GameBuild/$file" "$out/game" }
 foreach ($file in $makers) { Copy-Item -LiteralPath "$tools/$file" "$out/game" }
 Copy-Item -LiteralPath $tu2Exe -Destination "$out/game"
 Copy-Item -LiteralPath $runtimeFiles -Destination "$out/game"
 $bad = Get-ChildItem "$out\game" | Where-Object { $_.Name -match 'rd\.dll$|Tracy' }
 if ($bad) { throw "dev DLLs in package: $($bad.Name -join ', ')" }
+
+$components = "$stage/components.zip"
+& "$rel/dlss5/package-dlss5.ps1" -Client "$GameBuild/rrxx_graphics.addon64" -Output $components -GameDirectory "$out/game" -Lab $Lab `
+    -HostExe "$lab/feeder/host/dlss5-feed-host64.exe" -OptiScaler "$lab/optisrc/x64/Release/OptiScaler.dll"
+$pin = (Get-FileHash -LiteralPath $components).Hash
+dotnet publish "$rel/launcher/RRXXLauncher.csproj" -c Release -o "$stage/launcher" `
+    "-p:SourceRevisionId=$SourceRevisionId" "-p:GraphicsPackagePath=$components" "-p:GraphicsPackageSha256=$pin"
+Copy-Item "$stage/launcher/RRXX Launcher.exe" $out
 
 # Default settings: no paths (the exe uses ..\saves and ..\mods when they exist), no gpu_backend (F4 owns it).
 @'

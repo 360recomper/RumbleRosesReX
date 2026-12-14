@@ -40,6 +40,11 @@ pwsh -NoProfile -File build/prepare-graphics.ps1
 
 Use the resulting SDK for both executables. The patched runtime supplies free camera, subdivision and the F4 graphics controls.
 
+The graphics manifest pairs each staged native game executable with its SHA-256.
+Stage additional game variants in the release's game directory before building the component archive.
+Emulated executables receive no graphics entry. After updating the game, run Install or repair
+to refresh the hashes. The launcher checks the selected game and the runtime checks its own executable.
+
 ## 2. Game
 
 Put the original USA or Japanese `default.xex` from your ISO into `assets\`. Both

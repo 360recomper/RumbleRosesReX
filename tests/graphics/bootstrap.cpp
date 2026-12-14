@@ -2,8 +2,24 @@
 #include "qualified.h"
 #include <cassert>
 #include <cstdlib>
+#include <fstream>
 using namespace rrxx::graphics;
 int main() {
+    namespace fs = std::filesystem;
+    auto root = fs::absolute("bootstrap-test");
+    fs::create_directories(root / "games");
+    auto base = root / "rumble_roses_xx.exe";
+    auto variant = root / "rumble_roses_xx_alt.exe";
+    std::ofstream(base) << "base";
+    std::ofstream(variant) << "variant";
+    std::ofstream(root / "games/rumble_roses_xx.exe.sha256") << digest(base);
+    auto pin = root / "games/rumble_roses_xx_alt.exe.sha256";
+    std::ofstream(pin) << digest(variant);
+    assert(matchesGame(root, base) && matchesGame(root, variant));
+    std::ofstream(variant) << "base";
+    assert(matchesGame(root, base) && !matchesGame(root, variant));
+    fs::remove(pin);
+    assert(!matchesGame(root, variant));
     Adapter gpu{0x10de,0x2684,true};
     if (!qualified(gpu,{Mode::Dlaa,Model::None,""},1920,1080)) return 10;
     assert(!qualified(gpu,{},2560,1440));

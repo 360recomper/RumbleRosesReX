@@ -161,7 +161,6 @@ class RumbleRosesXxApp : public rex::ReXApp {
     LatchRenderer();
 #ifdef RRXX_GRAPHICS
     if (g_rrxx_native) {
-      auto root = rex::filesystem::GetExecutableFolder().parent_path() / "rrxx-graphics";
       auto request = [] {
         using namespace rrxx::graphics;
         if (REXCVAR_GET(rrxx_temporal) != "dlaa") return Request{};
@@ -181,7 +180,7 @@ class RumbleRosesXxApp : public rex::ReXApp {
         return Request{Mode::Dlaa, REXCVAR_GET(rrxx_dlss5), t};
       };
       // ReShade needs the device creation callbacks even when the first mode is Off.
-      const bool loaded = rrxx::graphics::startClient(root, request(), true);
+      const bool loaded = rrxx::graphics::startClient(rex::filesystem::GetExecutablePath(), request(), true);
       if (loaded) {
         auto changed = [request](std::string_view, std::string_view) {
           rrxx::graphics::updateRequest(request());

@@ -11,11 +11,17 @@ $release="$Lab/game-OFF"
 $client="$release/rrxx_graphics.addon64"
 $helper="$Lab/feeder/host/dlss5-feed-host64.exe"
 $zip="$root/components.zip"
+Copy-Item "$release/rumble_roses_xx.exe" $game
+$alt="$game/rumble_roses_xx_alt.exe"
+Copy-Item "$Lab/game-ON/rumble_roses_xx.exe" $alt
 function Reject-Package($c,$h,$runtime=$opti) {
   $bad="$root/bad.zip"
-  try { & $script -Client $c -HostExe $h -OptiScaler $runtime -Output $bad } catch { if(!(Test-Path $bad)){return} }
+  try { & $script -GameDirectory $game -Client $c -HostExe $h -OptiScaler $runtime -Output $bad } catch { if(!(Test-Path $bad)){return} }
   throw 'accepted wrong components'
 }
+Reject-Package $client $helper
+'MZ RRXX_GRAPHICS_V1 variant' | Set-Content $alt -Encoding ascii
+'MZ emulated' | Set-Content "$game/rumble_roses_xx_emu.exe" -Encoding ascii
 Reject-Package "$Lab/game-ON/rrxx_graphics.addon64" $helper
 Reject-Package $client "$release/rumble_roses_xx.exe"
 Reject-Package $client $helper "$root/missing.dll"
@@ -34,14 +40,14 @@ try {
 } catch {
   if ($_.Exception.Message -notmatch 'rrxx_shader_cache\.exe') { throw }
 }
-& $script -Client $client -HostExe $helper -OptiScaler $opti -Output $zip
+& $script -GameDirectory $game -Client $client -HostExe $helper -OptiScaler $opti -Output $zip
 $expected='OptiScaler-RRXX.dll','OptiScaler-GPL-3.0.txt','rrxx_graphics.addon64','dlss5-feed-host64.exe','manifest.json','ReShade.template.ini','ReShadePreset.ini','README-DLSS5.txt','Feeder-MIT.txt','ReShade-MIT.txt','NVIDIA-SDK.txt'
 $z=[IO.Compression.ZipFile]::OpenRead($zip)
 try {
   if(Compare-Object $expected $z.Entries.FullName){throw 'unsafe contents'}
   if(($z.Entries.FullName -cne 'OptiScaler-RRXX.dll') -match '(?i)\.dll$|\.bat$|\.log$|[/\\:]'){throw 'foreign files'}
 }finally{$z.Dispose()}
-Copy-Item "$release/*.dll","$release/rumble_roses_xx.exe" $game
+Copy-Item "$release/*.dll" $game
 foreach ($crt in 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
   if (!(Test-Path "$game/$crt")) { $crt | Set-Content "$game/$crt" }
 }
@@ -54,6 +60,10 @@ $before=Baseline
 $dest="$root/rrxx-graphics"
 $argsSetup=@{Package=$zip; ExpectedSha256=(Get-FileHash $zip).Hash; Destination=$dest; LocalFiles=$LocalFiles}
 & ./dlss5/setup-dlss5.ps1 @argsSetup
+foreach ($name in 'rumble_roses_xx.exe','rumble_roses_xx_alt.exe') {
+  if ([IO.File]::ReadAllText("$dest/games/$name.sha256") -cne (Get-FileHash "$game/$name").Hash) { throw "Wrong pin $name" }
+}
+if (Test-Path "$dest/games/rumble_roses_xx_emu.exe.sha256") { throw 'emulated game listed' }
 if ((Get-FileHash "$dest/host/winmm.dll").Hash -ne (Get-FileHash $opti).Hash) { throw 'wrong tuning DLL' }
 if (!(dumpbin /exports "$dest/host/winmm.dll" | Select-String -SimpleMatch 'RRXXTuneV1')) { throw 'missing tuning export' }
 $installed=(Get-FileHash "$dest/manifest.txt").Hash
@@ -68,6 +78,9 @@ function Reject-Setup {
   try { & ./dlss5/setup-dlss5.ps1 @argsSetup } catch { $failed=$true }
   if(!$failed -or (Get-FileHash "$dest/manifest.txt").Hash -ne $installed){throw 'setup accepted mismatched pair'}
 }
+Copy-Item "$release/rumble_roses_xx.exe" $alt -Force
+Reject-Setup
+'MZ RRXX_GRAPHICS_V1 variant' | Set-Content $alt -Encoding ascii
 Copy-Item "$Lab/game-ON/rumble_roses_xx.exe" $game -Force
 Reject-Setup
 Copy-Item "$release/rumble_roses_xx.exe" $game -Force
