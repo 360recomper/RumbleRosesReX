@@ -6,6 +6,13 @@ public class SettingsTab : ILauncherTab
     readonly Panel root = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg };
     readonly ComboBox scale = Combo("1 - 720p", "2", "3 - 4K-class", "4", "5", "6 - 8K");
     readonly ComboBox upscale = Combo("Off (bilinear)", "FSR (sharper at low scale)", "CAS (sharpen only)");
+    readonly ComboBox nativeScale = Combo("Auto", "Bilinear", "FSR 1");
+    readonly ComboBox sharp = Combo("0 (strongest)", "0.5", "1 (default)", "1.5", "2 (weakest)");
+    readonly ComboBox temporal = Combo("Off", "DLAA", "DLAA + DLSS 5");
+    readonly Label modeInfo = Ui.Text("");
+    readonly Label effectLabel = Ui.Text("Emulated upscaler", true);
+    static readonly string[] NativeValues = { "auto", "bilinear", "fsr" };
+    bool editedEffect, editedScaling, editedMode;
     readonly ComboBox bloom = Combo("Off", "Reduced", "Original glow");
     readonly CheckBox blur = new DarkCheck { Text = "Background blur (on = like the original)", AutoSize = true };
     readonly ComboBox aniso = Combo("Off", "4x", "16x");
@@ -23,7 +30,6 @@ public class SettingsTab : ILauncherTab
 
     static readonly int[] AnisoValues = { 0, 3, 5 };
     static readonly string[] EffectValues = { "bilinear", "fsr", "cas" };
-    string? loadedEffect;
 
     public string Title => "Settings";
     public Control View => root;
@@ -59,6 +65,7 @@ public class SettingsTab : ILauncherTab
         {
             if (loading || buildingCache) return;
             bool native = renderer.SelectedIndex == 0;
+            ShowGraphics(native);
             try { NativeRenderer.SetChoice(native); }
             catch (Exception ex) { saved.Text = "Could not save: " + ex.Message; return; }
             saved.Text = native ? "Saved: Native renderer." : "Saved: Emulated renderer.";
@@ -72,7 +79,26 @@ public class SettingsTab : ILauncherTab
         };
         col.Controls.Add(Ui.Head("Graphics"));
         Row("Render scale (higher = sharper, slower; 1 = fastest, for laptops / older GPUs)", scale);
-        Row("Upscaler", upscale);
+        col.Controls.Add(effectLabel);
+        col.Controls.Add(upscale);
+        nativeBox.Controls.Add(Ui.Text("Native scaling", true));
+        nativeBox.Controls.Add(nativeScale);
+        nativeBox.Controls.Add(Ui.Text("FSR 1 sharpness in stops", true));
+        nativeBox.Controls.Add(sharp);
+        nativeBox.Controls.Add(temporal);
+        nativeBox.Controls.Add(modeInfo);
+        nativeScale.SelectedIndexChanged += (_,_) => {
+            if (loading) return;
+            editedScaling = true;
+            if (nativeScale.SelectedIndex == 2) temporal.SelectedIndex = 0;
+        };
+        sharp.SelectedIndexChanged += (_,_) => { if (!loading) editedScaling = true; };
+        temporal.SelectedIndexChanged += (_,_) => {
+            if (loading) return;
+            editedMode = true;
+            if (temporal.SelectedIndex > 0 && nativeScale.SelectedIndex == 2) nativeScale.SelectedIndex = 0;
+        };
+        upscale.SelectionChangeCommitted += (_,_) => editedEffect = true;
         Row("Bloom", bloom);
         Row("Anisotropic filtering", aniso);
         col.Controls.Add(blur);
@@ -80,7 +106,8 @@ public class SettingsTab : ILauncherTab
         var low = Ui.AutoBtn("Low-end PC preset", (_, _) =>
         {
             scale.SelectedIndex = 0;
-            upscale.SelectedIndex = 1;
+            if (NativeRenderer.Selected) nativeScale.SelectedIndex = 2;
+            else { upscale.SelectedIndex = 1; editedEffect = true; }
             aniso.SelectedIndex = 1;
             Save();
             if (saved.Text == "Saved.") saved.Text = "Low-end preset applied: scale 1, FSR upscaler, 4x filtering. Restart the game to use it.";
@@ -119,10 +146,15 @@ public class SettingsTab : ILauncherTab
         var t = new Toml();
         scale.SelectedIndex = Math.Clamp(t.GetInt("resolution_scale", 2), 1, 6) - 1;
         bloom.SelectedIndex = Math.Clamp(t.GetInt("bloom", 2), 0, 2);
-        loadedEffect = t.Get("present_effect")?.Trim('"');
-        int e = Array.IndexOf(EffectValues, loadedEffect ?? "bilinear");
+        editedEffect = editedMode = editedScaling = false;
+        int e = Array.IndexOf(EffectValues, t.GetStr("present_effect", "bilinear"));
+        nativeScale.SelectedIndex = Math.Max(0, Array.IndexOf(NativeValues,t.GetStr("rrxx_native_upscale","auto")));
+        sharp.SelectedIndex = double.TryParse(t.Get("rrxx_native_sharpness"), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var stops) && double.IsFinite(stops)
+            ? (int)Math.Round(Math.Clamp(stops,0,2)*2) : 2;
+        temporal.SelectedIndex = t.GetStr("rrxx_temporal","off") == "dlaa" ? (t.GetBool("rrxx_dlss5",false) ? 2 : 1) : 0;
         upscale.SelectedIndex = e < 0 ? 0 : e;
-        blur.Checked = t.GetBool("blur", true);
+        blur.Checked = t.BackgroundBlur;
         int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 5));
         aniso.SelectedIndex = i < 0 ? 2 : i;
         unlock.Checked = t.GetBool("unlock_all", false);
@@ -144,7 +176,24 @@ public class SettingsTab : ILauncherTab
             if (savedGpu.Length > 0 && !gpuValues.Contains(savedGpu)) { gpu.Items.Add(savedGpu + " (not found)"); gpuValues.Add(savedGpu); }
             gpu.SelectedIndex = Math.Max(0, gpuValues.IndexOf(savedGpu));
         }
+        ShowGraphics(NativeRenderer.Selected);
         loading = false;
+    }
+
+    void ShowGraphics(bool native)
+    {
+        upscale.Visible = effectLabel.Visible = !native;
+        nativeScale.Visible = sharp.Visible = native;
+        modeInfo.Visible = Dlss5.Available;
+        temporal.Visible = native && Dlss5.Available;
+        bool installed = Dlss5.Installed;
+        bool ready = installed && Dlss5.MatchesGame();
+        temporal.Enabled = ready || temporal.SelectedIndex > 0;
+        modeInfo.Text = !native ? "DLAA and DLSS 5 require the native renderer." :
+            !installed ? "Install components on the DLSS tab first." :
+            !ready ? "Repair components on the DLSS tab." :
+            "Temporal mode (experimental). Match render size to output for DLAA. Higher scale downsamples. Use F4 to switch live. " +
+            (Dlss5.HasModel(true) || Dlss5.HasModel(false) ? "" : "No model installed. DLSS 5 falls back to DLAA. ") + Dlss5.LastRun();
     }
 
     /// <summary>Native was just picked (or Rebuild pressed). Without game files there's nothing to build from yet: Play
@@ -187,9 +236,11 @@ public class SettingsTab : ILauncherTab
         t.Set("bloom", bloom.SelectedIndex);
         t.SetStr("readback_resolve", "some"); // photo shoot needs resolves copied to guest memory (none = garbage photos)
         // Keep an unknown value (fsr2/fsr3 set in F4) unless the user picked something here.
-        if (Array.IndexOf(EffectValues, loadedEffect ?? "bilinear") >= 0 || upscale.SelectedIndex != 0)
-            t.Set("present_effect", "\"" + EffectValues[upscale.SelectedIndex] + "\"");
-        loadedEffect = EffectValues[upscale.SelectedIndex];
+        if (editedEffect && !NativeRenderer.Selected)
+            t.SetStr("present_effect", EffectValues[upscale.SelectedIndex]);
+        if (NativeRenderer.Selected && (editedMode || editedScaling))
+            Dlss5.SaveGraphics(t, temporal.SelectedIndex == 0 ? "off" : "dlaa",
+                temporal.SelectedIndex == 2, NativeValues[nativeScale.SelectedIndex], sharp.SelectedIndex * 0.5);
         t.Set("blur", blur.Checked);
         t.Set("anisotropic_override", AnisoValues[aniso.SelectedIndex]);
         t.Set("unlock_all", unlock.Checked);

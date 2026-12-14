@@ -26,6 +26,8 @@ public static class NativeRenderer
     static string? stamp;
     static bool available;
 
+    internal static string ActiveGameExe => Paths.GameExe;
+
     /// <summary>True when rumble_roses_xx.exe has the native renderer compiled in. Scans the exe once per size + date.</summary>
     public static bool Available
     {
@@ -33,9 +35,9 @@ public static class NativeRenderer
         {
             try
             {
-                var fi = new FileInfo(Paths.GameExe);
+                var fi = new FileInfo(ActiveGameExe);
                 if (!fi.Exists) return false;
-                var s = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
+                var s = $"{fi.FullName}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
                 if (s != stamp) { available = ExeHasMarker(fi.FullName); stamp = s; }
                 return available;
             }
@@ -43,7 +45,9 @@ public static class NativeRenderer
         }
     }
 
-    public static bool ExeHasMarker(string exe)
+    public static bool ExeHasMarker(string exe) => ExeHasMarker(exe, Marker);
+
+    public static bool ExeHasMarker(string exe, byte[] marker)
     {
         using var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16);
         var buf = new byte[4 << 20];
@@ -51,9 +55,9 @@ public static class NativeRenderer
         while ((n = f.Read(buf, keep, buf.Length - keep)) > 0)
         {
             int len = keep + n;
-            if (buf.AsSpan(0, len).IndexOf(Marker) >= 0) return true;
+            if (buf.AsSpan(0, len).IndexOf(marker) >= 0) return true;
             // Keep the tail so a marker split across two reads is still found.
-            keep = Math.Min(Marker.Length - 1, len);
+            keep = Math.Min(marker.Length - 1, len);
             Array.Copy(buf, len - keep, buf, 0, keep);
         }
         return false;

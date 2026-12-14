@@ -117,6 +117,7 @@ class MainForm : Form
         var play = new PlayTab();
         // Add new tabs (Mod packs, attire picker...) here; the sidebar icon comes from Glyph below.
         tabs.AddRange(new ILauncherTab[] { play, new SettingsTab(), new ModsTab(), new ModPacksTab(), new AttireTab(), new SavesTab(), setup });
+        if (Dlss5.Available) tabs.Insert(2, new Dlss5Tab());
         play.UpdateFound += r => Text = $"Rumble Roses XX Recomp - Launcher  (update available: v{r.Version}, see Play)";
         play.Updated += () => Text = "Rumble Roses XX Recomp - Launcher";
         foreach (var t in tabs) tc.Add(t.Title, Glyph(t.Title), t.View, t is not (PlayTab or AttireTab));

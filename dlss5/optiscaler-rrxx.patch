@@ -1,0 +1,66 @@
+diff --git a/OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp b/OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp
+index 930c71b..1e9e6da 100644
+--- a/OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp
++++ b/OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp
+@@ -5,4 +5,5 @@
+ #include "NVNGX_DLSS.h"
+ #include "NgxFeatureRegistry.h"
++#include "rrxx_tuning.h"
+ #include "NVNGX_Parameter.h"
+ #include "proxies/NVNGX_Proxy.h"
+@@ -1228,2 +1229,38 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_GetScratchBufferSize(NVSDK_NGX_Fe
+
+ #pragma endregion
++
++// RRXX Feeder invokes this synchronously on its evaluation thread.
++extern "C" __declspec(dllexport) bool RRXXTuneV1(const RRXXTuning* next)
++{
++    if (!next || !next->valid()) return false;
++    static std::optional<RRXXTuning> last;
++    if (last && std::memcmp(&*last, next, sizeof(*next)) == 0) return true;
++    const auto& t = *next;
++    auto& cfg = *Config::Instance();
++    if (cfg.RenderPresetDLAA.value_or_default() != uint32_t(t.preset))
++    {
++        cfg.RenderPresetOverride = t.preset != 0;
++        cfg.RenderPresetDLAA = uint32_t(t.preset);
++        auto& state = State::Instance();
++        state.newBackend = Upscaler::DLSS;
++        for (const auto& entry : Dx12Contexts) state.changeBackend[entry.first] = true;
++    }
++    cfg.RcasEnabled = t.sharpness != 0;
++    cfg.OverrideSharpness = true;
++    cfg.Sharpness = t.sharpness / 100.f;
++    cfg.DlssNrTransferStrength = t.strength / 100.f;
++    cfg.DlssNrIntensity = t.intensity / 100.f;
++    cfg.DlssNrLocalTone = t.tone / 100.f;
++    cfg.DlssNrLocalStructure = t.detail / 100.f;
++    cfg.DlssNrSkinStructure = t.skin / 100.f;
++    cfg.DlssNrColourStrength = t.colour / 100.f;
++    cfg.DlssNrSkinProtection = t.protect != 0;
++    cfg.DlssNrSkinDetail = 0.5f;
++    cfg.DlssNrSkinColour = 0.5f;
++    cfg.DlssNrWorkingScale = t.scale / 100.f;
++    cfg.DlssNrStyle = uint32_t(t.style);
++    LOG_INFO("RRXX tuning preset={} sharpness={} strength={} intensity={} tone={} detail={} skin={} colour={} protect={} scale={} style={}",
++             t.preset, t.sharpness, t.strength, t.intensity, t.tone, t.detail, t.skin, t.colour, t.protect, t.scale, t.style);
++    last = t;
++    return true;
++}
+diff --git a/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp b/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
+index d38e1e3..be8c538 100644
+--- a/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
++++ b/OptiScaler/shaders/dlssnr/DlssNr_Dx12_Status.cpp
+@@ -80,8 +80,10 @@ void DlssNr_Dx12::State::EndGpuTiming(ID3D12GraphicsCommandList* cmdList)
+     if (lastGpuTime && lastNgxTime)
+         vitals.Push(*lastGpuTime, *lastNgxTime);
+-    if (lastGpuTime && lastNgxTime && frames - lastSplitLog > 600)
++    if (lastGpuTime && lastNgxTime && (lastSplitLog ? frames - lastSplitLog > 600 : frames >= 256))
+     {
+-        lastSplitLog = frames;
+         const auto window = vitals.Read();
++        // RRXX needs one complete model timing window before it can show neural output.
++        if (window.samples < 256) return;
++        lastSplitLog = frames;
+         LOG_INFO("DLSS-NR GPU window: {} samples, total mean {:.2f} / p99 {:.2f} ms, model mean {:.2f} / p99 {:.2f} ms",
+                  window.samples, window.totalMean, window.totalP99, window.modelMean, window.modelP99);

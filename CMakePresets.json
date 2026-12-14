@@ -60,7 +60,12 @@
             "name": "win-amd64-release",
             "displayName": "Windows AMD64 Release",
             "inherits": "windows-base",
-            "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "RRXX_NATIVE_RENDERER": "ON",
+                "RRXX_NATIVE_HOOKS": "ON",
+                "CMAKE_PREFIX_PATH": "${sourceDir}/out/graphics/sdk-install"
+            }
         },
         {
             "name": "linux-amd64-debug",

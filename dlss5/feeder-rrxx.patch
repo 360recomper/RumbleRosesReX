@@ -1,0 +1,195 @@
+diff --git a/host/dlss5-feed-host64.cpp b/host/dlss5-feed-host64.cpp
+index 2b8c618..272bf8c 100644
+--- a/host/dlss5-feed-host64.cpp
++++ b/host/dlss5-feed-host64.cpp
+@@ -1049,9 +1049,9 @@ static UINT64 EndCommands()
+                                  static_cast<UINT64>(h.frame_slot) * 2 * sizeof(UINT64));
+     }
+-    h.list->Close();
++    if (FAILED(h.list->Close())) return 0;
+     ID3D12CommandList *lists[] = { h.list };
+     h.queue->ExecuteCommandLists(1, lists);
+     const UINT64 v = ++h.fence_value;
+-    h.queue->Signal(h.fence, v);
++    if (FAILED(h.queue->Signal(h.fence, v))) return 0;
+     h.alloc_fence[h.frame_slot] = v;
+     h.frame_slot = (h.frame_slot + 1) % Host::kFrames;
+@@ -2151,5 +2151,5 @@ static bool ReShadeOwnsCreateDevice(HMODULE d3d12, FARPROC p)
+ }
+
+-static bool InitDisguise()
++static bool InitDisguise(const LUID* requested)
+ {
+     // ReShade first: the app-directory dxgi.dll IS ReShade x64. Loading it before
+@@ -2267,6 +2267,16 @@ static bool InitDisguise()
+         HostReadSettleEvals(ini);
+     }
+-    HRESULT hr = create_device(nullptr, D3D_FEATURE_LEVEL_11_0, __uuidof(ID3D12Device),
++    IDXGIAdapter1* adapter = nullptr;
++    if (requested)
++    {
++        IDXGIFactory4* lookup = nullptr;
++        if (FAILED(create_factory(IID_PPV_ARGS(&lookup)))) return false;
++        const HRESULT found = lookup->EnumAdapterByLuid(*requested, IID_PPV_ARGS(&adapter));
++        lookup->Release();
++        if (FAILED(found)) return false;
++    }
++    HRESULT hr = create_device(adapter, D3D_FEATURE_LEVEL_11_0, __uuidof(ID3D12Device),
+                                reinterpret_cast<void **>(&h.dev));
++    if (adapter) adapter->Release();
+     if (FAILED(hr))
+     {
+@@ -2366,8 +2376,5 @@ static bool InitDisguise()
+ }
+
+-// Which GPU this helper actually landed on. It creates its device on DXGI's DEFAULT adapter
+-// while the 64-bit add-on creates its private device on the GAME's adapter, and neither side
+-// logged an adapter identity -- so a report where the helper and the game are on different
+-// GPUs was indistinguishable from one where they are not (issue #47).
++// Which GPU this helper actually used, after device creation.
+ static void LogHostAdapter()
+ {
+@@ -2412,5 +2419,5 @@ static void LogHostAdapter()
+         f->Release();
+     }
+-    Log("[host] device adapter: %ls  LUID %08lX:%08lX  PCI %04X:%04X  driver %s (DXGI's default adapter)",
++    Log("[host] device adapter: %ls  LUID %08lX:%08lX  PCI %04X:%04X  driver %s",
+         desc, (unsigned long)luid.HighPart, (unsigned long)luid.LowPart, vendor, device, driver);
+     g_driver_x100 = driver[0] != '?' ? static_cast<unsigned>(atof(driver) * 100.0 + 0.5) : 0;
+@@ -2872,5 +2879,5 @@ static bool Evaluate(ID3D12Resource *color, ID3D12Resource *output, ID3D12Resour
+         h.list->CopyResource(h.tex[FEED_OUTPUT], h.out_scratch);
+     }
+-    EndCommands();
++    if (!EndCommands()) return false;
+     if (NVSDK_NGX_FAILED(re)) { Log("[host] evaluate failed 0x%08X (%s)", re, NgxResultName(re)); return false; }
+     return true;
+@@ -3203,6 +3210,12 @@ static int Serve(DWORD game_pid)
+     }
+
++    ULONG client_pid = 0;
++    const LUID adapter = h.dev->GetAdapterLuid();
++    if (hello.client_kind != FEED_CLIENT_RRXX || hello.pid != game_pid ||
++        !GetNamedPipeClientProcessId(pipe, &client_pid) || client_pid != game_pid ||
++        !WriteFull(pipe, &adapter, sizeof(adapter))) return 1;
++    bool failed_frame = false;
+     const bool host_creates = FeedHostCreatesTextures(hello.client_kind);
+-    const char *client_name = hello.client_kind == FEED_CLIENT_GL     ? "OpenGL"
++    const char *client_name = hello.client_kind == FEED_CLIENT_RRXX ? "RRXX D3D12" : hello.client_kind == FEED_CLIENT_GL     ? "OpenGL"
+                             : hello.client_kind == FEED_CLIENT_VULKAN ? "Vulkan"
+                             : "D3D11";
+@@ -3677,25 +3690,15 @@ static int Serve(DWORD game_pid)
+                 }
+             }
+-            // No feature yet: release the game's wait and take the next frame. The pump
+-            // still has to run here. This loop's only other pumps are the per-evaluate
+-            // PumpPresent below and the idle branch of the tag wait, and with frames
+-            // arriving at game rate the tag wait never goes idle -- so a bare `continue`
+-            // left the window unpumped for as long as the feature was missing, and
+-            // Windows ghosts it as "Not Responding" within seconds while the game runs on.
+-            if (h.feature == nullptr && !transport_only)
++            // Apply on the NGX thread before evaluating this frame.
++            if (!transport_only)
+             {
+-                h.fence_out->Signal(fm.n);
+-                PumpPresent();
+-                if (g_device_removed) break;
+-                continue;
++                using Tune = bool (*)(const RRXXTuning*);
++                static auto tune = reinterpret_cast<Tune>(
++                    GetProcAddress(GetModuleHandleA(g_opti.path), "RRXXTuneV1"));
++                if (!tune || !tune(&fm.tuning)) { failed_frame = true; break; }
+             }
+-
+-            // Order the evaluate behind the game's input copies on the GPU timeline and
+-            // move on. This used to block the CPU on the same value first, which
+-            // serialized the two processes frame by frame for no ordering benefit
+-            // (issue #15). A game whose GPU never reaches fm.n now surfaces three frames
+-            // later as BeginCommands' allocator-retire timeout, which fails the evaluate
+-            // and CPU-signals fence_out below -- the never-hang guarantee is unchanged.
+-            h.queue->Wait(h.fence_in, fm.n);
++            // RRXX reserves exact fence values for successful submissions.
++            if (h.feature == nullptr && !transport_only) { failed_frame = true; break; }
++            if (FAILED(h.queue->Wait(h.fence_in, fm.n))) { failed_frame = true; break; }
+
+             bool done = false;
+@@ -3713,6 +3716,5 @@ static int Serve(DWORD game_pid)
+                     D3D12_BOX box = { 0, 0, 0, h.width / 2, h.height, 1 };
+                     h.list->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
+-                    EndCommands();
+-                    done = true;
++                    done = EndCommands() != 0;
+                 }
+             }
+@@ -3741,5 +3743,5 @@ static int Serve(DWORD game_pid)
+             if (done)
+             {
+-                h.queue->Signal(h.fence_out, fm.n);
++                if (FAILED(h.queue->Signal(h.fence_out, fm.n))) { failed_frame = true; break; }
+                 if (!transport_only && !outcome_logged && ++outcome_frames >= 300)
+                 {
+@@ -3784,6 +3786,7 @@ static int Serve(DWORD game_pid)
+             else
+             {
+-                h.fence_out->Signal(fm.n);     // CPU-signal so the game never hangs on us
+-                if (DeviceRemoved("an evaluate")) break;
++                failed_frame = true;
++                DeviceRemoved("an evaluate");
++                break;
+             }
+
+@@ -3877,5 +3880,5 @@ static int Serve(DWORD game_pid)
+     if (h.fence_out != nullptr) h.fence_out->Signal(UINT64_MAX);
+     Log("[host] pending game fence waits released; exiting%s", g_device_removed ? " (device removed)" : "");
+-    return g_device_removed ? 3 : 0;
++    return g_device_removed || failed_frame ? 3 : 0;
+ }
+
+@@ -4066,8 +4069,15 @@ int main(int argc, char **argv)
+     bool  test = false, hide = false, behind = false, gpu_priority = false;
+     DWORD pid = 0;
++    LUID requested{};
++    bool have_luid = false;
+     for (int i = 1; i < argc; ++i)
+     {
+         if      (strcmp(argv[i], "--test") == 0) test = true;
+         else if (strcmp(argv[i], "--hide") == 0) hide = true;
++        else if (strcmp(argv[i], "--luid") == 0)
++        {
++            if (++i >= argc || sscanf_s(argv[i], "%ld:%lu", &requested.HighPart, &requested.LowPart) != 2) return 1;
++            have_luid = true;
++        }
+         else if (strcmp(argv[i], "--behind") == 0) behind = true;
+         else if (strcmp(argv[i], "--gpu-priority") == 0) gpu_priority = true;
+@@ -4112,5 +4122,6 @@ int main(int argc, char **argv)
+     // thing that hangs. Everything leaves through one door now.
+     int rc = 1;
+-    if (!InitDisguise())
++    if (!test && !have_luid) return 1;
++    if (!InitDisguise(have_luid ? &requested : nullptr))
+         Log("[host] the disguise swapchain could not be created");
+     else if (!InitNgx())
+diff --git a/src/feed_ipc.h b/src/feed_ipc.h
+index 51cdbe5..98fe22b 100644
+--- a/src/feed_ipc.h
++++ b/src/feed_ipc.h
+@@ -71,5 +71,6 @@
+
+ #define FEED_IPC_MAGIC   0x35534C44u  // 'DLS5'
+-#define FEED_IPC_VERSION 11u
++#include "rrxx_tuning.h"
++#define FEED_IPC_VERSION 0x5252000Cu
+
+ // Version 11 added FeedFrameMsg::settle_evals (experimentHold): how many extra evaluates of the
+@@ -130,5 +131,5 @@ static inline const char *FeedSlotName(int slot)
+ }
+
+-enum FeedClientKind { FEED_CLIENT_D3D11 = 0, FEED_CLIENT_GL = 1, FEED_CLIENT_VULKAN = 2 };
++enum FeedClientKind { FEED_CLIENT_D3D11 = 0, FEED_CLIENT_GL = 1, FEED_CLIENT_VULKAN = 2, FEED_CLIENT_RRXX = 3 };
+
+ // True for every client whose API cannot hand D3D12 an importable texture, so the
+@@ -222,4 +223,5 @@ struct FeedCastMsg      // game -> host ('C'), v10+: the cast panel's state, on
+ struct FeedFrameMsg     // game -> host, per frame
+ {
++    RRXXTuning tuning;
+     uint64_t n;                  // fence value for this frame
+     uint32_t reset;              // 1 = reset temporal history

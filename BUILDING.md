@@ -2,8 +2,33 @@
 
 Windows 10/11 x64. You need your own `default.xex` from your own copy of the game.
 
-Tools: Visual Studio 2022 Build Tools (C++ workload + Windows SDK), LLVM/Clang, CMake, Ninja, Git, .NET 8 SDK (launcher only).
-Edit `build\env.bat` so it points at them.
+## Windows x64 release
+
+Use PowerShell 7.3+ in a Visual Studio x64 developer shell with the v143 toolset and runtime,
+Windows SDK, LLVM/Clang, CMake, Ninja, Git, Python and .NET 8 SDK on PATH.
+Place your own `default.xex` in the assets directory. From the repo root run
+
+```powershell
+pwsh -NoProfile -File build/prepare-graphics.ps1
+$lab = "$PWD/out/graphics"
+build/build-game-release.bat . "$lab/sdk-install" "$lab/game-OFF" codegen
+pwsh -NoProfile -File build/package.ps1 -GameBuild "$lab/game-OFF"
+```
+
+Preparation fetches pinned sources, applies the SDK, native, Feeder and OptiScaler patches and
+builds the shader tools and helper. Pass -FidelityFX with a local source directory to reuse it.
+The folder game-OFF means diagnostics are off. Native graphics support is always built with hooks.
+The packager creates the matching graphics archive, embeds it and its SHA-256 in the launcher,
+and writes dist/RRXX-Recomp-<date>.zip. Keep the included notices and OptiScaler source archive
+with the distribution. Model DLLs are supplied by players. See [setup](dlss5/README-DLSS5.txt).
+
+The graphics manifest pairs each staged native game executable with its SHA-256.
+Stage additional game variants in the release's game directory before building the component archive.
+Emulated executables receive no graphics entry. After updating the game, run Install or repair
+to refresh the hashes. The launcher checks the selected game and the runtime checks its own executable.
+
+For development, the win-amd64-release preset uses the same prepared sources.
+The following manual SDK instructions are for developers using a custom SDK path.
 
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
 
@@ -23,31 +48,12 @@ build\build-sdk-release.bat ..\rexglue-sdk ..\sdk-build ..\sdk-install
 Windows note: if your clone checks symlinks out as one-line text files, `thirdparty/libmspack/cabextract/mspack/*`
 will fail to compile. Copy the real files over the stubs (they live one folder up under `mspack/`).
 
-## 2. Game
+## Diagnostics
 
-Put `default.xex` (from your ISO) into `assets\`, then:
-
-```bat
-build\build-game-release.bat . ..\sdk-install ..\game-build codegen
-```
-
-Result: `..\game-build\rumble_roses_xx.exe`.
-
-Native renderer (what the release ships): clone https://github.com/360recomper/rrxx-native as `..\native` (next to this
-folder), run `python ..\native\tools\rr_fetch_third_party.py`, and configure with
-`-DRRXX_NATIVE_RENDERER=ON -DRRXX_NATIVE_HOOKS=ON` (cmake/native_renderer.cmake finds `..\native`). Without it the
-game builds with the emulated renderer only.
-
-## 3. Launcher and package
-
-```bat
-cd launcher
-dotnet publish -c Release -o publish
-cd ..
-powershell -File build\package.ps1 -GameBuild ..\game-build
-```
-
-This creates `dist\RRXX-Recomp-<date>.zip`, the same layout as the GitHub release.
+For a separate timing and transport build, configure the release preset with
+`-B out/graphics/game-ON -DRRXX_GRAPHICS_TEST_MODES=ON` after preparation and codegen.
+Build that directory, then run `pwsh -File tests/graphics/setup.ps1 -StageTest`.
+Never distribute that fixture. See [qualification history](docs/graphics-support.md).
 
 ## Files this fork changes relative to upstream
 
