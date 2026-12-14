@@ -1,7 +1,9 @@
-param($Lab="$PWD/out/graphics")
+param($Lab="$PWD/out/graphics", $LocalFiles="$PWD/out/discovery/packages")
 $ErrorActionPreference='Stop'
 $script="$PWD/dlss5/package-dlss5.ps1"
 if (!(Get-Command $script).Parameters.ContainsKey('Client')) {throw 'legacy runtime packager'}
+if (!(Get-Command $script).Parameters.ContainsKey('OptiScaler')) {throw 'missing tuning runtime parameter'}
+$opti="$Lab/optisrc/x64/Release/OptiScaler.dll"
 $root="$Lab/package-$([guid]::NewGuid())"
 $game="$root/game"
 New-Item -ItemType Directory $game | Out-Null
@@ -9,19 +11,35 @@ $release="$Lab/game-OFF"
 $client="$release/rrxx_graphics.addon64"
 $helper="$Lab/feeder/host/dlss5-feed-host64.exe"
 $zip="$root/components.zip"
-function Reject-Package($c,$h) {
+function Reject-Package($c,$h,$runtime=$opti) {
   $bad="$root/bad.zip"
-  try { & $script -Client $c -HostExe $h -Output $bad } catch { if(!(Test-Path $bad)){return} }
+  try { & $script -Client $c -HostExe $h -OptiScaler $runtime -Output $bad } catch { if(!(Test-Path $bad)){return} }
   throw 'accepted wrong components'
 }
 Reject-Package "$Lab/game-ON/rrxx_graphics.addon64" $helper
 Reject-Package $client "$release/rumble_roses_xx.exe"
-& $script -Client $client -HostExe $helper -Output $zip
-$expected='rrxx_graphics.addon64','dlss5-feed-host64.exe','manifest.json','ReShade.template.ini','ReShadePreset.ini','README-DLSS5.txt','Feeder-MIT.txt','ReShade-MIT.txt','NVIDIA-SDK.txt'
+Reject-Package $client $helper "$root/missing.dll"
+$stock=[IO.Compression.ZipFile]::OpenRead("$LocalFiles/OptiScaler-NR-v0.8.92.zip")
+try {
+  [IO.Compression.ZipFileExtensions]::ExtractToFile($stock.GetEntry('OptiScaler.dll'),"$root/stock.dll")
+} finally { $stock.Dispose() }
+Reject-Package $client $helper "$root/stock.dll"
+
+# A release cannot depend on the player already having a native shader cache.
+New-Item -ItemType Directory "$root/build","$root/out/graphics/native-tools" | Out-Null
+Copy-Item ./build/package.ps1 "$root/build"
+try {
+  & "$root/build/package.ps1" -GameBuild $release
+  throw 'accepted missing shader tools'
+} catch {
+  if ($_.Exception.Message -notmatch 'rrxx_shader_cache\.exe') { throw }
+}
+& $script -Client $client -HostExe $helper -OptiScaler $opti -Output $zip
+$expected='OptiScaler-RRXX.dll','OptiScaler-GPL-3.0.txt','rrxx_graphics.addon64','dlss5-feed-host64.exe','manifest.json','ReShade.template.ini','ReShadePreset.ini','README-DLSS5.txt','Feeder-MIT.txt','ReShade-MIT.txt','NVIDIA-SDK.txt'
 $z=[IO.Compression.ZipFile]::OpenRead($zip)
 try {
   if(Compare-Object $expected $z.Entries.FullName){throw 'unsafe contents'}
-  if($z.Entries.FullName -match '(?i)\.dll$|\.bat$|\.log$|[/\\:]'){throw 'foreign files'}
+  if(($z.Entries.FullName -cne 'OptiScaler-RRXX.dll') -match '(?i)\.dll$|\.bat$|\.log$|[/\\:]'){throw 'foreign files'}
 }finally{$z.Dispose()}
 Copy-Item "$release/*.dll","$release/rumble_roses_xx.exe" $game
 'user save'|Set-Content "$root/save"
@@ -31,8 +49,10 @@ function Baseline {
 }
 $before=Baseline
 $dest="$root/rrxx-graphics"
-$argsSetup=@{Package=$zip; ExpectedSha256=(Get-FileHash $zip).Hash; Destination=$dest; LocalFiles="$PWD/out/discovery/packages"}
+$argsSetup=@{Package=$zip; ExpectedSha256=(Get-FileHash $zip).Hash; Destination=$dest; LocalFiles=$LocalFiles}
 & ./dlss5/setup-dlss5.ps1 @argsSetup
+if ((Get-FileHash "$dest/host/winmm.dll").Hash -ne (Get-FileHash $opti).Hash) { throw 'wrong tuning DLL' }
+if (!(dumpbin /exports "$dest/host/winmm.dll" | Select-String -SimpleMatch 'RRXXTuneV1')) { throw 'missing tuning export' }
 $installed=(Get-FileHash "$dest/manifest.txt").Hash
 Copy-Item -LiteralPath $dest -Destination "$dest.previous" -Recurse
 & ./dlss5/setup-dlss5.ps1 @argsSetup
@@ -48,6 +68,19 @@ function Reject-Setup {
 Copy-Item "$Lab/game-ON/rumble_roses_xx.exe" $game -Force
 Reject-Setup
 Copy-Item "$release/rumble_roses_xx.exe" $game -Force
+foreach ($change in 'missing','modified','duplicate') {
+  $copy="$root/$change.zip"
+  Copy-Item $zip $copy
+  $archive=[IO.Compression.ZipFile]::Open($copy,'Update')
+  try {
+    if ($change -ne 'duplicate') { $archive.GetEntry('OptiScaler-RRXX.dll').Delete() }
+    if ($change -ne 'missing') { $archive.CreateEntry('OptiScaler-RRXX.dll') | Out-Null }
+  } finally { $archive.Dispose() }
+  $argsSetup.Package=$copy
+  $argsSetup.ExpectedSha256=(Get-FileHash $copy).Hash
+  Reject-Setup
+}
+$argsSetup.Package=$zip
 $z=[IO.Compression.ZipFile]::Open($zip,'Update')
 try {
   $z.GetEntry('rrxx_graphics.addon64').Delete()

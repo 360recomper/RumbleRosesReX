@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$Client,
       [Parameter(Mandatory)][string]$HostExe,
       [Parameter(Mandatory)][string]$Output,
+      [Parameter(Mandatory)][string]$OptiScaler,
       [string]$SdkLicense="$PSScriptRoot/../out/graphics/DLSS/LICENSE.txt")
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -18,7 +19,12 @@ function Check-Binary($file,$tag,[switch]$Peer) {
 Check-Binary $game 'RRXX_GRAPHICS_V1'
 Check-Binary $Client 'RRXX graphics' -Peer
 Check-Binary $HostExe 'RRXX D3D12' -Peer
+$OptiScaler=(Resolve-Path -LiteralPath $OptiScaler).Path
+$exports = dumpbin /nologo /exports $OptiScaler
+if ($LASTEXITCODE -or !($exports -match '\sRRXXTuneV1\s*$')) { throw 'OptiScaler lacks RRXXTuneV1' }
 $files=[ordered]@{
+  'OptiScaler-RRXX.dll'=$OptiScaler
+  'OptiScaler-GPL-3.0.txt'="$PSScriptRoot/../out/graphics/optisrc/LICENSE"
   'rrxx_graphics.addon64'=$Client
   'dlss5-feed-host64.exe'=$HostExe
   'ReShade.template.ini'="$PSScriptRoot/templates/ReShade.template.ini"

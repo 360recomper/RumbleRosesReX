@@ -112,6 +112,8 @@ public static class Dlss5
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
+            // A launcher started from PowerShell 7 can inherit incompatible module versions.
+            psi.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(psi.FileName)!, "Modules");
             foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-File", script,
                 "-Package", package, "-ExpectedSha256", pin, "-Destination", Root, "-NoPause" })
                 psi.ArgumentList.Add(arg);

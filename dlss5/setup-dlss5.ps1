@@ -193,11 +193,9 @@ $sh = Join-Path $D 'shaders\Shaders'; $tx = Join-Path $D 'shaders\Textures'
 
 $opti = $P['OptiScaler-NR-v0.8.92.zip']
 $runtime = Join-Path $Host64 'winmm.dll'
-if ($manifest.files.'OptiScaler-RRXX.dll') {
-  # Only the private tuning build contains a locally compiled OptiScaler.
-  if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
+# The Feeder host requires the RRXXTuneV1 export, even for DLAA.
+if ((Expand-Entries $Package 'OptiScaler-RRXX.dll' $runtime) -ne 1 -or
       (Sha256 $runtime) -ne $manifest.files.'OptiScaler-RRXX.dll') {throw 'Tuning runtime mismatch'}
-} elseif ((Expand-Entries $opti 'OptiScaler.dll' $runtime) -ne 1) { throw 'OptiScaler zip: OptiScaler.dll missing' }
 if ((Expand-Entries $opti 'OptiScaler.ini' (Join-Path $Host64 'OptiScaler.ini')) -ne 1) { throw 'OptiScaler zip: OptiScaler.ini missing' }
 $od = Join-Path $Host64 'OptiScaler'
 if ((Expand-Entries $opti '' $od -Tree -TreeRoot 'OptiScaler/') -lt 1) { throw 'OptiScaler folder missing' }

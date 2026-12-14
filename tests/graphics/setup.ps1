@@ -6,6 +6,8 @@ $dest = "$root/rrxx-graphics"
 New-Item -ItemType Directory "$root/pkg" -Force | Out-Null
 Copy-Item dlss5/templates/ReShade*.ini "$root/pkg"
 'client-test' | Set-Content "$root/pkg/rrxx_graphics.addon64"
+$opti="$PWD/out/graphics/optisrc/x64/Release/OptiScaler.dll"
+Copy-Item $opti "$root/pkg/OptiScaler-RRXX.dll"
 'host-test' | Set-Content "$root/pkg/dlss5-feed-host64.exe"
 New-Item -ItemType Directory "$root/game" | Out-Null
 'game-test' | Set-Content "$root/game/rumble_roses_xx.exe"
@@ -16,11 +18,9 @@ if ($StageTest) {
   }
   Copy-Item "$build/rumble_roses_xx.exe","$build/*.dll" "$root/game" -Force
   Copy-Item "$build/rrxx_graphics.addon64","$PWD/out/graphics/feeder/host/dlss5-feed-host64.exe" "$root/pkg" -Force
-  $opti="$PWD/out/graphics/optisrc/x64/Release/OptiScaler.dll"
   if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($opti)).Contains('RRXXTuneV1')) {
     throw 'Build OptiScaler with dlss5/optiscaler-rrxx.patch first'
   }
-  Copy-Item $opti "$root/pkg/OptiScaler-RRXX.dll"
 }
 $manifest=@{schema=1;protocol='5252000C';game=(Get-FileHash "$root/game/rumble_roses_xx.exe").Hash;files=@{}}
 foreach($f in Get-ChildItem "$root/pkg" -File){$manifest.files[$f.Name]=(Get-FileHash $f.FullName).Hash}

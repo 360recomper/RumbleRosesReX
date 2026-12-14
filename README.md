@@ -99,7 +99,9 @@ Build instructions: [BUILDING.md](BUILDING.md).
 See [CREDITS.md](CREDITS.md). Third-party licences are in [licenses](licenses).
 
 Native D3D12 DLAA and DLSS 5 are [experimental](docs/graphics-support.md).
-Release builds keep stock graphics. See [optional setup](dlss5/README-DLSS5.txt) for test builds.
+Temporal starts **Off**. In the launcher, open **DLSS** and select **Install or repair**.
+Choose DLAA or DLAA + DLSS 5 in Settings or F4. DLSS 5 needs a matching user-supplied
+model (4090 FP16 or 5090 NVIDIA-signed). See [setup and fallback](dlss5/README-DLSS5.txt).
 
 ## Legal
 

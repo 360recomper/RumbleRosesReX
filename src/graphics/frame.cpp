@@ -122,7 +122,7 @@ struct Session {
         if (choice.mode == Mode::Off || !qualified(adapter,choice,w,h)) { status("Unavailable"); return; }
         neural = choice.model != Model::None;
         if (requestedNr && !neural)
-            reason = request.nr ? choice.reason : "DLAA only. DLSS 5 initialization failed.";
+            reason = request.nr ? choice.reason : "DLAA only. DLSS 5 helper failed.";
 #ifdef RRXX_GRAPHICS_TEST_MODES
         transport = fs::exists(root/"transport.flag");
 #endif
