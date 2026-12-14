@@ -64,6 +64,7 @@ static class Fake {
 $fake = Join-Path $game 'rumble_roses_xx.exe'
 Add-Type -TypeDefinition $src -OutputAssembly $fake -OutputType WindowsApplication -ReferencedAssemblies System.Core
 Copy-Item $fake "$game\rrxx_shader_cache.exe"
+[IO.File]::AppendAllText("$game\rrxx_shader_cache.exe", "_startup_jpn.pac")
 foreach ($n in 'XenosRecomp.exe', 'rrxx_prelink.exe', 'dxcompiler.dll', 'dxil.dll') { Set-Content "$game\$n" "fake $n" }
 # The launcher's check for native code (NativeRenderer.Marker); the real exe logs "rrxx native: renderer on (experimental, ...".
 $marker = [Text.Encoding]::ASCII.GetBytes('rrxx native: renderer on (plume D3D12)')
