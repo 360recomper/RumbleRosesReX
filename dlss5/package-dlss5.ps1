@@ -1,4 +1,5 @@
 param([Parameter(Mandatory)][string]$Client,
+      [Parameter(Mandatory)][string]$GameDirectory,
       [Parameter(Mandatory)][string]$HostExe,
       [Parameter(Mandatory)][string]$Output,
       [Parameter(Mandatory)][string]$OptiScaler,
@@ -7,16 +8,24 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $Client=(Resolve-Path -LiteralPath $Client).Path
 $HostExe=(Resolve-Path -LiteralPath $HostExe).Path
-$game=Join-Path (Split-Path $Client) 'rumble_roses_xx.exe'
 $feedRoot=Split-Path (Split-Path $HostExe)
-function Check-Binary($file,$tag,[switch]$Peer) {
+function Check-Binary($file,$tag,[switch]$Peer,[switch]$Optional) {
     $text=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file))
-    if (!$text.StartsWith('MZ') -or !$text.Contains($tag) -or $text.Contains('RRXX_GRAPHICS_TEST_ONLY')) {
+    if (!$text.StartsWith('MZ') -or $text.Contains('RRXX_GRAPHICS_TEST_ONLY') -or (!$Optional -and !$text.Contains($tag))) {
         throw "Unmatched or test binary $file"
     }
+    if ($Optional) {return $text.Contains($tag)}
     if ($Peer -and !$text.Contains([string][char]12+[char]0+'RR')) {throw "Wrong Feeder protocol $file"}
 }
-Check-Binary $game 'RRXX_GRAPHICS_V1'
+# Only inspect executables copied into the fresh release stage. Emulated variants have no graphics marker.
+$games=[ordered]@{}
+foreach ($exe in Get-ChildItem -LiteralPath $GameDirectory -File -Filter 'rumble_roses_xx*.exe') {
+    if ($exe.Name -notmatch '\Arumble_roses_xx(_[a-z0-9_]+)?\.exe\z') {throw "Invalid game name $exe"}
+    if (Check-Binary $exe.FullName 'RRXX_GRAPHICS_V1' -Optional) {
+        $games[$exe.Name]=(Get-FileHash -LiteralPath $exe.FullName).Hash
+    }
+}
+if (!$games.Contains('rumble_roses_xx.exe')) {throw 'Missing graphics-capable base game'}
 Check-Binary $Client 'RRXX graphics' -Peer
 Check-Binary $HostExe 'RRXX D3D12' -Peer
 Check-Binary $HostExe '--luid'
@@ -34,7 +43,7 @@ $files=[ordered]@{
   'Feeder-MIT.txt'="$feedRoot/LICENSE"
   'NVIDIA-SDK.txt'=$SdkLicense
 }
-$manifest=[ordered]@{schema=1; protocol='5252000C'; game=(Get-FileHash -LiteralPath $game).Hash; files=@{}}
+$manifest=[ordered]@{schema=2; protocol='5252000C'; games=$games; files=@{}}
 foreach($key in $files.Keys){$manifest.files[$key]=(Get-FileHash -LiteralPath $files[$key]).Hash}
 $notice=[IO.File]::ReadAllText("$feedRoot/LICENSE") -replace '(?s)Copyright .*?Permission is hereby',"Copyright (C) 2021 Patrick Mours`r`n`r`nPermission is hereby"
 function Write-Entry($name,$value) {

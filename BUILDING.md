@@ -22,6 +22,11 @@ The packager creates the matching graphics archive, embeds it and its SHA-256 in
 and writes dist/RRXX-Recomp-<date>.zip. Keep the included notices and OptiScaler source archive
 with the distribution. Model DLLs are supplied by players. See [setup](dlss5/README-DLSS5.txt).
 
+The graphics manifest pairs each staged native game executable with its SHA-256.
+Stage additional game variants in the release's game directory before building the component archive.
+Emulated executables receive no graphics entry. After updating the game, run Install or repair
+to refresh the hashes. The launcher checks the selected game and the runtime checks its own executable.
+
 For development, the win-amd64-release preset uses the same prepared sources.
 The following manual SDK instructions are for developers using a custom SDK path.
 

@@ -30,19 +30,11 @@ if (!$crt) { throw 'Run in a VS developer shell with the v143 x64 runtime instal
 
 $stage = Join-Path $lab "release-$([guid]::NewGuid())"
 New-Item -ItemType Directory $stage | Out-Null
-$components = "$stage/components.zip"
-& "$rel/dlss5/package-dlss5.ps1" -Client "$GameBuild/rrxx_graphics.addon64" -Output $components `
-    -HostExe "$lab/feeder/host/dlss5-feed-host64.exe" -OptiScaler "$lab/optisrc/x64/Release/OptiScaler.dll"
-$pin = (Get-FileHash -LiteralPath $components).Hash
-dotnet publish "$rel/launcher/RRXXLauncher.csproj" -c Release -o "$stage/launcher" `
-    "-p:GraphicsPackagePath=$components" "-p:GraphicsPackageSha256=$pin"
-
 $name = "RRXX-Recomp-$Date"
 $out = Join-Path $stage $name
 $zip = Join-Path $rel "dist\$name.zip"
 New-Item -ItemType Directory -Force "$rel/dist" | Out-Null
 New-Item -ItemType Directory -Force "$out\game", "$out\mods", "$out\saves" | Out-Null
-Copy-Item "$stage/launcher/RRXX Launcher.exe" $out
 foreach ($file in $programs) { Copy-Item -LiteralPath "$GameBuild/$file" "$out/game" }
 foreach ($file in $makers) { Copy-Item -LiteralPath "$tools/$file" "$out/game" }
 foreach ($d in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
@@ -50,6 +42,14 @@ foreach ($d in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', '
 }
 $bad = Get-ChildItem "$out\game" | Where-Object { $_.Name -match 'rd\.dll$|Tracy' }
 if ($bad) { throw "dev DLLs in package: $($bad.Name -join ', ')" }
+
+$components = "$stage/components.zip"
+& "$rel/dlss5/package-dlss5.ps1" -Client "$GameBuild/rrxx_graphics.addon64" -Output $components -GameDirectory "$out/game" `
+    -HostExe "$lab/feeder/host/dlss5-feed-host64.exe" -OptiScaler "$lab/optisrc/x64/Release/OptiScaler.dll"
+$pin = (Get-FileHash -LiteralPath $components).Hash
+dotnet publish "$rel/launcher/RRXXLauncher.csproj" -c Release -o "$stage/launcher" `
+    "-p:GraphicsPackagePath=$components" "-p:GraphicsPackageSha256=$pin"
+Copy-Item "$stage/launcher/RRXX Launcher.exe" $out
 
 # Default settings: no paths (the exe uses ..\saves and ..\mods when they exist), no gpu_backend (F4 owns it).
 @'

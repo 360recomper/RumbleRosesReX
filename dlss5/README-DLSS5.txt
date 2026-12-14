@@ -45,7 +45,7 @@ unsupported dimensions and host failures can leave the stock frame visible.
 
 The optional install lives beside game in rrxx-graphics. It contains
 client (ReShade, add-on, presets, shaders), host (patched helper, ReShade,
-OptiScaler and DLSS), models, manifest.txt, game.sha256, .lock and sessions.
+OptiScaler and DLSS), models, manifest.txt, games/*.sha256, .lock and sessions.
 Each session has a PID, status.json, logs and private copies. Inspect
 client/ReShade.log, aa/host64 or nr/host64/OptiScaler.log and
 dlss5-feed-host.log. Status describes the last recorded session snapshot.

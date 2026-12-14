@@ -24,7 +24,7 @@ if ($StageTest) {
     throw 'Build OptiScaler with dlss5/optiscaler-rrxx.patch first'
   }
 }
-$manifest=@{schema=1;protocol='5252000C';game=(Get-FileHash "$root/game/rumble_roses_xx.exe").Hash;files=@{}}
+$manifest=@{schema=2;protocol='5252000C';games=@{'rumble_roses_xx.exe'=(Get-FileHash "$root/game/rumble_roses_xx.exe").Hash};files=@{}}
 foreach($f in Get-ChildItem "$root/pkg" -File){$manifest.files[$f.Name]=(Get-FileHash $f.FullName).Hash}
 $manifest|ConvertTo-Json|Set-Content "$root/pkg/manifest.json"
 Compress-Archive "$root/pkg/*" "$root/check.zip"
