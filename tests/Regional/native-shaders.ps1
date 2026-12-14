@@ -24,17 +24,22 @@ try {
     $a = Assert-Extraction $Us '_startup_usa.pac' 0
     $b = Assert-Extraction $Japan '_startup_jpn.pac' 0
     if (Compare-Object $a $b) { throw 'Regional shader containers differ' }
-    foreach ($case in 'wrong-pack','missing-pack','both-packs','unknown-xex','truncated-pack') {
+    foreach ($case in 'wrong-pack','missing-pack','both-packs','unknown-xex','truncated-pack','renamed-usa','renamed-japan') {
         $root = "$scratch/$case"
         New-Item -ItemType Directory "$root/pac" -Force | Out-Null
         Copy-Item "$Japan/default.xex" $root
+        if ($case -eq 'renamed-usa') { Copy-Item "$Us/pac/_startup_usa.pac" "$root/pac/_startup_jpn.pac" }
+        if ($case -eq 'renamed-japan') {
+            Copy-Item "$Us/default.xex" $root -Force
+            Copy-Item "$Japan/pac/_startup_jpn.pac" "$root/pac/_startup_usa.pac"
+        }
         if ($case -in 'wrong-pack','both-packs') { Copy-Item "$Us/pac/_startup_usa.pac" "$root/pac" }
         if ($case -in 'both-packs','unknown-xex') { Copy-Item "$Japan/pac/_startup_jpn.pac" "$root/pac" }
         if ($case -eq 'unknown-xex') { Add-Content "$root/default.xex" 'changed' }
         if ($case -eq 'truncated-pack') { Set-Content "$root/pac/_startup_jpn.pac" 'PACH' }
         Assert-Extraction $root '' 2
     }
-    Write-Host "PASS $($a.Count) identical shader containers and five invalid inputs"
+    Write-Host "PASS $($a.Count) identical shader containers and seven invalid inputs"
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force
 }

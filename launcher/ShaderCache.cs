@@ -28,6 +28,9 @@ public static class ShaderCache
         const string us = "pac/_startup_usa.pac", jp = "pac/_startup_jpn.pac";
         if (File.Exists(Path.Combine(gameData, japan ? us : jp)))
             throw new InvalidDataException("Startup files do not match this disc. Use a separate installation for each region.");
+        // Older tools can pick a nested USA installation instead of the Japanese root.
+        if (japan && !NativeRenderer.ExeHasMarker(Tool, Encoding.ASCII.GetBytes("_startup_jpn.pac")))
+            throw new InvalidDataException($"Update {ToolName} and the launcher together for Japanese disc support.");
         return japan ? jp : us;
     }
 
@@ -113,6 +116,10 @@ public static class ShaderCache
         {
             var hash = Sha(Path.Combine(gameData, n));
             if (hash == "-") throw new InvalidDataException($"Cannot read {n}. Repair the game files in Setup.");
+            // Reject a renamed retail pack without excluding mods to the correct pack.
+            if ((n == "pac/_startup_jpn.pac" && hash == "70A97699188ED05D90F829D7F1106C840E92932916812697003A312C941D43EA") ||
+                (n == "pac/_startup_usa.pac" && hash == "78E0B64E373D0F72878A2AEA78F4E6566C6FCFBBC44D9C2A66D3971FD35CE1C1"))
+                throw new InvalidDataException($"{n} belongs to the other disc. Repair the game files in Setup.");
             sb.Append("source ").Append(n).Append(' ').Append(hash).Append('\n');
         }
         return sb.ToString();

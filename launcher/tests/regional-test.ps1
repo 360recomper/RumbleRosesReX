@@ -44,6 +44,7 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
     string pack = region == DiscRegion.Japan ? "_startup_jpn.pac" : "_startup_usa.pac";
     string path = Path.Combine(Paths.Assets, "pac", pack);
     using (var output = File.Create(path)) disc.CopyEntry(disc.Find("pac/" + pack), output, ct);
+    File.WriteAllText(ShaderCache.Tool, "_startup_jpn.pac");
     File.WriteAllText(ShaderCache.CacheFile, "cache");
     File.WriteAllText(ShaderCache.LinkedFile, "linked");
     string stamp = ShaderCache.ExpectedStamp(Paths.Assets);
@@ -112,6 +113,24 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
         Check(File.ReadAllText(ShaderCache.CacheFile) == "cache", "destroyed prior cache");
     }
     var original = File.ReadAllBytes(exe);
+    string otherPack = region == DiscRegion.Japan ? "_startup_usa.pac" : "_startup_jpn.pac";
+    using (var other = new Xgd(Iso(region == DiscRegion.Usa ? "JP" : "US"))) {
+        using (var output = File.Create(path)) other.CopyEntry(other.Find("pac/" + otherPack), output, ct);
+        Reject(() => ShaderCache.ExpectedStamp(Paths.Assets));
+        if (region == DiscRegion.Japan) {
+            var nested = Path.Combine(Paths.Assets, "assets");
+            Directory.CreateDirectory(Path.Combine(nested, "pac"));
+            File.Move(path, Path.Combine(nested, "pac", otherPack));
+            using (var output = File.Create(Path.Combine(nested, "default.xex"))) other.CopyEntry(other.Find("default.xex"), output, ct);
+            File.WriteAllBytes(path, bytes);
+            File.WriteAllText(ShaderCache.Tool, "_startup_usa.pac");
+            Check(ShaderCache.StaleReason(Paths.Assets)?.Contains("update", StringComparison.OrdinalIgnoreCase) == true, "old extractor needs update");
+            InvalidCache("legacy extractor with nested USA disc");
+            File.WriteAllText(ShaderCache.Tool, "_startup_jpn.pac");
+            Directory.Delete(nested, true);
+        }
+        File.WriteAllBytes(path, bytes);
+    }
     using (var other = new Xgd(Iso(region == DiscRegion.Usa ? "JP" : "US")))
     using (var output = File.Create(exe)) other.CopyEntry(other.Find("default.xex"), output, ct);
     InvalidCache("wrong pack");

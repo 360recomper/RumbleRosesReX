@@ -43,7 +43,7 @@ index f8112df..adbb56d 100644
 
    // 3. Pre-link the spec-constant variants.
 diff --git a/tools/native/shader_extract/shader_set.cpp b/tools/native/shader_extract/shader_set.cpp
-index 27ef72e..782ed4a 100644
+index 27ef72e..7c77a67 100644
 --- a/tools/native/shader_extract/shader_set.cpp
 +++ b/tools/native/shader_extract/shader_set.cpp
 @@ -212,14 +212,17 @@ class Finder {
@@ -70,7 +70,7 @@ index 27ef72e..782ed4a 100644
  }
 
  }  // namespace
-@@ -250,18 +253,21 @@ void WriteFileBytes(const std::filesystem::path& path, std::string_view data) {
+@@ -250,18 +253,26 @@ void WriteFileBytes(const std::filesystem::path& path, std::string_view data) {
 
  ShaderSet ExtractShaderSet(const std::filesystem::path& game_root) {
    const auto assets = FindAssets(game_root);
@@ -86,6 +86,11 @@ index 27ef72e..782ed4a 100644
 +    throw std::runtime_error("mixed regions: unexpected " + std::string(other));
    Finder finder;
    const std::string pac = ReadFileBytes(pac_path);
++  // Exclude the other retail pack even if renamed. Allow locally modified packs.
++  const auto foreign_hash = set.startup_name == "_startup_jpn.pac"
++      ? "53e2df2f00e89498402c8aa28b0596491ed3c4c6" : "1f409fe5c21639d5dde224cf7180e73596c92f9a";
++  if (Sha1Hex(pac.data(), pac.size(), 40) == foreign_hash)
++    throw std::runtime_error("startup pack belongs to the other disc");
    if (std::string_view(pac).substr(0, 4) == "EPAC")
 -    finder.WalkEpac(pac, "_startup_usa.pac");
 +    finder.WalkEpac(pac, set.startup_name);
