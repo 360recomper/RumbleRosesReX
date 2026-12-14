@@ -190,12 +190,41 @@ static void live_comparison() {
     assert(sceneTarget(1280 * scale, 720 * scale, pixels));
     assert(!sceneTarget(1120 * scale, 1120 * scale, pixels));
   }
+  FrameRate rate;
+  assert(rate.sample(100, 10.0) < 0);
+  assert(rate.sample(110, 10.25) < 0);
+  assert(rate.sample(130, 10.5) == 60);
+  assert(rate.sample(130, 10.6) == 60);
+  assert(rate.sample(130, 11.0) == 0);
+  assert(rate.sample(145, 11.5) == 30);
+  Settings prefs{};
+  assert(!prefs.active() && prefs.body && prefs.clothing);
+  assert(!prefs.triangles());
+  prefs.stats = Stats::FPS;
+  assert(!prefs.triangles());
+  prefs.stats = Stats::Full;
+  assert(prefs.triangles() && !prefs.active());
+  for (bool body : {false, true})
+    for (bool clothing : {false, true}) {
+      prefs.body = body;
+      prefs.clothing = clothing;
+      for (bool enabled : {true, false, true}) {
+        prefs.enabled = enabled;
+        assert(prefs.active() == (enabled && (body || clothing)));
+        assert(prefs.selected(Layer::Body) == (enabled && body));
+        assert(prefs.selected(Layer::Clothing) == (enabled && clothing));
+        assert(!prefs.selected(Layer::Unknown));
+      }
+    }
   Frame frame;
   int reads = 0;
   auto settings = [&] {
     ++reads;
-    return Settings{reads == 1, 2,          false,
-                    true,       reads == 2, reads == 1 ? 2u : 4u};
+    return Settings{.enabled = reads == 1,
+                    .clothing = reads == 2,
+                    .divisions = reads == 1 ? 2u : 4u,
+                    .mode = 2,
+                    .stats = Stats::Full};
   };
   frame.begin(10, settings);
   assert(frame.settings.enabled && frame.wire(true, true) == 2);
@@ -250,11 +279,6 @@ static void layer_selection() {
     assert(classify(key).layer ==
            (piece.preview ? piece.layer : Layer::Unknown));
   }
-  assert(selected(Layer::Body, true, false) &&
-         !selected(Layer::Clothing, true, false));
-  assert(selected(Layer::Clothing, false, true) &&
-         !selected(Layer::Body, false, true));
-  assert(!selected(Layer::Unknown, true, true));
   DrawKey d{0xF06CDB4D1AD68249ULL,
             0xD523B0923EC157A5ULL,
             6,
@@ -267,8 +291,7 @@ static void layer_selection() {
     if (layer == Layer::Body)
       d.mesh = approved[0];
     auto match = classify(d);
-    assert(match.layer == layer && selected(layer, true, true) &&
-           !selected(layer, false, false));
+    assert(match.layer == layer);
     auto shadow = d;
     shadow.vs = 0x2750860202D15141ULL;
     assert(classify(shadow).layer == Layer::Unknown);

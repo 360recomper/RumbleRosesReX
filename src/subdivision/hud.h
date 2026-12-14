@@ -1,6 +1,7 @@
 #pragma once
-#include "mesh.h"
 #include "native.h"
+#include "ufc_resources.h"
+#include <cstdio>
 #include <imgui.h>
 #include <rex/cvar.h>
 #include <rex/ui/imgui_dialog.h>
@@ -11,54 +12,58 @@ public:
   explicit Hud(rex::ui::ImGuiDrawer *drawer) : ImGuiDialog(drawer) {}
 
 private:
-  struct Status {
-    bool body, clothing;
-    unsigned divisions;
-    bool operator==(const Status &) const = default;
-  };
-  static Status status() {
-    return {REXCVAR_QUERY(bool, rrxx_subdivision),
-            REXCVAR_QUERY(bool, rrxx_clothing_subdivision),
-            effectiveLevel(REXCVAR_QUERY(int32_t, rrxx_subdivision_level))};
-  }
-  Status shown_ = status();
+  FrameRate rate_;
+  bool enabled_ = REXCVAR_QUERY(bool, rrxx_subdivision);
   double until_ = 0;
 
   void OnDraw(ImGuiIO &io) override {
-    auto current = status();
-    if (current != shown_) {
-      shown_ = current;
-      until_ = ImGui::GetTime() + 1.5;
+    const auto stats = Stats(REXCVAR_QUERY(int32_t, rrxx_stats));
+    const bool enabled = REXCVAR_QUERY(bool, rrxx_subdivision);
+    const double now = ImGui::GetTime();
+    if (enabled != enabled_) {
+      enabled_ = enabled;
+      until_ = now + 1.5;
     }
-    const bool stats = REXCVAR_QUERY(bool, rrxx_triangle_stats);
-    if (!stats && ImGui::GetTime() >= until_)
-      return;
+    if (stats == Stats::Off) {
+      rate_ = {};
+      if (now >= until_)
+        return;
+    }
 
-    ImGui::SetNextWindowPos({io.DisplaySize.x / 2, io.DisplaySize.y - 16},
-                            ImGuiCond_Always, {0.5f, 1});
-    ImGui::SetNextWindowBgAlpha(0.85f);
-    if (ImGui::Begin("##rrxx_triangles", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
-                         ImGuiWindowFlags_NoFocusOnAppearing |
-                         ImGuiWindowFlags_NoSavedSettings |
-                         ImGuiWindowFlags_AlwaysAutoResize)) {
-      ImGui::Text("F5  Body %s    F6  Clothing %s    Edges %ux",
-                  shown_.body ? "ON" : "OFF", shown_.clothing ? "ON" : "OFF",
-                  shown_.divisions);
-      if (stats) {
-        auto row = [](const char *label, Counts counts) {
-          if (counts.original)
-            ImGui::Text("%s   %u original   %u drawn", label, counts.original,
-                        counts.rendered);
-          else
-            ImGui::Text("%s   No matching mesh", label);
-        };
-        auto totals = lastTotals();
-        row("Body", totals.body);
-        row("Clothing", totals.clothing);
-      }
+    auto *draw = ImGui::GetForegroundDrawList();
+    float bottom = io.DisplaySize.y - 16;
+    auto line = [&](const char *text) {
+      const auto size = ImGui::CalcTextSize(text);
+      const ImVec2 pos{io.DisplaySize.x - 16 - size.x, bottom - size.y};
+      for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+          if (x || y)
+            draw->AddText({pos.x + x, pos.y + y}, IM_COL32_BLACK, text);
+      draw->AddText(pos, IM_COL32_WHITE, text);
+      bottom -= ImGui::GetTextLineHeightWithSpacing();
+    };
+
+    char text[80];
+    if (stats == Stats::Full) {
+      auto row = [&](const char *label, Counts counts) {
+        if (counts.original)
+          std::snprintf(text, sizeof text, "%s   %u original   %u drawn", label,
+                        counts.original, counts.rendered);
+        else
+          std::snprintf(text, sizeof text, "%s   No matching mesh", label);
+        line(text);
+      };
+      auto totals = lastTotals();
+      row("Clothing", totals.clothing);
+      row("Body", totals.body);
     }
-    ImGui::End();
+    if (stats != Stats::Off) {
+      const double fps = rate_.sample(bd::gpu::SvrFrameIndex(), now);
+      std::snprintf(text, sizeof text, "%.1f FPS", fps);
+      line(fps < 0 ? "-- FPS" : text);
+    }
+    if (now < until_)
+      line(enabled_ ? "Subdivision ON" : "Subdivision OFF");
   }
 };
 } // namespace rrxx::subdivision

@@ -37,13 +37,14 @@ static Frame &currentFrame() {
       std::lock_guard lock(totalsLock);
       published = frame.counts;
     }
-    return Settings{
-        REXCVAR_QUERY(bool, rrxx_subdivision),
-        REXCVAR_QUERY(int32_t, rrxx_wireframe),
-        REXCVAR_QUERY(int32_t, rrxx_wireframe_scope) == 1,
-        REXCVAR_QUERY(bool, rrxx_triangle_stats),
-        REXCVAR_QUERY(bool, rrxx_clothing_subdivision),
-        effectiveLevel(REXCVAR_QUERY(int32_t, rrxx_subdivision_level))};
+    return Settings{.enabled = REXCVAR_QUERY(bool, rrxx_subdivision),
+                    .body = REXCVAR_QUERY(bool, rrxx_body_subdivision),
+                    .clothing = REXCVAR_QUERY(bool, rrxx_clothing_subdivision),
+                    .divisions = effectiveLevel(
+                        REXCVAR_QUERY(int32_t, rrxx_subdivision_level)),
+                    .mode = REXCVAR_QUERY(int32_t, rrxx_wireframe),
+                    .scene = REXCVAR_QUERY(int32_t, rrxx_wireframe_scope) == 1,
+                    .stats = Stats(REXCVAR_QUERY(int32_t, rrxx_stats))};
   });
   return frame;
 }
@@ -60,7 +61,7 @@ int wireMode(Geometry geometry, uint32_t primitive, uint32_t count) {
       s.vertex_declaration &&
       wrestlerDraw(shaderHash(s.vertex_shader), s.vertex_declaration->hash,
                    s.vertex_views[0].size, count);
-  if (!frame.settings.mode && !frame.settings.stats)
+  if (!frame.settings.mode && !frame.settings.triangles())
     return 0;
   // Exclude shadow maps, offscreen effects, UI and fullscreen composites.
   const auto &p = s.pipelineState;
@@ -72,7 +73,7 @@ int wireMode(Geometry geometry, uint32_t primitive, uint32_t count) {
       s.depth_stencil && p.zEnable && p.colorWriteEnable &&
       !p.occlusionCounting &&
       (primitive == 4 || primitive == 6 || primitive == 13);
-  if (scene && wrestler)
+  if (scene && wrestler && frame.settings.triangles())
     frame.note(geometry);
   return frame.wire(wrestler, scene);
 }
@@ -129,14 +130,13 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   if (primitive != 6 || base || start)
     return result;
   const auto &options = currentFrame().settings;
-  if (!options.enabled && !options.clothing && !options.stats)
+  if (!options.active() && !options.triangles())
     return result;
   const auto &s = state();
   auto vs = shaderHash(s.vertex_shader), ps = shaderHash(s.pixel_shader);
   if ((vs != shadowVS && vs != matchVS && vs != previewVS) ||
       !s.vertex_declaration || s.vertex_declaration->hash != weightedLayout ||
-      count > 16000 ||
-      (vs == shadowVS && !options.enabled && !options.clothing))
+      count > 16000 || (vs == shadowVS && !options.active()))
     return result;
 
   auto dev = bd::mem::at<const D3DDevice>(device);
@@ -184,7 +184,7 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
       return result;
   }
   result.original = uint32_t(mesh.faces.size());
-  if (!selected(match.layer, options.enabled, options.clothing))
+  if (!options.selected(match.layer))
     return result;
 
   Palette palette;

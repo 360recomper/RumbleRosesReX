@@ -26,11 +26,6 @@ struct Match {
   uint32_t slot = UINT32_MAX;
 };
 
-inline bool selected(Layer layer, bool body, bool clothing) {
-  return (layer == Layer::Body && body) ||
-         (layer == Layer::Clothing && clothing);
-}
-
 inline constexpr uint64_t matchVS = 0xF06CDB4D1AD68249ULL,
                           previewVS = 0x65E5452FFA5CCD74ULL,
                           shadowVS = 0x2750860202D15141ULL;

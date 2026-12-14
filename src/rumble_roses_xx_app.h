@@ -257,17 +257,10 @@ class RumbleRosesXxApp : public rex::ReXApp {
 #if defined(RRXX_NATIVE_HOOKS)
     if (g_rrxx_native) {
       subdivision_hud_ = std::make_unique<rrxx::subdivision::Hud>(drawer);
-      auto toggle = [](const char* flag) {
-        return [flag] {
-          const bool next = !rex::cvar::Query<bool>(flag);
-          if (rex::cvar::SetFlagByName(flag, next ? "true" : "false"))
-            REXLOG_INFO("{} {}", flag, next ? "on" : "off");
-        };
-      };
-      rex::ui::RegisterBind("bind_subdivision", "F5", "Toggle body subdivision",
-                            toggle("rrxx_subdivision"));
-      rex::ui::RegisterBind("bind_clothing_subdivision", "F6", "Toggle clothing subdivision",
-                            toggle("rrxx_clothing_subdivision"));
+      rex::ui::RegisterBind("bind_subdivision", "F5", "Toggle wrestler subdivision", [] {
+        const bool next = !REXCVAR_QUERY(bool, rrxx_subdivision);
+        rex::cvar::SetFlagByName("rrxx_subdivision", next ? "true" : "false");
+      });
     }
 #endif
     const std::string spec = REXCVAR_GET(rrxx_selftest_keys);
@@ -303,7 +296,6 @@ class RumbleRosesXxApp : public rex::ReXApp {
 #if defined(RRXX_NATIVE_HOOKS)
     if (subdivision_hud_) {
       rex::ui::UnregisterBind("bind_subdivision");
-      rex::ui::UnregisterBind("bind_clothing_subdivision");
       subdivision_hud_.reset();
     }
     overlay_drawer_ = nullptr;
@@ -340,15 +332,13 @@ class RumbleRosesXxApp : public rex::ReXApp {
   std::unique_ptr<rrxx::subdivision::Hud> subdivision_hud_;
 
   void OnKeyDown(rex::ui::KeyEvent& e) override {
-    auto matches = [&](const char* name) {
-      auto key = rex::ui::ParseVirtualKey(rex::cvar::GetFlagByName(name));
-      return key != rex::ui::VirtualKey::kNone && e.virtual_key() == key;
-    };
     if (subdivision_hud_ &&
-        !rrxx::subdivision::acceptsToggle(g_rrxx_native, e.prev_state(), window() && window()->HasFocus()) &&
-        (matches("bind_subdivision") || matches("bind_clothing_subdivision"))) {
-      e.set_handled(true);
-      return;
+        !rrxx::subdivision::acceptsToggle(g_rrxx_native, e.prev_state(), window() && window()->HasFocus())) {
+      const auto key = rex::ui::ParseVirtualKey(rex::cvar::GetFlagByName("bind_subdivision"));
+      if (key != rex::ui::VirtualKey::kNone && e.virtual_key() == key) {
+        e.set_handled(true);
+        return;
+      }
     }
     rex::ui::ProcessKeyEvent(e);
   }

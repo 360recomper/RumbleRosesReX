@@ -22,13 +22,39 @@ inline bool acceptsToggle(bool native, bool repeat, bool focused) {
   return native && !repeat && focused;
 }
 
-struct Settings {
-  bool enabled;
-  int mode; // 0 solid, 1 wire, 2 overlay
-  bool scene, stats;
-  bool clothing = false;
-  unsigned divisions = 2;
+enum class Stats { Off, FPS, Full };
+
+// Overlay redraws can repeat a presented game frame.
+struct FrameRate {
+  uint64_t frame = 0;
+  double start = -1, fps = -1;
+  double sample(uint64_t presented, double now) {
+    if (start < 0 || now - start >= 0.5) {
+      if (start >= 0)
+        fps = double(presented - frame) / (now - start);
+      frame = presented;
+      start = now;
+    }
+    return fps;
+  }
 };
+
+struct Settings {
+  bool enabled = false;
+  bool body = true, clothing = true;
+  unsigned divisions = 2;
+  int mode = 0; // 0 solid, 1 wire, 2 overlay
+  bool scene = false;
+  Stats stats = Stats::Off;
+
+  bool triangles() const { return stats == Stats::Full; }
+  bool active() const { return enabled && (body || clothing); }
+  bool selected(Layer layer) const {
+    return enabled && ((layer == Layer::Body && body) ||
+                       (layer == Layer::Clothing && clothing));
+  }
+};
+
 struct Geometry {
   uint32_t original = 0, indices = 0;
   Layer layer = Layer::Unknown;

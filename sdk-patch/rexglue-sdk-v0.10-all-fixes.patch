@@ -3089,7 +3089,7 @@ index 4ede1074..93d7fe3e 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,303 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,306 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3270,13 +3270,16 @@ index 4ede1074..93d7fe3e 100644
 +  if (rex::cvar::GetFlagInfo("rrxx_subdivision") &&
 +      rex::cvar::GetFlagByName("rrxx_renderer") == "native") {
 +    ImGui::Separator();
-+    checkbox("Body subdivision (F5)", "rrxx_subdivision");
-+    checkbox("Clothing subdivision (F6)", "rrxx_clothing_subdivision");
++    const auto key = rex::cvar::GetFlagByName("bind_subdivision");
++    const auto label = key.empty() ? "Subdivision" : "Subdivision (" + key + ")";
++    checkbox(label.c_str(), "rrxx_subdivision");
++    checkbox("Body", "rrxx_body_subdivision");
++    checkbox("Clothing", "rrxx_clothing_subdivision");
 +    combo("Edge divisions", "rrxx_subdivision_level",
 +          {{"2x (recommended)", 2}, {"3x", 3}, {"4x", 4}});
 +    combo("Wireframe", "rrxx_wireframe", {{"Off", 0}, {"Wireframe only", 1}, {"Overlay", 2}});
 +    combo("Wireframe scope", "rrxx_wireframe_scope", {{"Wrestlers", 0}, {"Entire scene", 1}});
-+    checkbox("Triangle statistics", "rrxx_triangle_stats");
++    combo("Statistics", "rrxx_stats", {{"Off", 0}, {"FPS", 1}, {"Full", 2}});
 +    ImGui::Separator();
 +  }
 +  checkbox("Unlock everything", "unlock_all");
@@ -3394,7 +3397,7 @@ index 4ede1074..93d7fe3e 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +545,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +548,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3415,7 +3418,7 @@ index 4ede1074..93d7fe3e 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +643,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +646,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {
