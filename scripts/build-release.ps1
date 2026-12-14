@@ -1,6 +1,13 @@
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+if ($env:VSCMD_VER) {
+    Push-Location $projectRoot
+    try {
+        cmake --build --preset win-amd64-release
+        exit $LASTEXITCODE
+    } finally { Pop-Location }
+}
 $vcvars = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 $llvm = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin"
 

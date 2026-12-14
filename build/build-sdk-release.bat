@@ -10,7 +10,7 @@ set "INST=%~3"
 set "FFX="
 if not "%~4"=="" set "FFX=-DFETCHCONTENT_SOURCE_DIR_FIDELITYFX=%~4"
 rem Strip local folder names from __FILE__ strings baked into the binaries.
-set "MAP=-ffile-prefix-map=%SRC:\=/%=rexglue-sdk -ffile-prefix-map=%SRC%=rexglue-sdk -ffile-prefix-map=%BLD:\=/%=build -ffile-prefix-map=%BLD%=build"
+set "MAP=\"-ffile-prefix-map=%SRC:\=/%=rexglue-sdk\" \"-ffile-prefix-map=%SRC%=rexglue-sdk\" \"-ffile-prefix-map=%BLD:\=/%=build\" \"-ffile-prefix-map=%BLD%=build\""
 cmake -S "%SRC%" -B "%BLD%" -G "Ninja Multi-Config" ^
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
   "-DCMAKE_C_FLAGS=-march=x86-64-v2 %MAP%" "-DCMAKE_CXX_FLAGS=-march=x86-64-v2 %MAP%" -DCMAKE_CXX_STANDARD=23 ^

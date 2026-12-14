@@ -22,7 +22,7 @@
 # rrxx_shader_cache.exe (native/tools/build-shader-tools.bat; the launcher on the player's machine) and read
 # at run time (rrxx_shader_cache cvar). pipelines_seed.bin (native/data, RR-NR-10) is copied beside the exe.
 
-set(RRXX_NATIVE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../native" CACHE PATH
+set(RRXX_NATIVE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/out/graphics/native" CACHE PATH
     "Native renderer sources (research repo native/ folder)")
 set(RRXX_THIRD_PARTY "${RRXX_NATIVE_ROOT}/third_party" CACHE PATH
     "plume, reblue_thirdparty, fidelityfx (native/tools/rr_fetch_third_party.py)")
@@ -132,22 +132,31 @@ function(rrxx_add_native_renderer target)
     # SVR_NATIVE_RENDERER selects SvR's observe-the-game's-D3D design in the re:Blue sources;
     # RRXX_NATIVE_RENDERER picks RR's device / resource layouts inside it (gpu/d3d.h).
     target_compile_definitions(${target} PRIVATE REBLUE_D3D12=1 SVR_NATIVE_RENDERER=1 RRXX_NATIVE_HOOKS=1)
-    option(RRXX_GRAPHICS "Build optional RRXX graphics client" OFF)
-    option(RRXX_GRAPHICS_TEST_MODES "Permit unqualified graphics combinations" OFF)
-    if(RRXX_GRAPHICS)
-        set(RRXX_FEEDER_ROOT "" CACHE PATH "Patched DLSS5-Feeder 1.19.0 tree")
-        target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS=1)
-        target_sources(${target} PRIVATE src/graphics/bootstrap.cpp src/graphics/policy.cpp)
-        add_library(rrxx_graphics MODULE src/graphics/addon.cpp src/graphics/frame.cpp src/graphics/host.cpp src/graphics/policy.cpp)
-        target_link_libraries(rrxx_graphics PRIVATE dxgi)
-        set_target_properties(rrxx_graphics PROPERTIES PREFIX "" SUFFIX ".addon64")
-        target_include_directories(rrxx_graphics PRIVATE
-            "${RRXX_FEEDER_ROOT}/external/reshade/include" "${RRXX_FEEDER_ROOT}/src")
-        if(RRXX_GRAPHICS_TEST_MODES)
-            target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
-            target_compile_definitions(rrxx_graphics PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
-        endif()
+    # The release uses the same rendering path as diagnostic builds.
+    option(RRXX_GRAPHICS_TEST_MODES "Enable private timing and transport diagnostics" OFF)
+    set(RRXX_FEEDER_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/out/graphics/feeder" CACHE PATH "Patched Feeder tree")
+    if(NOT EXISTS "${RRXX_FEEDER_ROOT}/external/reshade/include/reshade.hpp" OR
+       NOT EXISTS "${RRXX_FEEDER_ROOT}/src/feed_ipc.h" OR
+       NOT EXISTS "${RRXX_FEEDER_ROOT}/src/rrxx_tuning.h")
+        message(FATAL_ERROR "Missing Feeder headers. Run build/prepare-graphics.ps1")
     endif()
+    file(STRINGS "${RRXX_FEEDER_ROOT}/src/feed_ipc.h" protocol REGEX "define FEED_IPC_VERSION 0x5252000Cu")
+    file(STRINGS "${RRXX_NATIVE_ROOT}/src/reblue/gpu/present.cpp" callback REGEX "RRXXRecordPresent\\(rt->")
+    if(NOT protocol OR NOT callback)
+        message(FATAL_ERROR "Native present hook or Feeder protocol 5252000C missing. Run build/prepare-graphics.ps1")
+    endif()
+    target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS=1)
+    target_sources(${target} PRIVATE src/graphics/bootstrap.cpp src/graphics/policy.cpp)
+    add_library(rrxx_graphics MODULE src/graphics/addon.cpp src/graphics/frame.cpp src/graphics/host.cpp src/graphics/policy.cpp)
+    target_link_libraries(rrxx_graphics PRIVATE dxgi)
+    set_target_properties(rrxx_graphics PROPERTIES PREFIX "" SUFFIX ".addon64")
+    target_include_directories(rrxx_graphics PRIVATE
+        "${RRXX_FEEDER_ROOT}/external/reshade/include" "${RRXX_FEEDER_ROOT}/src")
+    if(RRXX_GRAPHICS_TEST_MODES)
+        target_compile_definitions(${target} PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
+        target_compile_definitions(rrxx_graphics PRIVATE RRXX_GRAPHICS_TEST_MODES=1)
+    endif()
+    add_dependencies(${target} rrxx_graphics)
     target_link_libraries(${target} PRIVATE d3d12 dxgi dwmapi rrxx_dxcompiler rex::o1heap)
     # RR's addresses for the D3D functions re:Blue's hooks name, then the run-time gate.
     set(RRXX_HOOKED_SOURCES ${RRXX_NATIVE_SOURCES})

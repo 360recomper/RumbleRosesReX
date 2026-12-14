@@ -4,7 +4,11 @@
 #include <cstdlib>
 using namespace rrxx::graphics;
 int main() {
-    static_assert(!allowClient);
+    Adapter gpu{0x10de,0x2684,true};
+    if (!qualified(gpu,{Mode::Dlaa,Model::None,""},1920,1080)) return 10;
+    assert(!qualified(gpu,{},2560,1440));
+    assert(!qualified(gpu,{Mode::Dlaa,Model::None,""},0,1440));
+    assert(!qualified({0x1002,0,true},{Mode::Dlaa,Model::None,""},1920,1080));
     beforeOverlay(2560,1440,[]() -> bool { std::abort(); });
     Request actual;
     if (RRXXGetGraphicsRequest(1,&actual) || RRXXGetGraphicsRequest(2,nullptr)) return 1;
@@ -14,7 +18,7 @@ int main() {
         if (!RRXXGetGraphicsRequest(2,&actual) || actual.mode != next.mode || actual.nr != next.nr ||
             actual.tuning.tone != 17) return 1;
     }
-    assert(!qualified({0x10de,0x2684,true},{Mode::Dlaa,Model::Fp16,"FP16"},2560,1440));
+    if (!qualified({0x10de,0x2684,true},{Mode::Dlaa,Model::Fp16,"FP16"},2560,1440)) return 10;
     assert(!startClient(L"missing", {}, true));
     assert(!startClient(L"missing", {Mode::Dlaa,false}, false));
     assert(!startClient(L"missing", {Mode::Dlaa,true}, true));
