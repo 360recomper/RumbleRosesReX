@@ -56,7 +56,7 @@ inline bool g_rrxx_native = false;
 #endif
 
 // title_hooks.cpp: hashes default.xex; a different XEX (title update) turns the data-writing hooks off.
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host);
+void RRXX_CheckXexImage(const std::filesystem::path& xex_host, rex::filesystem::VirtualFileSystem& vfs);
 
 class RumbleRosesXxApp : public rex::ReXApp {
  public:
@@ -246,7 +246,7 @@ class RumbleRosesXxApp : public rex::ReXApp {
       tail.erase(0, 6);
     }
     std::replace(tail.begin(), tail.end(), '\\', '/');
-    RRXX_CheckXexImage(game_data_root_ / tail);
+    RRXX_CheckXexImage(game_data_root_ / tail, *runtime()->file_system());
   }
   // void OnPostSetup() override {}
   // Self-tests (RR-NR-7): rrxx_selftest_keys = "F4@75,F4@83" presses host keys (key binds such as the

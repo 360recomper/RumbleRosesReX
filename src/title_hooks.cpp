@@ -2,6 +2,8 @@
 
 #include "generated/default/rumble_roses_xx_init.h"
 
+#include "japanese_media.h"
+
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -43,9 +45,10 @@ bool IsLikelyGuestPointer(uint32_t address) {
 }
 
 // R7-FIX-EXE #4: the data addresses below (game data, heap table, stage id, music manager) are
-// fixed to the base XEX. A different default.xex (title update) keeps the game running but turns
+// shared by the retail USA and Japan base images. A title update keeps the game running but turns
 // off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
-constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
+constexpr uint64_t kUsaXexFnv1a = 0xDBC7BBD7F5A11762ull;
+constexpr uint64_t kJapanXexFnv1a = 0x858C6F4D4DF081F5ull;
 std::atomic_bool g_xex_matches{true};
 
 bool XexMatches() {
@@ -54,7 +57,7 @@ bool XexMatches() {
 
 }  // namespace
 
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
+void RRXX_CheckXexImage(const std::filesystem::path& xex_host, rex::filesystem::VirtualFileSystem& vfs) {
   std::ifstream in(xex_host, std::ios::binary);
   if (!in) {
     REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
@@ -67,13 +70,19 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
       hash = (hash ^ uint8_t(buffer[i])) * 0x100000001B3ull;
     }
   }
-  if (hash == kBaseXexFnv1a) {
+  if (hash == kUsaXexFnv1a || hash == kJapanXexFnv1a) {
+    // The assets directory may be a junction. Keep the selection beside the launcher-installed game.
+    const auto assets = xex_host.parent_path();
+    const auto exe = rex::filesystem::GetExecutableFolder();
+    std::error_code ec;
+    auto game = std::filesystem::equivalent(exe / "assets", assets, ec) ? exe : assets.parent_path();
+    rrxx::ConfigureJapaneseMedia(vfs, assets, game, hash == kJapanXexFnv1a);
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
   g_xex_matches = false;
-  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not the base XEX ({:016X}, title update?): "
-               "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
+  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not a supported base XEX: "
+               "cheats, heap, stage and music hooks are off", hash);
 }
 
 extern "C" REX_FUNC(sub_823074B0) {

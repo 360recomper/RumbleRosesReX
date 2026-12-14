@@ -206,6 +206,13 @@ public class PlayTab : ILauncherTab
         catch (Exception ex) { NativeRenderer.Log("could not add readback_resolve to the toml: " + ex.Message); }
         try
         {
+            var warning = Setup.MediaWarning();
+            Environment.SetEnvironmentVariable("RRXX_SKIP_JAPANESE_MEDIA", warning == null ? null : "1");
+            if (warning != null)
+            {
+                NativeRenderer.Log(warning);
+                if (!Headless) DarkBox.Show(warning, "Japanese voices", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             if (NativeRenderer.Selected)
             {
                 var failed = Headless ? NativeRenderer.PrepareCache() : CacheBuildDialog.Run(owner);
@@ -216,7 +223,11 @@ public class PlayTab : ILauncherTab
                     StartedNative = false;
                     return true;
                 }
-                if (NativeRenderer.KeyMissing) NativeRenderer.SetChoice(true);
+                if (NativeRenderer.KeyMissing)
+                {
+                    try { NativeRenderer.SetChoice(true); }
+                    catch (Exception ex) { NativeRenderer.Log("Could not save the default renderer: " + ex.Message); }
+                }
                 Started = NativeRenderer.Launch();
                 StartedNative = true;
                 NativeRenderer.Log("game started on the native renderer");

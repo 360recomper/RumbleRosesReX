@@ -1,0 +1,125 @@
+diff --git a/tools/native/shader_extract/main.cpp b/tools/native/shader_extract/main.cpp
+index f8112df..adbb56d 100644
+--- a/tools/native/shader_extract/main.cpp
++++ b/tools/native/shader_extract/main.cpp
+@@ -6,7 +6,7 @@
+ //   rrxx_shader_cache --extract-only <game data folder> <shader folder>
+ //
+ // Game shaders can't ship, so the cache comes from the player's own disc files:
+-//   1. extract: every shader container in default.xex and pac\_startup_usa.pac (shader_set.cpp,
++//   1. extract: every shader container in default.xex and the matching startup pack (shader_set.cpp,
+ //      a port of research/rr-nr1/extract_shaders.py). RR's are old 0x102A0E containers, written
+ //      out as they are;
+ //   2. translate: XenosRecomp.exe (with native/patches/xenosrecomp-0e.patch) upgrades them to the
+@@ -247,8 +247,8 @@ void MoveIntoPlace(const fs::path& from, const fs::path& to) {
+ }
+
+ void PrintExtract(const ShaderSet& set) {
+-  Say(Format("%zu containers (_startup_usa.pac %zu, default.xex %zu), old 0x102A0E format %zu",
+-             set.containers, set.from_pac, set.from_xex, set.old_format));
++  Say(Format("%zu containers (%s %zu, default.xex %zu), old 0x102A0E format %zu",
++             set.containers, set.startup_name.c_str(), set.from_pac, set.from_xex, set.old_format));
+   Say("set hash " + set.set_hash);
+   Say(Format("unpacked %zu BPE blobs, %llu bytes", set.bpe_blobs,
+              static_cast<unsigned long long>(set.bpe_bytes)));
+@@ -259,7 +259,7 @@ int Usage() {
+                "usage: %s <game data folder> <output folder> [--xenosrecomp <exe>] "
+                "[--prelink <exe>] [--no-prelink] [--keep-temp]\n"
+                "       %s --extract-only <game data folder> <shader folder>\n"
+-               "The game data folder holds default.xex and pac\\_startup_usa.pac (or has them in "
++               "The game data folder holds default.xex and pac\\_startup_usa.pac or pac\\_startup_jpn.pac (or has them in "
+                "assets\\ or game\\assets\\).\nWrites shader_cache.bin and "
+                "shader_cache_linked.bin into the output folder.\n",
+                kTool, kTool);
+@@ -382,8 +382,8 @@ int Run(int argc, wchar_t** argv) {
+     ++failed;
+     if (source.rfind("xex@", 0) == 0) ++failed_xex;
+   }
+-  Say(Format("not translated %zu: default.xex %zu, _startup_usa.pac %zu (list: shader_cache.bin.failures.txt)",
+-             failed, failed_xex, failed - failed_xex));
++  Say(Format("not translated %zu: default.xex %zu, %s %zu (list: shader_cache.bin.failures.txt)",
++             failed, failed_xex, set.startup_name.c_str(), failed - failed_xex));
+   const double t_translate = Seconds(t_translate_start);
+
+   // 3. Pre-link the spec-constant variants.
+diff --git a/tools/native/shader_extract/shader_set.cpp b/tools/native/shader_extract/shader_set.cpp
+index 27ef72e..7c77a67 100644
+--- a/tools/native/shader_extract/shader_set.cpp
++++ b/tools/native/shader_extract/shader_set.cpp
+@@ -212,14 +212,17 @@ class Finder {
+ };
+
+ std::filesystem::path FindAssets(const std::filesystem::path& root) {
+-  std::error_code ec;
+   for (const auto& dir : {root, root / "assets", root / "game" / "assets"}) {
+-    if (std::filesystem::is_regular_file(dir / "default.xex", ec) &&
+-        std::filesystem::is_regular_file(dir / "pac" / "_startup_usa.pac", ec))
+-      return dir;
++    if (std::filesystem::is_regular_file(dir / "default.xex")) return dir;
+   }
+-  throw std::runtime_error(PathText(root) + " does not hold default.xex and pac\\_startup_usa.pac " +
+-                           "(also looked in assets\\ and game\\assets\\)");
++  throw std::runtime_error("missing default.xex in " + PathText(root));
++}
++
++std::string StartupPack(std::string_view xex) {
++  const auto hash = Sha1Hex(xex.data(), xex.size(), 40);
++  if (hash == "78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf") return "_startup_usa.pac";
++  if (hash == "f2eaed0952654911835737b87a9d714ebe66329a") return "_startup_jpn.pac";
++  throw std::runtime_error("unsupported default.xex, expected the USA or Japanese disc");
+ }
+
+ }  // namespace
+@@ -250,18 +253,26 @@ void WriteFileBytes(const std::filesystem::path& path, std::string_view data) {
+
+ ShaderSet ExtractShaderSet(const std::filesystem::path& game_root) {
+   const auto assets = FindAssets(game_root);
+-  const auto pac_path = assets / "pac" / "_startup_usa.pac";
+-  const auto xex_path = assets / "default.xex";
+-
++  const auto xex = ReadFileBytes(assets / "default.xex");
+   ShaderSet set;
++  set.startup_name = StartupPack(xex);
++  const auto pac_path = assets / "pac" / set.startup_name;
++  const auto other = set.startup_name == "_startup_usa.pac" ? "_startup_jpn.pac" : "_startup_usa.pac";
++  if (std::filesystem::exists(assets / "pac" / other))
++    throw std::runtime_error("mixed regions: unexpected " + std::string(other));
+   Finder finder;
+   const std::string pac = ReadFileBytes(pac_path);
++  // Exclude the other retail pack even if renamed. Allow locally modified packs.
++  const auto foreign_hash = set.startup_name == "_startup_jpn.pac"
++      ? "53e2df2f00e89498402c8aa28b0596491ed3c4c6" : "1f409fe5c21639d5dde224cf7180e73596c92f9a";
++  if (Sha1Hex(pac.data(), pac.size(), 40) == foreign_hash)
++    throw std::runtime_error("startup pack belongs to the other disc");
+   if (std::string_view(pac).substr(0, 4) == "EPAC")
+-    finder.WalkEpac(pac, "_startup_usa.pac");
++    finder.WalkEpac(pac, set.startup_name);
+   else
+-    finder.Walk(pac, "_startup_usa.pac");
++    finder.Walk(pac, set.startup_name);
+   set.from_pac = finder.entries().size();
+-  finder.Scan(LoadXexImage(ReadFileBytes(xex_path)), "xex");
++  finder.Scan(LoadXexImage(xex), "xex");
+   set.containers = finder.entries().size();
+   set.from_xex = set.containers - set.from_pac;
+   set.bpe_blobs = finder.bpe_blobs;
+diff --git a/tools/native/shader_extract/shader_set.h b/tools/native/shader_extract/shader_set.h
+index f7f1728..957421f 100644
+--- a/tools/native/shader_extract/shader_set.h
++++ b/tools/native/shader_extract/shader_set.h
+@@ -24,6 +24,7 @@ struct ShaderFile {
+ };
+
+ struct ShaderSet {
++  std::string startup_name;
+   std::vector<ShaderFile> files;  // sorted by name
+   size_t containers = 0;
+   size_t from_pac = 0;
+@@ -34,6 +35,6 @@ struct ShaderSet {
+   std::string set_hash;   // sha1 over name + data of every file, first 16 hex digits
+ };
+
+-// Finds default.xex and pac\_startup_usa.pac in game_root, game_root\assets or game_root\game\assets.
++// Finds default.xex and the matching regional startup pack in game_root, game_root\assets or game_root\game\assets.
+ // Throws std::runtime_error.
+ ShaderSet ExtractShaderSet(const std::filesystem::path& game_root);

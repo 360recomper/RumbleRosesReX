@@ -99,6 +99,23 @@ index 48100bef..980ff9e0 100644
    std::unique_ptr<Entry> root_entry_;
    bool read_only_;
    bool allow_share_delete_;
+diff --git a/include/rex/filesystem/devices/host_path_entry.h b/include/rex/filesystem/devices/host_path_entry.h
+index e061b06..75e1181 100644
+--- a/include/rex/filesystem/devices/host_path_entry.h
++++ b/include/rex/filesystem/devices/host_path_entry.h
+@@ -32,6 +32,12 @@ class HostPathEntry : public Entry {
+
+   const std::filesystem::path& host_path() const { return host_path_; }
+
++  // Before guest startup only. Keep the guest name and refresh the backing file size.
++  void SetFileOverride(const std::filesystem::path& path) {
++    host_path_ = path;
++    update();
++  }
++
+   X_STATUS Open(uint32_t desired_access, File** out_file) override;
+   bool Truncate() override;
+
 diff --git a/include/rex/graphics/null/graphics_system.h b/include/rex/graphics/null/graphics_system.h
 new file mode 100644
 index 00000000..21f3cf87

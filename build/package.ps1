@@ -1,15 +1,26 @@
 # Builds release\dist\RRXX-Recomp-<date>\ + .zip from a Release game build and the launcher publish.
-# Usage: package.ps1 -GameBuild <dir with rumble_roses_xx.exe> [-Date yyyy-MM-dd]
+# Usage: package.ps1 -GameBuild <dir with rumble_roses_xx.exe> [-ShaderTools <dir>] [-Date yyyy-MM-dd]
 # Ships no game assets, ISO data or mod content.
 param(
   [Parameter(Mandatory = $true)][string]$GameBuild,
-  [string]$Date = (Get-Date -Format 'yyyy-MM-dd')
+  [string]$Date = (Get-Date -Format 'yyyy-MM-dd'),
+  [string]$ShaderTools
 )
 $ErrorActionPreference = 'Stop'
 $rel = Split-Path -Parent $PSScriptRoot
 $name = "RRXX-Recomp-$Date"
 $out = Join-Path $rel "dist\$name"
 $zip = Join-Path $rel "dist\$name.zip"
+$exe = (Get-Item -LiteralPath "$GameBuild/rumble_roses_xx.exe").FullName
+$native = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains('native: renderer on (')
+if ($native) {
+  if (!$ShaderTools) { throw 'Native builds require -ShaderTools with rrxx_shader_cache.exe and XenosRecomp.exe' }
+  $tools = "$ShaderTools/rrxx_shader_cache.exe", "$ShaderTools/XenosRecomp.exe"
+  $extras = "$GameBuild/rrxx_prelink.exe", "$GameBuild/pipelines_seed.bin"
+  foreach ($file in $tools + $extras + @("$GameBuild/dxcompiler.dll", "$GameBuild/dxil.dll")) {
+    if (!(Test-Path -LiteralPath $file -PathType Leaf) -or !(Get-Item -LiteralPath $file).Length) { throw "Missing or empty $file" }
+  }
+}
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 if (Test-Path $zip) { Remove-Item -Force $zip }
 New-Item -ItemType Directory -Force "$out\game", "$out\mods", "$out\saves" | Out-Null
@@ -18,10 +29,12 @@ New-Item -ItemType Directory -Force "$out\game", "$out\mods", "$out\saves" | Out
 Copy-Item (Join-Path $rel 'launcher\publish\RRXX Launcher.exe') $out
 
 # Game exe + its runtime DLLs. Refuse dev-build leftovers.
-Copy-Item (Join-Path $GameBuild 'rumble_roses_xx.exe') "$out\game"
+Copy-Item -LiteralPath $exe -Destination "$out\game"
+if ($native) { Copy-Item -LiteralPath ($tools + $extras) -Destination "$out\game" }
 Get-ChildItem $GameBuild -Filter *.dll | ForEach-Object { Copy-Item $_.FullName "$out\game" }
 # App-local VC++ runtime (redistributable), so players don't need the VC++ installer.
-$crt = Get-ChildItem 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' |
+$redist = if ($env:VCToolsRedistDir) { $env:VCToolsRedistDir } else { 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\*' }
+$crt = Get-ChildItem "$redist\x64\Microsoft.VC*.CRT" -Directory |
   Sort-Object Name -Descending | Select-Object -First 1
 foreach ($d in 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
   Copy-Item (Join-Path $crt.FullName $d) "$out\game"
@@ -41,7 +54,7 @@ resolution_scale = 2
 foreach ($f in 'README.md', 'CREDITS.md') { Copy-Item (Join-Path $rel $f) $out }
 Copy-Item (Join-Path $rel 'guide\index.html') "$out\Install-Guide.html"   # illustrated install guide
 Copy-Item -Recurse (Join-Path $rel 'licenses') "$out\licenses"
-Remove-Item "$out\licenses\Tracy-dev-only.txt"  # Tracy is not in Release builds
+if (Test-Path "$out\licenses\Tracy-dev-only.txt") { Remove-Item "$out\licenses\Tracy-dev-only.txt" }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($out, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)

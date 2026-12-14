@@ -21,9 +21,17 @@ public class Toml
         int i = Find(key);
         if (i < 0) return null;
         var v = lines[i][(lines[i].IndexOf('=') + 1)..].Trim();
-        int hash = v.IndexOf(" #", StringComparison.Ordinal);
-        if (hash >= 0 && !v.StartsWith('"')) v = v[..hash].Trim();
-        return v.Trim('"');
+        if (v.StartsWith('"') || v.StartsWith('\''))
+        {
+            for (int j = 1; j < v.Length; j++)
+            {
+                if (v[j] == v[0]) return v[1..j];
+                if (v[0] == '"' && v[j] == '\\') j++;
+            }
+            return v.Trim(v[0]);
+        }
+        int hash = v.IndexOf('#');
+        return hash < 0 ? v : v[..hash].TrimEnd();
     }
 
     public int GetInt(string key, int def) => int.TryParse(Get(key), out var v) ? v : def;
