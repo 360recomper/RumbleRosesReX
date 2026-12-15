@@ -1051,3 +1051,14 @@ jump_address_on_true = 0x8220DF54
 address = 0x8220DF3C
 name = "RRXX_SliderBakeSource"
 registers = ["r4", "r11", "f1"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820654F0  # Worker sleep before the next file request step
+name = "RRXX_LoadingWait"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82096D04  # BPE call. A handled request supplies the result and resumes at the epilogue.
+name = "RRXX_FastBpeDecompress"
+registers = ["r3", "r4", "r30", "r31"]
+jump_address_on_true = 0x82096D0C
