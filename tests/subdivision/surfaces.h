@@ -62,5 +62,27 @@ static void surface_selection() {
   assert(bindings.get(7, 8, 222).role == Layer::Unknown);
   bindings.set(7, 0, 0, {});
   assert(bindings.get(7, 8, 221).role == Layer::Unknown);
+  for (uint32_t i = 1; i <= 4096; ++i)
+    bindings.set(i, 8, 221, coat);
+  bindings.retire(2, [](uint32_t i) { return i + 1; });
+  bindings.set(4097, 8, 221, coat);
+  assert(bindings.get(1, 8, 221).role == Layer::Unknown);
+  assert(bindings.get(2, 8, 221).role == Layer::Unknown);
+  assert(bindings.get(3, 8, 221).role == Layer::Clothing);
+  assert(bindings.get(4097, 8, 221).role == Layer::Clothing);
+
+  // Same diffuse, skinning and shader on an unrelated rig must stay stock.
+  auto body = [&](std::initializer_list<std::string_view> bones) {
+    auto bone = [&](uint32_t i) { return bones.begin()[i]; };
+    return wrestlerRig(uint32_t(bones.size()), bone)
+               ? decodeSurface({"0000krc00", 6, 3, 2}).role
+               : Layer::Unknown;
+  };
+  assert(body({"root", "pad", "a", "b", "c"}) == Layer::Unknown);
+  assert(body({"root", "r_momo", "r_momo_x", "r_sune"}) == Layer::Unknown);
+  assert(body({"root", "r_momo", "r_momo_x", "r_sune", "r_ashi"}) ==
+         Layer::Body);
+  assert(body({"root", "root_d", "r_momo", "r_momo_x", "r_sune", "r_ashi"}) ==
+         Layer::Body);
 }
 } // namespace rrxx::subdivision

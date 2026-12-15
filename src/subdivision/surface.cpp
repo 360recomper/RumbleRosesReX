@@ -43,6 +43,11 @@ Surface readMaterial(uint32_t model, uint32_t part) {
       nameAt(part, 120) != "ybumpmap")
     return {};
 
+  auto bones = word(model, 32);
+  if (!wrestlerRig(word(model, 24),
+                   [bones](uint32_t i) { return nameAt(bones, 80 * i); }))
+    return {};
+
   auto textures = word(model, 28);
   if (!textures || textures > 4096)
     return {};
@@ -71,6 +76,11 @@ Surface readMaterial(uint32_t model, uint32_t part) {
 void forgetSurface(uint32_t ib) {
   std::lock_guard lock(bindingLock);
   bindings.set(ib, 0, 0, {});
+}
+
+void releaseSurfaces(uint32_t table, uint32_t count) {
+  std::lock_guard lock(bindingLock);
+  bindings.retire(count, [table](uint32_t i) { return word(table, 4 * i); });
 }
 
 // Read only while the model loader owns the JBOY tables. The renderer

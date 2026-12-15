@@ -171,7 +171,26 @@ static void curved_grid() {
     many.push_back(65535);
   }
   assert(buildTopology(points, many, m, 2));
+  auto original = m.faces.size();
   assert(!buildTopology(points, many, m, 4));
+  Frame frame;
+  frame.settings.stats = Stats::Full;
+  frame.settings.divisions = 4;
+  TopologyCache<int, int, 1> cache;
+  Geometry overflow{0, 0, Layer::Body};
+  assert(!cache.prepare({1, 2, 509, uint32_t(many.size())}, frame, overflow,
+                        [&](Mesh &m) { return buildTopology(points, many, m, 4); }));
+  frame.note(overflow);
+  assert(frame.counts.body.original == original);
+  assert(frame.counts.body.rendered == original);
+  // The only cache entry is pinned. This smaller strip would normally fit.
+  Geometry pinned{0, 0, Layer::Clothing};
+  assert(!cache.prepare({2, 3, 3, 3}, frame, pinned, [&](Mesh &m) {
+    return buildTopology({v, 3}, {s, 3}, m, 4);
+  }));
+  frame.note(pinned);
+  assert(frame.counts.clothing.original == 1);
+  assert(frame.counts.clothing.rendered == 1);
 }
 
 static void toggle_input() {

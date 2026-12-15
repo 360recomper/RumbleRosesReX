@@ -180,19 +180,14 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   };
   using Palette = std::array<Bone, 60>;
   thread_local TopologyCache<Upload, Palette, 512> cache;
-  auto *entry = cache.acquire(key, options.divisions, currentFrame().number);
-  if (!entry)
-    return result;
-  Mesh &mesh = entry->mesh;
-  if (mesh.divisions != options.divisions) {
+  auto *entry = cache.prepare(key, currentFrame(), result, [&](Mesh &mesh) {
     std::vector<Vertex> vertices(key.vertexCount);
     std::memcpy(vertices.data(), stream.data(), stream.size());
-    if (!buildTopology(vertices, strip, mesh, options.divisions))
-      return result;
-  }
-  result.original = uint32_t(mesh.faces.size());
-  if (!options.selected(result.layer))
+    return buildTopology(vertices, strip, mesh, options.divisions);
+  });
+  if (!entry || !options.selected(result.layer))
     return result;
+  Mesh &mesh = entry->mesh;
 
   Palette palette;
   for (int i = 0; i < 60; ++i)

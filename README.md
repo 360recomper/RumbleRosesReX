@@ -28,7 +28,8 @@ It runs the original game code natively. It is not an emulator.
 - Experimental, native D3D12 only. Subdivision identifies body and clothing
   from each wrestler's model materials, regardless of player slot. Unknown
   materials, rigid accessories and unsupported geometry keep their original
-  triangles. Custom outfits need compatible material names and skinning.
+  triangles. Custom outfits need compatible material names, wrestler bones
+  and skinning.
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)

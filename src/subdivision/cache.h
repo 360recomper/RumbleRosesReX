@@ -13,6 +13,19 @@ template <class Data, class Pose, size_t Capacity> struct TopologyCache {
   };
   std::array<Entry, Capacity> entries{};
 
+  Entry *prepare(const Fingerprint &key, const Frame &frame, Geometry &draw,
+                 auto build) {
+    auto *entry = acquire(key, frame.settings.divisions, frame.number);
+    if (!entry && !frame.settings.triangles())
+      return nullptr;
+    // Full stats still need validated stock faces when expansion cannot fit.
+    Mesh scratch;
+    Mesh &mesh = entry ? entry->mesh : scratch;
+    bool ready = mesh.divisions || build(mesh);
+    draw.original = uint32_t(mesh.faces.size());
+    return ready ? entry : nullptr;
+  }
+
   Entry *acquire(const Fingerprint &key, unsigned divisions, uint64_t frame) {
     Entry *victim = nullptr;
     for (auto &e : entries) {

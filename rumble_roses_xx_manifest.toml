@@ -173,7 +173,6 @@ name = "sub_8238F0E8"
 [entrypoint.functions."824628D8"]  # vtable ref @ 824628FC, 82046154
 name = "sub_824628D8"
 
-# Bloom passes. sub_8226BB90 queues post-process passes via sub_821E96A8 with
 # Index buffer creation can recycle a guest address from a previous model.
 [[entrypoint.midasm_hook]]
 address = 0x8206DA44
@@ -186,6 +185,13 @@ address = 0x82163998
 name = "RRXX_RegisterSurface"
 registers = ["r24", "r29", "r22"]
 
+# Release bindings before the loader queues this model's index buffers for deletion.
+[[entrypoint.midasm_hook]]
+address = 0x82162A7C
+name = "RRXX_ReleaseSurfaces"
+registers = ["r4", "r5"]
+
+# Bloom passes. sub_8226BB90 queues post-process passes via sub_821E96A8 with
 # r6 = enabled. These are the two bloom passes from the community xenia patch
 # ("Bloom Slight Off 1/2"); the hooks clear r6 when the bloom setting asks.
 [[entrypoint.midasm_hook]]

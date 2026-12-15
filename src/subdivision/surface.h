@@ -20,6 +20,16 @@ struct SurfaceFacts {
   uint32_t family, bones, weights;
 };
 
+// Props also use JBOY and weighted shaders. Wrestler rigs start with a
+// right leg chain after the root and optional helper bones.
+inline bool wrestlerRig(uint32_t count, auto bone) {
+  for (uint32_t i = 1; i <= 5 && i + 3 < count; ++i)
+    if (bone(i) == "r_momo" && bone(i + 2) == "r_sune" &&
+        bone(i + 3) == "r_ashi")
+      return true;
+  return false;
+}
+
 // JBOY wrestler materials use a four-digit prefix and a part name or
 // two-letter part code, optional side (center/left/right) and variant.
 inline Layer materialRole(std::string_view name) {
@@ -94,6 +104,12 @@ class SurfaceBindings {
   std::unordered_map<uint32_t, Binding> bindings;
 
 public:
+  void retire(uint32_t count, auto indexBuffer) {
+    if (count <= 4096)
+      for (uint32_t i = 0; i < count; ++i)
+        bindings.erase(indexBuffer(i));
+  }
+
   void set(uint32_t ib, uint32_t vb, uint32_t vertices, Surface surface) {
     bindings.erase(ib);
     if (ib && vb && vertices >= 3 && vertices <= 512 &&
@@ -111,6 +127,7 @@ public:
 };
 
 void forgetSurface(uint32_t ib);
+void releaseSurfaces(uint32_t table, uint32_t count);
 void registerSurface(uint32_t object, uint32_t model, uint32_t section);
 Surface resolveSurface(uint32_t ib, uint32_t vb, uint32_t vertices);
 } // namespace rrxx::subdivision

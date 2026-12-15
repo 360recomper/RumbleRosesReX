@@ -65,6 +65,13 @@ void RRXX_ForgetSurface(PPCRegister& ib) {
 #endif
 }
 
+void RRXX_ReleaseSurfaces(PPCRegister& table, PPCRegister& count) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::releaseSurfaces(table.u32, count.u32);
+#endif
+}
+
 void RRXX_RegisterSurface(PPCRegister& object, PPCRegister& model, PPCRegister& section) {
 #if defined(RRXX_NATIVE_HOOKS)
   if (g_rrxx_native && XexMatches())
