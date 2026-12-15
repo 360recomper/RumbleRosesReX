@@ -431,6 +431,13 @@ address = 0x821ABF88
 name = "RRXX_PinRefLog"
 registers = ["r6", "r29", "r31"]
 
+# After the referee's pin eligibility checks, r7 is the pinned wrestler.
+[[entrypoint.midasm_hook]]
+address = 0x821ABFAC  # lwz r6,608(r7)
+name = "RRXX_InstantPinEscape"
+registers = ["r7"]
+jump_address_on_true = 0x821ABFDC  # normal kick-out
+
 [[entrypoint.midasm_hook]]
 address = 0x821ABFB0
 name = "RRXX_PinKickoutLatch"
@@ -531,6 +538,46 @@ registers = ["r8"]
 address = 0x8208AC80  # midpoint cue
 name = "RRXX_InfiniteTime"
 registers = ["r4"]
+
+# H-gauge gain before stfs f0,0(r31). The caller at 0x821AE7F4 keeps the attacker in r29.
+[[entrypoint.midasm_hook]]
+address = 0x821CD72C
+name = "RRXX_HumiliationGain"
+registers = ["r31", "r29", "f12", "f0", "f13"]
+
+# Knockout event, before recording a defeat for the wrestler in r3.
+[[entrypoint.midasm_hook]]
+address = 0x82201A80
+name = "RRXX_PreventKO"
+registers = ["r3"]
+return_on_true = true
+
+# Reversal result before restoring the defender (r30) and attacker (r29).
+[[entrypoint.midasm_hook]]
+address = 0x822055A8
+name = "RRXX_Reversal"
+registers = ["r3", "r30", "r29"]
+
+# Grapple timeout: skip the new act and variant stores, then restart the paired animation.
+[[entrypoint.midasm_hook]]
+address = 0x820D3068
+name = "RRXX_PreventGrappleEscape"
+registers = ["r28", "r11"]
+jump_address_on_true = 0x820D307C
+
+# Skip only the pinned wrestler's meter check. Still honor the referee's decision.
+[[entrypoint.midasm_hook]]
+address = 0x821C0998
+name = "RRXX_PreventPinEscape"
+registers = ["r31", "r11"]
+jump_address_on_true = 0x821C09A4
+
+# The deciding count has loaded the pinned wrestler into r3.
+[[entrypoint.midasm_hook]]
+address = 0x821AC048  # bl sub_821ABBC0
+name = "RRXX_PreventPinfall"
+registers = ["r3"]
+jump_address_on_true = 0x821ABFDC  # normal kick-out
 
 # Submission check, r3 = hold state before the timer and escape checks.
 [[entrypoint.midasm_hook]]

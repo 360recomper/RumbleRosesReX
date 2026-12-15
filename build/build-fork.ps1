@@ -89,6 +89,7 @@ $env:RRXX_NATIVE_ROOT = $native
 $env:RRXX_FEEDER_ROOT = "$deps\feeder"
 Invoke-Tool "$source\build\build-game-release.bat" @($source,$install,$base,'codegen')
 Invoke-Tool "$source\build\build-game-release.bat" @($source,$install,$tu2,'codegen','tu2')
+Invoke-Tool python @("$source\tests\tu2_cheats.py")
 Copy-Item -LiteralPath "$tools\XenosRecomp.exe","$tools\rrxx_shader_cache.exe" -Destination $base
 Invoke-Tool clang++ @('-std=c++23',"-I$source\src","$source\tests\free_camera_test.cpp",
     "$source\src\free_camera.cpp",'-o',"$base\free_camera_test.exe")
