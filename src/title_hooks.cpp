@@ -2,6 +2,11 @@
 
 #include "rumble_roses_xx_init.h"
 
+#if defined(RRXX_NATIVE_HOOKS)
+#include "subdivision/surface.h"
+#include "ufc_native.h"
+#endif
+
 #include "customization_sliders.h"
 #include "free_camera.h"
 #include "screenshot.h"
@@ -72,6 +77,27 @@ bool XexMatches(bool allow_unknown = true) {
 }
 
 }  // namespace
+
+void RRXX_ForgetSurface(PPCRegister& ib) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::forgetSurface(ib.u32);
+#endif
+}
+
+void RRXX_ReleaseSurfaces(PPCRegister& table, PPCRegister& count) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::releaseSurfaces(table.u32, count.u32);
+#endif
+}
+
+void RRXX_RegisterSurface(PPCRegister& object, PPCRegister& model, PPCRegister& section) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::registerSurface(object.u32, model.u32, section.u32);
+#endif
+}
 
 void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::VirtualFileSystem& vfs) {
   // Use the loader's mounted image, including a possible mods/default.xex overlay.

@@ -5,8 +5,8 @@
 
 #if defined(RRXX_NATIVE_HOOKS)
 REXCVAR_DEFINE_BOOL(rrxx_subdivision, false, "Native", "Toggle wrestler subdivision");
-REXCVAR_DEFINE_BOOL(rrxx_body_subdivision, true, "Native", "Include verified body meshes");
-REXCVAR_DEFINE_BOOL(rrxx_clothing_subdivision, true, "Native", "Include verified clothing");
+REXCVAR_DEFINE_BOOL(rrxx_body_subdivision, true, "Native", "Include supported wrestler body meshes");
+REXCVAR_DEFINE_BOOL(rrxx_clothing_subdivision, true, "Native", "Include supported wrestler clothing");
 REXCVAR_DEFINE_INT32(rrxx_subdivision_level, 2, "Native", "Edge divisions for both layers")
     .range(2, 4);
 REXCVAR_DEFINE_INT32(rrxx_wireframe, 0, "Native", "0 off, 1 wireframe only, 2 overlay").range(0, 2);

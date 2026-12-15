@@ -70,6 +70,24 @@ functions."82345048" = { name = "sub_82345048" }
 functions."82389590" = { name = "sub_82389590" }
 functions."823895F0" = { name = "sub_823895F0" }
 
+# Index buffer creation can recycle a guest address from a previous model.
+[[entrypoint.midasm_hook]]
+address = 0x8206DB84
+name = "RRXX_ForgetSurface"
+registers = ["r31"]
+
+# JBOY section setup, immediately after both buffers have been installed.
+[[entrypoint.midasm_hook]]
+address = 0x82163EB0
+name = "RRXX_RegisterSurface"
+registers = ["r24", "r29", "r22"]
+
+# Release bindings before the loader queues this model's index buffers for deletion.
+[[entrypoint.midasm_hook]]
+address = 0x82162F94
+name = "RRXX_ReleaseSurfaces"
+registers = ["r4", "r5"]
+
 [[entrypoint.midasm_hook]]
 address = 0x8226C964
 name = "RRXX_BloomPass1"

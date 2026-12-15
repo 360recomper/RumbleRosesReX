@@ -53,6 +53,10 @@ struct Settings {
     return enabled && ((layer == Layer::Body && body) ||
                        (layer == Layer::Clothing && clothing));
   }
+  bool needsGeometry(Layer layer, bool shadow) const {
+    return layer != Layer::Unknown &&
+           (selected(layer) || (triangles() && !shadow));
+  }
 };
 
 struct Geometry {

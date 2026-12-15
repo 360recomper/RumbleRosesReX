@@ -1,6 +1,9 @@
+#include "catalog.h"
+#include "subdivision/cache.h"
 #include "subdivision/live.h"
 #include "subdivision/mesh.h"
 #include "subdivision/selection.h"
+#include "surfaces.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -125,8 +128,16 @@ static void curved_grid() {
     assert(effectiveLevel(level) == 2);
     assert(!buildTopology(v, s, m, level));
   }
+  v[1].uv[0] = 0x3c00; // 1
+  v[2].uv[0] = 0x4000; // 2
+  v[2].color[3] = 255;
   for (unsigned n : {2u, 3u, 4u}) {
     assert(buildTopology({v, 3}, {s, 3}, m, n) && pose(m, bones, out));
+    if (n > 2) {
+      const auto &firstInterior = out.at(3 * n);
+      assert(firstInterior.uv[0] == (n == 3 ? 0x3c00 : 0x3a00));
+      assert(firstInterior.color[3] == (n == 3 ? 85 : 64));
+    }
     assert(out.size() == (n + 1) * (n + 2) / 2 &&
            m.indices.size() == 3 * n * n);
     assert(std::memcmp(out.data(), v, 3 * sizeof(Vertex)) == 0);
@@ -157,6 +168,10 @@ static void curved_grid() {
       assert((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]));
     }
   }
+  v[2].uv[0] = 0x7e00; // NaN
+  assert(!buildTopology(v, s, m, 4));
+  assert(!m.divisions && m.faces.size() == 2 && !pose(m, bones, out));
+  v[2].uv[0] = 0;
   std::vector<uint16_t> many;
   // A long strip with distinct sides exceeds the 16-bit vertex budget at 4x.
   std::vector<Vertex> points;
@@ -168,7 +183,35 @@ static void curved_grid() {
     many.push_back(65535);
   }
   assert(buildTopology(points, many, m, 2));
+  auto original = m.faces.size();
   assert(!buildTopology(points, many, m, 4));
+  Frame frame;
+  frame.settings.stats = Stats::Full;
+  frame.settings.divisions = 4;
+  TopologyCache<int, int, 1> cache;
+  Geometry overflow{0, 0, Layer::Body};
+  int attempts = 0;
+  auto expand = [&](Mesh &m) {
+    ++attempts;
+    return buildTopology(points, many, m, 4);
+  };
+  for (int pass = 0; pass < 2; ++pass) {
+    assert(!cache.prepare({1, 2, 509, uint32_t(many.size())}, frame, overflow,
+                          expand));
+    assert(overflow.original == original);
+  }
+  assert(attempts == 1);
+  frame.note(overflow);
+  assert(frame.counts.body.original == original);
+  assert(frame.counts.body.rendered == original);
+  // The only cache entry is pinned. This smaller strip would normally fit.
+  Geometry pinned{0, 0, Layer::Clothing};
+  assert(!cache.prepare({2, 3, 3, 3}, frame, pinned, [&](Mesh &m) {
+    return buildTopology({v, 3}, {s, 3}, m, 4);
+  }));
+  frame.note(pinned);
+  assert(frame.counts.clothing.original == 1);
+  assert(frame.counts.clothing.rendered == 1);
 }
 
 static void toggle_input() {
@@ -202,8 +245,16 @@ static void live_comparison() {
   assert(!prefs.triangles());
   prefs.stats = Stats::FPS;
   assert(!prefs.triangles());
+  prefs.enabled = true;
+  prefs.clothing = false;
+  assert(prefs.needsGeometry(Layer::Body, true));
+  assert(!prefs.needsGeometry(Layer::Clothing, false));
+  prefs.enabled = false;
   prefs.stats = Stats::Full;
   assert(prefs.triangles() && !prefs.active());
+  assert(prefs.needsGeometry(Layer::Clothing, false));
+  assert(!prefs.needsGeometry(Layer::Clothing, true));
+  assert(!prefs.needsGeometry(Layer::Unknown, false));
   for (bool body : {false, true})
     for (bool clothing : {false, true}) {
       prefs.body = body;
@@ -261,52 +312,51 @@ static void live_comparison() {
   assert(calls == 7 && active == 7);
 }
 static void layer_selection() {
-  // Reloading the same buffer must not preserve its old identity.
-  DrawKey key{previewVS, previewPS, 6, 0, 2, 44, true, approved[0]};
-  assert(classify(key).layer == Layer::Body);
-  for (auto &piece : additional) {
-    key.mesh = piece.mesh;
-    key.vs = matchVS;
-    key.ps = piece.color;
-    auto m = classify(key);
-    assert(m.layer == piece.layer &&
-           m.slot == std::size(approved) + (&piece - additional));
-    key.vs = shadowVS;
-    key.ps = 0x0BCE377582B32740ULL;
-    assert(classify(key).slot == m.slot);
-    key.vs = previewVS;
-    key.ps = piece.preview;
-    assert(classify(key).layer ==
-           (piece.preview ? piece.layer : Layer::Unknown));
+  // Material runs in fixture order, independent of the old layer labels.
+  static_assert(std::size(approved) + std::size(additional) == 119);
+  struct Run {
+    std::string_view name;
+    uint32_t family, count;
+  };
+  const Run materials[] = {
+      {"0000krc00", 6, 5}, {"0000udc00", 6, 2}, {"0000mmc00", 6, 1},
+      {"0000udc00", 6, 2}, {"0000mmc00", 6, 1}, {"1000mmc00", 6, 2},
+      {"1000udc00", 6, 3}, {"1000krc00", 6, 4}, {"1000udc00", 6, 3},
+      {"0000fkc00", 6, 3}, {"0000brr00", 6, 1}, {"0000brl00", 6, 1},
+      {"0000brr00", 6, 1}, {"0000brl00", 6, 1}, {"0000zbc00", 6, 4},
+      {"0000btc00", 6, 6}, {"0000gbr01", 6, 1}, {"0000gbl01", 6, 1},
+      {"0000gbc00", 6, 2}, {"0000gbc02", 6, 2}, {"0000gbr01", 6, 1},
+      {"0000gbl01", 6, 1}, {"1000btc00", 0, 1}, {"1000zbc02", 0, 2},
+      {"1000prc00", 0, 2}, {"1000gbc00", 0, 3}, {"1000fk00", 0, 7},
+      {"1000btc00", 0, 1}, {"1000zbl00", 0, 2}, {"1000zbr00", 0, 2},
+      {"1000zbl00", 0, 2}, {"1000zbr00", 0, 2}, {"1000zbl00", 0, 1},
+      {"1000zbr00", 0, 1}, {"1000pt00", 0, 1}, {"0000krc00", 6, 4},
+      {"0000udc00", 6, 2}, {"0000mmc00", 6, 1}, {"0000udc00", 6, 2},
+      {"0000mmc00", 6, 1}, {"0000fkc01", 0, 6}, {"0000fkc00", 2, 5},
+      {"0000fkc01", 2, 10}, {"0000fkl02", 2, 3}, {"0000fkr02", 2, 3},
+      {"0000fkc01", 2, 2}, {"0000fkl02", 2, 1}, {"0000fkr02", 2, 1},
+      {"0000fkc00", 2, 3},
+  };
+  unsigned index = 0;
+  for (auto run : materials) {
+    auto s = decodeSurface({run.name, run.family, 6, 3});
+    for (unsigned i = 0; i < run.count; ++i, ++index) {
+      assert(index < 119);
+      auto p = index < std::size(approved)
+                   ? Piece{approved[index], Layer::Body, skinPS, previewPS}
+                   : additional[index - std::size(approved)];
+      DrawKey d{shadowVS, 0x0BCE377582B32740ULL, 6, 0, 2, 44, true, p.mesh};
+      assert(classify(d, s) == p.layer);
+      d.ps = p.color;
+      assert(classify(d, s) == Layer::Unknown);
+      d.vs = matchVS;
+      assert(classify(d, s) == p.layer);
+      d.vs = previewVS;
+      d.ps = p.preview;
+      assert(classify(d, s) == p.layer);
+    }
   }
-  DrawKey d{0xF06CDB4D1AD68249ULL,
-            0xD523B0923EC157A5ULL,
-            6,
-            0,
-            2,
-            44,
-            true,
-            {0x9f46dc3dff549f95ULL, 0x095940dd852629efULL, 512, 701}};
-  for (auto layer : {Layer::Clothing, Layer::Body}) {
-    if (layer == Layer::Body)
-      d.mesh = approved[0];
-    auto match = classify(d);
-    assert(match.layer == layer);
-    auto shadow = d;
-    shadow.vs = 0x2750860202D15141ULL;
-    assert(classify(shadow).layer == Layer::Unknown);
-    shadow.ps = 0x0BCE377582B32740ULL;
-    assert(classify(shadow).slot == match.slot);
-    shadow.mesh.vertices ^= 1;
-    assert(classify(shadow).layer == Layer::Unknown);
-  }
-  d.mesh = {0xde851af59a5ec180ULL, 0x991e17c74a5774edULL, 178, 426};
-  assert(classify(d).layer == Layer::Unknown);
-  d.mesh = {0x776ab79ba3a703f2ULL, 0xf536c5c8fe33d2e4ULL, 512, 1131};
-  assert(classify(d).layer == Layer::Unknown);
-  d.layout = false;
-  d.mesh = approved[0];
-  assert(classify(d).layer == Layer::Unknown);
+  assert(index == 119);
 }
 
 static void admission_and_fallback() {
@@ -322,7 +372,7 @@ static void admission_and_fallback() {
                true,
                {0x7aed0f163c6a7fc5ULL, 0x2415503ec4e79ce0ULL, 512, 1140}};
   auto eligible = [](bool enabled, const DrawKey &key) {
-    return enabled && classify(key).layer == Layer::Body;
+    return enabled && classify(key, decodeSurface({"0000krc00", 6, 6, 3})) == Layer::Body;
   };
   assert(eligible(true, draw) && !eligible(false, draw));
   draw.vs = 0xF06CDB4D1AD68249ULL;
@@ -339,14 +389,13 @@ static void admission_and_fallback() {
   reject([](auto &d) { d.base = 1; });
   reject([](auto &d) { d.width = 4; });
   reject([](auto &d) { d.primitive = 4; });
-  reject([](auto &d) { d.mesh.vertices ^= 1; });
-  reject([](auto &d) { d.mesh.indices ^= 1; });
-  reject([](auto &d) {
-    d.mesh = {0x776ab79ba3a703f2ULL, 0xf536c5c8fe33d2e4ULL, 512, 1131};
-  });
-  reject([](auto &d) {
-    d.mesh = {0x9f46dc3dff549f95ULL, 0x095940dd852629efULL, 512, 701};
-  });
+  reject([](auto &d) { d.mesh.vertexCount = 513; });
+  reject([](auto &d) { d.mesh.vertexCount = 2; });
+  reject([](auto &d) { d.mesh.indexCount = 16001; });
+  reject([](auto &d) { d.mesh.indexCount = 2; });
+  draw.mesh.vertices ^= 1;
+  draw.mesh.indices ^= 1;
+  assert(eligible(true, draw));
   struct Upload {
     int memory;
   };
@@ -382,7 +431,71 @@ static void admission_and_fallback() {
   assert(!eligible(true, draw));
 }
 
+static void palette_identity() {
+  Vertex v[]{point(0, 0), point(1, 0), point(0, 1)};
+  v[0].bones = {0, 2, 255, 255};
+  uint16_t strip[]{0, 1, 2};
+  Mesh mesh;
+  assert(buildTopology(v, strip, mesh));
+  Palette input{}, shadow, color;
+  auto read = [&](unsigned i, unsigned j, unsigned c) {
+    assert(i < 3);
+    return input[i][j][c];
+  };
+  assert(!readPalette(mesh, 2, shadow, read));
+  assert(readPalette(mesh, 3, shadow, read));
+  input[3][0][0] = 9;
+  input[59][0][0] = 42;
+  assert(readPalette(mesh, 6, color, read) && color == shadow);
+  input[2][0][0] = 1;
+  assert(readPalette(mesh, 3, color, read) && color != shadow);
+  input[2][0][0] = 0;
+  input[0][0][0] = 1;
+  assert(readPalette(mesh, 3, color, read) && color != shadow);
+  v[0].bones[1] = 60;
+  assert(buildTopology(v, strip, mesh));
+  assert(!readPalette(mesh, 61, color, read));
+}
+
+static void topology_identity() {
+  Fingerprint a{1, 2, 3, 4};
+  for (auto b : {Fingerprint{2, 2, 3, 4}, Fingerprint{1, 3, 3, 4},
+                 Fingerprint{1, 2, 4, 4}, Fingerprint{1, 2, 3, 5}}) {
+    TopologyCache<int, int, 2> cache;
+    auto *x = cache.acquire(a, 2, 7);
+    assert(x && cache.acquire(a, 2, 7) == x);
+    x->mesh.divisions = 2;
+    assert(x->uploads.get(7, 1, 10, [] { return 1; }) == 1);
+    auto *y = cache.acquire(b, 2, 7);
+    assert(y && y != x);
+    assert(!cache.acquire(a, 4, 7));
+    assert(cache.acquire(a, 2, 7) == x);
+    assert(cache.acquire(b, 2, 8) == y);
+    auto *z = cache.acquire(a, 4, 8);
+    assert(z == x && !z->mesh.divisions && z->uploads.entries.empty());
+  }
+}
+
+static void fighter_totals() {
+  for (unsigned n : {2u, 3u, 4u}) {
+    for (unsigned body : {5134u, 4916u}) {
+      Frame frame;
+      frame.note({body, 3 * body * n * n, Layer::Body});
+      frame.note({100, 300, Layer::Unknown});
+      frame.note({50, 0, Layer::Clothing});
+      assert(frame.counts.body.original == body);
+      assert(frame.counts.body.rendered == body * n * n);
+      assert(frame.counts.clothing.original == 50);
+      assert(frame.counts.clothing.rendered == 50);
+    }
+  }
+}
+
 int main() {
+  palette_identity();
+  fighter_totals();
+  topology_identity();
+  surface_selection();
   admission_and_fallback();
   layer_selection();
   live_comparison();

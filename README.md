@@ -1,10 +1,10 @@
 # Rumble Roses XX Recomp
 
-## Fork changelog · 2026-12-14
+## Fork changelog · 2026-12-15
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
-- **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), merged locally, pending upstream review). F5 toggles smoothing for supported body and clothing meshes. F4 lets you select layers, choose 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts. Subdivision defaults to off.
+- **Wrestler subdivision** ([PR #18](https://github.com/360recomper/RumbleRosesReX/pull/18), merged into this fork, pending upstream review). The native renderer now finds supported body and clothing meshes for each wrestler in the base game and Title Update 2. It reuses texture coordinates and colors across frames. F5 toggles subdivision, which defaults to off. In F4, choose layers and 2× to 4× edge divisions, inspect wireframes and display FPS or triangle counts.
 - **Experimental D3D12 graphics** ([PR #17](https://github.com/360recomper/RumbleRosesReX/pull/17), merged into this fork, pending upstream review). Native D3D12 offers DLAA and DLSS 5 for both discs, with or without TU2. Temporal starts off. Each native executable has its own SHA-256 in the graphics manifest. Install matching components in the launcher and switch modes in Settings or F4.
 - **Japanese discs and voices** ([PR #16](https://github.com/360recomper/RumbleRosesReX/pull/16), merged into this fork, pending upstream review). Japanese discs use English menus and Japanese voices by default. USA installations can import Japanese voices, opening and credits from a Japanese ISO or extracted folder and switch back offline. Native D3D12 builds shaders from the installed disc’s own startup pack. Changing voices keeps the cache intact.
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
@@ -178,7 +178,7 @@ In builds with subdivision support, press **F5** to toggle smoothing for support
 - **Wireframe.** Show edges alone or over textures for Wrestlers or the Entire scene. White marks original edges. Green marks new interior edges. Turn wireframe off before taking photos because the lines appear in saved pictures.
 - **Statistics.** Choose Off, FPS or Full. Full adds original and drawn triangle counts for each layer, excluding shadows. “No matching mesh” means the current frame has no supported geometry for that layer.
 
-Verified pieces include Reiko’s red and Superstar outfits and Dixie’s cowprint outfit. Other meshes use their original geometry. Higher levels can slow gameplay.
+The renderer checks each wrestler’s model materials and skeleton regardless of player slot. Unknown materials, rigid accessories and unsupported geometry keep their original triangles. Custom outfits need compatible material names, bones and skinning. Higher levels can slow gameplay.
 
 #### Subdivision showcase
 

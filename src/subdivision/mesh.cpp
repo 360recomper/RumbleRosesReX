@@ -20,11 +20,17 @@ bool buildTopology(std::span<const Vertex> v, std::span<const uint16_t> strip,
   if (!validLevel(n) || v.size() < 3 || v.size() > 512 || strip.size() < 3 ||
       strip.size() > 16000)
     return false;
-  for (const auto &vertex : v)
+  for (const auto &vertex : v) {
     if (vertex.position[3] != 1 ||
         !std::ranges::all_of(vertex.position,
                              [](float x) { return std::isfinite(x); }))
       return false;
+    for (auto bone : vertex.bones) {
+      if (bone == 255)
+        break;
+      out.requiredBones = std::max(out.requiredBones, unsigned(bone) + 1);
+    }
+  }
   for (auto i : strip)
     if (i != 0xffff && i >= v.size())
       return false;
@@ -80,13 +86,48 @@ bool buildTopology(std::span<const Vertex> v, std::span<const uint16_t> strip,
   if (!indexCount || vertexCount > 0xffff ||
       indexCount > UINT32_MAX / sizeof(uint16_t))
     return false;
-  out.divisions = n;
+  out.attributes.reserve(vertexCount - v.size());
+  auto attributes = [&](uint16_t a, uint16_t b, uint16_t c, unsigned i,
+                        unsigned j) {
+    const unsigned h = n - i - j;
+    auto interpolate = [&](float x, float y, float z) {
+      return (h * x + i * y + j * z) / n;
+    };
+    Mesh::Attributes attr;
+    const auto &va = v[a];
+    const auto &vb = v[b];
+    const auto &vc = v[c];
+    for (int k = 0; k < 4; ++k)
+      attr.color[k] =
+          (h * va.color[k] + i * vb.color[k] + j * vc.color[k] + n / 2) / n;
+    for (int k = 0; k < 2; ++k) {
+      using namespace DirectX::PackedVector;
+      float uv = interpolate(XMConvertHalfToFloat(va.uv[k]),
+                             XMConvertHalfToFloat(vb.uv[k]),
+                             XMConvertHalfToFloat(vc.uv[k]));
+      if (!std::isfinite(uv))
+        return false;
+      attr.uv[k] = XMConvertFloatToHalf(uv);
+    }
+    out.attributes.push_back(attr);
+    return true;
+  };
+  for (auto &e : out.edges) {
+    const auto &a = v[e.a].position;
+    const auto &b = v[e.b].position;
+    const auto &side = sides.at(std::minmax(a, b));
+    e.group = uint32_t(side.edge);
+    if (side.count != 2)
+      e.straight = true;
+    for (unsigned i = 1; i < n; ++i)
+      if (!attributes(e.a, e.b, e.a, i, 0))
+        return false;
+  }
   out.indices.reserve(indexCount);
   auto sample = [&](uint32_t edgeId, uint16_t from, unsigned step) {
     return uint16_t(v.size() + edgeId * (n - 1) +
                     (from == out.edges[edgeId].a ? step : n - step) - 1);
   };
-  uint32_t next = uint32_t(firstInterior);
   for (auto [a, b, c, ab, bc, ca] : out.faces) {
     uint16_t grid[5][5];
     grid[0][0] = a;
@@ -96,8 +137,11 @@ bool buildTopology(std::span<const Vertex> v, std::span<const uint16_t> strip,
       grid[i][0] = sample(ab, a, i);
       grid[0][i] = sample(ca, a, i);
       grid[n - i][i] = sample(bc, b, i);
-      for (unsigned j = 1; i + j < n; ++j)
-        grid[i][j] = uint16_t(next++);
+      for (unsigned j = 1; i + j < n; ++j) {
+        grid[i][j] = uint16_t(v.size() + out.attributes.size());
+        if (!attributes(a, b, c, i, j))
+          return false;
+      }
     }
     // Wire PS identifies internal edges by the trailing inverted cells.
     for (unsigned j = 0; j < n; ++j)
@@ -110,15 +154,8 @@ bool buildTopology(std::span<const Vertex> v, std::span<const uint16_t> strip,
             out.indices.end(),
             {grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]});
   }
-  for (auto &e : out.edges) {
-    const auto &a = v[e.a].position;
-    const auto &b = v[e.b].position;
-    const auto &side = sides.at(std::minmax(a, b));
-    e.group = uint32_t(side.edge);
-    if (side.count != 2)
-      e.straight = true;
-  }
   out.vertices.assign(v.begin(), v.end());
+  out.divisions = n;
   return true;
 }
 
@@ -180,8 +217,9 @@ static bool skin(const Vertex &v, std::span<const Bone> bones, Posed &p) {
   return normalize(p.normal);
 }
 
-bool pose(const Mesh &mesh, std::span<const Bone> bones,
-          std::vector<Vertex> &out) {
+template <unsigned n>
+static bool poseLevel(const Mesh &mesh, std::span<const Bone> bones,
+                      std::vector<Vertex> &out) {
   if (bones.empty() || mesh.edges.empty())
     return false;
   // Encode posed samples relative to bone zero for the original shaders.
@@ -203,9 +241,7 @@ bool pose(const Mesh &mesh, std::span<const Bone> bones,
     if (!skin(mesh.vertices[i], bones, corners[i]))
       return false;
 
-  const unsigned n = mesh.divisions;
-  out.reserve(corners.size() + (n - 1) * mesh.edges.size() +
-              (n - 1) * (n - 2) * mesh.faces.size() / 2);
+  out.reserve(corners.size() + mesh.attributes.size());
   thread_local std::vector<Vec3> positions;
   positions.resize(corners.size());
   for (size_t i = 0; i < corners.size(); ++i)
@@ -253,22 +289,9 @@ bool pose(const Mesh &mesh, std::span<const Bone> bones,
       out[cursor++].position = v.position;
       return true;
     }
-    ++cursor;
-    const auto &va = mesh.vertices[a];
-    const auto &vb = mesh.vertices[b];
-    const auto &vc = mesh.vertices[c];
-    for (int k = 0; k < 4; ++k)
-      v.color[k] =
-          (h * va.color[k] + i * vb.color[k] + j * vc.color[k] + n / 2) / n;
-    for (int k = 0; k < 2; ++k) {
-      using namespace DirectX::PackedVector;
-      float uv = interpolate(XMConvertHalfToFloat(va.uv[k]),
-                             XMConvertHalfToFloat(vb.uv[k]),
-                             XMConvertHalfToFloat(vc.uv[k]));
-      if (!std::isfinite(uv))
-        return false;
-      v.uv[k] = XMConvertFloatToHalf(uv);
-    }
+    const auto &attr = mesh.attributes[cursor++ - corners.size()];
+    v.color = attr.color;
+    v.uv = attr.uv;
     out.push_back(v);
     return true;
   };
@@ -378,5 +401,19 @@ bool pose(const Mesh &mesh, std::span<const Bone> bones,
   }
   // Bound pose cost and keep the stock draw if flattening did not converge.
   return false;
+}
+
+bool pose(const Mesh &mesh, std::span<const Bone> bones,
+          std::vector<Vertex> &out) {
+  switch (mesh.divisions) {
+  case 2:
+    return poseLevel<2>(mesh, bones, out);
+  case 3:
+    return poseLevel<3>(mesh, bones, out);
+  case 4:
+    return poseLevel<4>(mesh, bones, out);
+  default:
+    return false;
+  }
 }
 } // namespace rrxx::subdivision
