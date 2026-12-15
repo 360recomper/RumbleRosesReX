@@ -2489,6 +2489,7 @@ REXCVAR_DECLARE(double, selftest_down_near);
 REXCVAR_DECLARE(int32_t, selftest_down_act);
 REXCVAR_DECLARE(int32_t, selftest_corner);
 REXCVAR_DECLARE(double, selftest_run_gap);
+REXCVAR_DECLARE(bool, infinite_time);
 REXCVAR_DECLARE(bool, team_cheats_enabled);
 REXCVAR_DECLARE(bool, p1_prevent_ko);
 REXCVAR_DECLARE(bool, p2_prevent_ko);
@@ -2642,6 +2643,13 @@ void ApplyTeamCheats(uint32_t controller, uint32_t active) {
 }
 
 }  // namespace
+
+void RRXX_InfiniteTime(PPCRegister& minutes) {
+  // Zero means no limit. Only override the loaded value so the original rule survives toggles.
+  if (REXCVAR_GET(infinite_time) && XexMatches(false)) {
+    minutes.u64 = 0;
+  }
+}
 
 void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, PPCRegister& f0, PPCRegister& f13) {
   const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};

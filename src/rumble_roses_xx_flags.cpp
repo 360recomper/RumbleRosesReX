@@ -95,6 +95,10 @@ REXCVAR_DEFINE_BOOL(unlock_all, false, "Game",
                     "\"Others\" shop items. Unlocks are kept in the save once it saves")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(infinite_time, false, "Game",
+                    "Remove the match time limit while elapsed time keeps running")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(infinite_money, false, "Game",
                     "Keep RR money topped up at 9,999,999")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);

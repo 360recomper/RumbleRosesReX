@@ -10,9 +10,10 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
-- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything, Infinite money and Keep Super Star unlocked work independently. Team cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
+- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything, Infinite money, Infinite time and Keep Super Star unlocked work independently. Team cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.
+  - **Infinite time**. Removes the match time limit in the base game and TU2. Turning it off restores the original limit.
   - **Keep Super Star unlocked**. Moved from Saves to launcher Settings → Cheats. Existing preferences and save backups stay in place.
   - **Enable cheats**. Switch Player 1 and Player 2 cheats on or off together without losing selections. Defaults to on.
   - **Infinite health**. Restores overall and body-part health.
@@ -149,6 +150,7 @@ Back keeps its normal function in the game's pause menu. Back + Start still open
 | Anisotropic filtering | Texture sharpness at angles |
 | Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
+| Infinite time | Removes the match time limit. Elapsed time keeps running. |
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu. Reset settings stay saved across restarts and later edits. When graphics settings are missing, the launcher and F4 both show 720p and 4× anisotropic filtering. Both preserve a saved 8× filtering setting.
 
@@ -199,7 +201,9 @@ DLAA works without a model. For DLSS 5, supply the RTX 4090 FP16 DLL or the NVID
 
 Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
 
-**Unlock everything**, **Infinite money** and **Keep Super Star unlocked** work independently of this switch. Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+**Unlock everything**, **Infinite money**, **Infinite time** and **Keep Super Star unlocked** work independently of this switch. Turning Infinite time off after the original time limit can end the match immediately.
+
+Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
 
 Team cheats require the base game without Title Update 2. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 

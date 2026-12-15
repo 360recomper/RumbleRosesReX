@@ -506,6 +506,32 @@ registers = ["r3", "r12", "r31"]
 after_instruction = true
 return_on_true = true
 
+# Infinite time uses the game’s no-limit rule without changing the saved rules or elapsed frames.
+[[entrypoint.midasm_hook]]
+address = 0x821ACED4  # match timeout
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228E744  # remaining time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228E8DC  # elapsed time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208C2CC  # final countdown calls
+name = "RRXX_InfiniteTime"
+registers = ["r8"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208AC80  # midpoint cue
+name = "RRXX_InfiniteTime"
+registers = ["r4"]
+
 [[entrypoint.midasm_hook]]
 address = 0x821C3318
 name = "RRXX_SelfTestAct"
