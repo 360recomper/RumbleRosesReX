@@ -75,7 +75,7 @@ Surface readMaterial(uint32_t model, uint32_t part) {
 
 void forgetSurface(uint32_t ib) {
   std::lock_guard lock(bindingLock);
-  bindings.set(ib, 0, 0, {});
+  bindings.forget(ib);
 }
 
 void releaseSurfaces(uint32_t table, uint32_t count) {

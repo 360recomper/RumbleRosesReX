@@ -38,6 +38,7 @@ struct Face {
 };
 struct Mesh {
   unsigned divisions = 0;
+  unsigned requiredBones = 1; // Generated vertices always use bone zero.
   std::vector<Face> faces;
   std::vector<Vertex> vertices;
   std::vector<Edge> edges;
@@ -48,5 +49,20 @@ bool buildTopology(std::span<const Vertex> vertices,
                    std::span<const uint16_t> strip, Mesh &out,
                    unsigned divisions = 2);
 using Bone = std::array<std::array<float, 4>, 3>;
+using Palette = std::array<Bone, 60>;
+
+// Unused shader constants can differ between the shadow and color passes.
+inline bool readPalette(const Mesh &mesh, unsigned declared, Palette &palette,
+                        auto read) {
+  if (mesh.requiredBones > declared || declared > palette.size())
+    return false;
+  palette = {};
+  for (unsigned i = 0; i < mesh.requiredBones; ++i)
+    for (unsigned j = 0; j < 3; ++j)
+      for (unsigned c = 0; c < 4; ++c)
+        palette[i][j][c] = read(i, j, c);
+  return true;
+}
+
 bool pose(const Mesh &, std::span<const Bone>, std::vector<Vertex> &);
 } // namespace rrxx::subdivision

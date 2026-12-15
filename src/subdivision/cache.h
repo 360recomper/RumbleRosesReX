@@ -10,6 +10,7 @@ template <class Data, class Pose, size_t Capacity> struct TopologyCache {
     uint64_t frame = 0;
     Mesh mesh;
     FrameUpload<Data, Pose> uploads;
+    bool failed = false;
   };
   std::array<Entry, Capacity> entries{};
 
@@ -21,9 +22,14 @@ template <class Data, class Pose, size_t Capacity> struct TopologyCache {
     // Full stats still need validated stock faces when expansion cannot fit.
     Mesh scratch;
     Mesh &mesh = entry ? entry->mesh : scratch;
-    bool ready = mesh.divisions || build(mesh);
+    // The topology depends only on the content key and division level.
+    if (!mesh.divisions && !(entry && entry->failed)) {
+      bool built = build(mesh);
+      if (entry)
+        entry->failed = !built;
+    }
     draw.original = uint32_t(mesh.faces.size());
-    return ready ? entry : nullptr;
+    return mesh.divisions ? entry : nullptr;
   }
 
   Entry *acquire(const Fingerprint &key, unsigned divisions, uint64_t frame) {

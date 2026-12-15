@@ -50,6 +50,7 @@ static void surface_selection() {
     assert(classify(shadow, surface) == s.expected);
   }
   auto coat = decodeSurface(samples[2].facts);
+  assert(coat.bones == samples[2].facts.bones);
   d.ps = skin;
   assert(classify(d, coat) == Layer::Unknown);
   d.vs = previewVS;
@@ -60,8 +61,16 @@ static void surface_selection() {
   assert(bindings.get(7, 8, 221).role == Layer::Clothing);
   assert(bindings.get(7, 9, 221).role == Layer::Unknown);
   assert(bindings.get(7, 8, 222).role == Layer::Unknown);
-  bindings.set(7, 0, 0, {});
+  bindings.set(7, 8, 221, coat);
+  assert(bindings.get(7, 8, 221).role == Layer::Clothing);
+  bindings.set(7, 8, 221, decodeSurface(samples[0].facts));
   assert(bindings.get(7, 8, 221).role == Layer::Unknown);
+  bindings.set(7, 8, 221, coat);
+  assert(bindings.get(7, 8, 221).role == Layer::Unknown);
+  bindings.forget(7);
+  assert(bindings.get(7, 8, 221).role == Layer::Unknown);
+  bindings.set(7, 8, 221, coat);
+  assert(bindings.get(7, 8, 221).role == Layer::Clothing);
   for (uint32_t i = 1; i <= 4096; ++i)
     bindings.set(i, 8, 221, coat);
   bindings.retire(2, [](uint32_t i) { return i + 1; });

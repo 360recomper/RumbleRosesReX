@@ -178,7 +178,6 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   struct Upload {
     ConstantAllocation vb, ib;
   };
-  using Palette = std::array<Bone, 60>;
   thread_local TopologyCache<Upload, Palette, 512> cache;
   auto *entry = cache.prepare(key, currentFrame(), result, [&](Mesh &mesh) {
     std::vector<Vertex> vertices(key.vertexCount);
@@ -190,10 +189,11 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   Mesh &mesh = entry->mesh;
 
   Palette palette;
-  for (int i = 0; i < 60; ++i)
-    for (int j = 0; j < 3; ++j)
-      for (int c = 0; c < 4; ++c)
-        palette[i][j][c] = float(dev->vsFloatConstants[74 + 3 * i + j][c]);
+  if (!readPalette(mesh, surface.bones, palette,
+                   [&](unsigned i, unsigned j, unsigned c) {
+                     return float(dev->vsFloatConstants[74 + 3 * i + j][c]);
+                   }))
+    return result;
 
   const auto &data =
       entry->uploads.get(currentFrame().number, UploadEpoch(), palette, [&] {

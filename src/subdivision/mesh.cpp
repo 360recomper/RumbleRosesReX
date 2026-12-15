@@ -20,11 +20,17 @@ bool buildTopology(std::span<const Vertex> v, std::span<const uint16_t> strip,
   if (!validLevel(n) || v.size() < 3 || v.size() > 512 || strip.size() < 3 ||
       strip.size() > 16000)
     return false;
-  for (const auto &vertex : v)
+  for (const auto &vertex : v) {
     if (vertex.position[3] != 1 ||
         !std::ranges::all_of(vertex.position,
                              [](float x) { return std::isfinite(x); }))
       return false;
+    for (auto bone : vertex.bones) {
+      if (bone == 255)
+        break;
+      out.requiredBones = std::max(out.requiredBones, unsigned(bone) + 1);
+    }
+  }
   for (auto i : strip)
     if (i != 0xffff && i >= v.size())
       return false;

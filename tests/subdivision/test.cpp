@@ -178,8 +178,17 @@ static void curved_grid() {
   frame.settings.divisions = 4;
   TopologyCache<int, int, 1> cache;
   Geometry overflow{0, 0, Layer::Body};
-  assert(!cache.prepare({1, 2, 509, uint32_t(many.size())}, frame, overflow,
-                        [&](Mesh &m) { return buildTopology(points, many, m, 4); }));
+  int attempts = 0;
+  auto expand = [&](Mesh &m) {
+    ++attempts;
+    return buildTopology(points, many, m, 4);
+  };
+  for (int pass = 0; pass < 2; ++pass) {
+    assert(!cache.prepare({1, 2, 509, uint32_t(many.size())}, frame, overflow,
+                          expand));
+    assert(overflow.original == original);
+  }
+  assert(attempts == 1);
   frame.note(overflow);
   assert(frame.counts.body.original == original);
   assert(frame.counts.body.rendered == original);
@@ -402,6 +411,32 @@ static void admission_and_fallback() {
   assert(!eligible(true, draw));
 }
 
+static void palette_identity() {
+  Vertex v[]{point(0, 0), point(1, 0), point(0, 1)};
+  v[0].bones = {0, 2, 255, 255};
+  uint16_t strip[]{0, 1, 2};
+  Mesh mesh;
+  assert(buildTopology(v, strip, mesh));
+  Palette input{}, shadow, color;
+  auto read = [&](unsigned i, unsigned j, unsigned c) {
+    assert(i < 3);
+    return input[i][j][c];
+  };
+  assert(!readPalette(mesh, 2, shadow, read));
+  assert(readPalette(mesh, 3, shadow, read));
+  input[3][0][0] = 9;
+  input[59][0][0] = 42;
+  assert(readPalette(mesh, 6, color, read) && color == shadow);
+  input[2][0][0] = 1;
+  assert(readPalette(mesh, 3, color, read) && color != shadow);
+  input[2][0][0] = 0;
+  input[0][0][0] = 1;
+  assert(readPalette(mesh, 3, color, read) && color != shadow);
+  v[0].bones[1] = 60;
+  assert(buildTopology(v, strip, mesh));
+  assert(!readPalette(mesh, 61, color, read));
+}
+
 static void topology_identity() {
   Fingerprint a{1, 2, 3, 4};
   for (auto b : {Fingerprint{2, 2, 3, 4}, Fingerprint{1, 3, 3, 4},
@@ -437,6 +472,7 @@ static void fighter_totals() {
 }
 
 int main() {
+  palette_identity();
   fighter_totals();
   topology_identity();
   surface_selection();

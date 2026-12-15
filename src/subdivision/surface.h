@@ -13,6 +13,8 @@ struct Fingerprint {
 struct Surface {
   Layer role = Layer::Unknown;
   uint64_t colorPS = 0, previewPS = 0;
+  uint32_t bones = 0;
+  bool operator==(const Surface &) const = default;
 };
 
 struct SurfaceFacts {
@@ -78,19 +80,19 @@ inline Surface decodeSurface(const SurfaceFacts &f) {
   // yBumpMap variant selects a different pixel shader in previews.
   switch (f.family) {
   case 0:
-    return {role, 0x4F4878DAA56E2143ULL, 0xBCB322011035E58AULL};
+    return {role, 0x4F4878DAA56E2143ULL, 0xBCB322011035E58AULL, f.bones};
   case 1:
-    return {role, 0x9F807E4C5231C814ULL, 0xDAF3CBF2B850B50EULL};
+    return {role, 0x9F807E4C5231C814ULL, 0xDAF3CBF2B850B50EULL, f.bones};
   case 2:
-    return {role, 0x81C50A3A8AD032FEULL, 0x91790AAC2C4BAB78ULL};
+    return {role, 0x81C50A3A8AD032FEULL, 0x91790AAC2C4BAB78ULL, f.bones};
   case 4:
-    return {role, 0xE3DF7D5FBFC6D452ULL, 0x32D92809A1B40EE7ULL};
+    return {role, 0xE3DF7D5FBFC6D452ULL, 0x32D92809A1B40EE7ULL, f.bones};
   case 5:
-    return {role, 0xA8965864F34B57C7ULL, 0x6172E7113BC8FE36ULL};
+    return {role, 0xA8965864F34B57C7ULL, 0x6172E7113BC8FE36ULL, f.bones};
   case 6:
-    return {role, 0xD523B0923EC157A5ULL, 0x3B1CD04D4FEC1B2AULL};
+    return {role, 0xD523B0923EC157A5ULL, 0x3B1CD04D4FEC1B2AULL, f.bones};
   case 7:
-    return {role, 0x8EDEA66CA0B60378ULL, 0x4583FEE93FCE620AULL};
+    return {role, 0x8EDEA66CA0B60378ULL, 0x4583FEE93FCE620AULL, f.bones};
   default:
     return {};
   }
@@ -100,21 +102,33 @@ class SurfaceBindings {
   struct Binding {
     uint32_t vb, vertices;
     Surface surface;
+    bool operator==(const Binding &) const = default;
   };
   std::unordered_map<uint32_t, Binding> bindings;
 
 public:
+  void forget(uint32_t ib) { bindings.erase(ib); }
+
   void retire(uint32_t count, auto indexBuffer) {
     if (count <= 4096)
       for (uint32_t i = 0; i < count; ++i)
-        bindings.erase(indexBuffer(i));
+        forget(indexBuffer(i));
   }
 
   void set(uint32_t ib, uint32_t vb, uint32_t vertices, Surface surface) {
-    bindings.erase(ib);
-    if (ib && vb && vertices >= 3 && vertices <= 512 &&
-        surface.role != Layer::Unknown && bindings.size() < 4096)
-      bindings.emplace(ib, Binding{vb, vertices, surface});
+    if (!ib)
+      return;
+    Binding next{vb, vertices, surface};
+    if (!vb || vertices < 3 || vertices > 512 || surface.role == Layer::Unknown)
+      next = {};
+    auto it = bindings.find(ib);
+    if (it == bindings.end()) {
+      if (bindings.size() < 4096)
+        bindings.emplace(ib, next);
+    } else if (it->second != next) {
+      // A conflicting owner stays ambiguous until this buffer is retired.
+      it->second = {};
+    }
   }
 
   Surface get(uint32_t ib, uint32_t vb, uint32_t vertices) const {
