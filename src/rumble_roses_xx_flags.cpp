@@ -1,5 +1,8 @@
 #include <rex/cvar.h>
 
+REXCVAR_DEFINE_BOOL(fast_io_worker, false, "Performance", "Shorten worker waits during active file reads")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d3d12 (experimental)")
     .allowed({"d3d12", "vulkan"})
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);

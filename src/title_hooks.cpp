@@ -1,6 +1,7 @@
 // RumbleRosesReX - title-specific runtime hooks
 
 #include "generated/default/rumble_roses_xx_init.h"
+#include "fast_loading.h"
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -47,6 +48,7 @@ bool IsLikelyGuestPointer(uint32_t address) {
 // off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
 constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
 std::atomic_bool g_xex_matches{true};
+std::atomic_bool g_loading_verified{false};
 
 bool XexMatches() {
   return g_xex_matches.load(std::memory_order_relaxed);
@@ -55,6 +57,7 @@ bool XexMatches() {
 }  // namespace
 
 void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
+  g_loading_verified = false;
   std::ifstream in(xex_host, std::ios::binary);
   if (!in) {
     REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
@@ -68,6 +71,7 @@ void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
     }
   }
   if (hash == kBaseXexFnv1a) {
+    g_loading_verified = in.eof() && !in.bad();
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
@@ -702,6 +706,14 @@ void DumpEditComposite(const std::string& why) {
 }
 
 }  // namespace
+
+REXCVAR_DECLARE(bool, fast_io_worker);
+
+void RRXX_LoadingWait(PPCRegister& r3) {
+  // Only inspect the worker's active request, never walk the pending queue here.
+  const bool enabled = REXCVAR_GET(fast_io_worker) && g_loading_verified;
+  r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(0x8270C980) != 0);
+}
 
 void RRXX_LogLockerTick(PPCRegister& r3) {
   if (!REXCVAR_GET(log_lambda_parts) || !IsLikelyGuestPointer(r3.u32)) {

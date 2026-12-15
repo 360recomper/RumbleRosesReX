@@ -692,3 +692,8 @@ registers = ["r3", "r4"]
 address = 0x822A9B4C  # mr r11,r3
 name = "RRXX_EventStart"
 registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820654F0  # Worker sleep before the next file request step
+name = "RRXX_LoadingWait"
+registers = ["r3"]
