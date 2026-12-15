@@ -9,13 +9,53 @@ static class Tu2Test
         Console.WriteLine("PASS " + name);
     }
 
+    static void LoadingSettings()
+    {
+        var tab = new RRXXLauncher.Tabs.SettingsTab();
+        using var view = tab.View;
+        static IEnumerable<Control> Descendants(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                yield return child;
+                foreach (Control nested in Descendants(child)) yield return nested;
+            }
+        }
+        CheckBox Toggle(string label) => Descendants(view).OfType<CheckBox>().Single(c => c.Text == label);
+        tab.OnShown();
+        var io = Toggle("Faster file loading");
+        var locker = Toggle("Faster character and costume loading");
+        var bpe = Toggle("Native asset decompression");
+        Check(!io.Checked && !locker.Checked && !bpe.Checked, "loading defaults off");
+        File.WriteAllText(Paths.Toml, "gpu_backend = \"vulkan\"\nfast_io_worker = true\n");
+        locker.Checked = true;
+        var saved = new Toml();
+        Check(saved.GetBool("fast_io_worker", false), "kept F4 file loading");
+        Check(saved.GetBool("fast_locker_load", false), "saved locker preference");
+        Check(!saved.GetBool("fast_bpe", false), "native decode remains off");
+        Check(saved.Get("gpu_backend") == "vulkan", "preserved backend");
+        tab.OnShown();
+        Check(io.Checked && locker.Checked, "reloaded F4 and launcher changes");
+        bpe.Checked = true;
+        io.Checked = false;
+        saved = new Toml();
+        Check(!saved.GetBool("fast_io_worker", true) && saved.GetBool("fast_bpe", false)
+            && saved.GetBool("fast_locker_load", false), "independent reset");
+        using var locked = File.Open(Paths.Toml, FileMode.Open, FileAccess.Read, FileShare.Read);
+        bpe.Checked = false;
+        Check(bpe.Checked, "restored setting when write failed");
+    }
+
+    [STAThread]
     static void Main(string[] args)
     {
-        if (args.Length != 3) throw new ArgumentException("Expected USA default.xex, Japan default.xex and mixed TU2 ZIP.");
+        bool loading = args.Length == 1 && args[0] == "loading";
+        if (!loading && args.Length != 3) throw new ArgumentException("Expected USA default.xex, Japan default.xex and mixed TU2 ZIP.");
         if (Directory.Exists(Paths.Game)) throw new IOException("Use a fresh test build directory.");
         Directory.CreateDirectory(Paths.Assets);
         try
         {
+            if (loading) { LoadingSettings(); return; }
             File.WriteAllText(Paths.GameExe, "RRXX_GRAPHICS_V1 native: renderer on (");
             File.Copy(Paths.GameExe, Paths.Tu2Exe);
             var mixed = Directory.CreateDirectory(Path.Combine(Paths.Game, "mixed")).FullName;
