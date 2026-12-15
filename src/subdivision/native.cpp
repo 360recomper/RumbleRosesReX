@@ -14,6 +14,7 @@
 #include "src/gpu/shaders/hlsl/wire_ps.hlsl.dxil.h"
 #include "ufc_geometry.h"
 #include "ufc_resources.h"
+#include <algorithm>
 #include <bit>
 #include <cstring>
 #include <mutex>
@@ -136,14 +137,23 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   auto vs = shaderHash(s.vertex_shader), ps = shaderHash(s.pixel_shader);
   if ((vs != shadowVS && vs != matchVS && vs != previewVS) ||
       !s.vertex_declaration || s.vertex_declaration->hash != weightedLayout ||
-      count > 16000 || (vs == shadowVS && !options.active()))
+      count < 3 || count > 16000 || (vs == shadowVS && !options.active()))
     return result;
 
   auto dev = bd::mem::at<const D3DDevice>(device);
-  if (!dev)
+  if (!dev || StreamOffset(*dev, 0))
     return result;
   auto ib = bd::mem::try_at<const D3DIndexBuffer>(uint32_t(dev->indexBuffer));
-  if (!ib || !supportedIndices(ib->resource.Common))
+  auto vb = bd::mem::try_at<const D3DVertexBuffer>(StreamVertexBuffer(*dev, 0));
+  if (!ib || !vb || !supportedIndices(ib->resource.Common) ||
+      uint32_t(ib->FetchHi) != count * 2)
+    return result;
+  const auto bytes = uint32_t(vb->FetchHi) & 0x03fffffcu;
+  if (bytes % sizeof(Vertex))
+    return result;
+  auto surface = resolveSurface(dev->indexBuffer, StreamVertexBuffer(*dev, 0),
+                                uint32_t(bytes / sizeof(Vertex)));
+  if (surface.role == Layer::Unknown)
     return result;
 
   thread_local std::vector<uint8_t> stream;
@@ -151,8 +161,8 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   thread_local std::vector<uint16_t> strip;
   uint32_t stride = 0;
   if (!SvrReadWholeStream0(device, 512 * sizeof(Vertex), stream, stride) ||
-      stride != sizeof(Vertex) ||
-      !SvrReadDeviceIndices(device, start, count, raw))
+      stride != sizeof(Vertex) || stream.size() != bytes ||
+      !SvrReadDeviceIndices(device, start, count, raw) || raw.size() != count)
     return result;
   // RR binds 8in16, while the generic read helper returns raw big-endian words
   // here.
@@ -162,10 +172,9 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
   Fingerprint key{XXH3_64bits(stream.data(), stream.size()),
                   XXH3_64bits(strip.data(), count * 2),
                   uint32_t(stream.size() / sizeof(Vertex)), count};
-  auto match = classify({vs, ps, primitive, base, 2, stride, true, key});
-  if (match.layer == Layer::Unknown)
+  result.layer = classify({vs, ps, primitive, base, 2, stride, true, key}, surface);
+  if (result.layer == Layer::Unknown)
     return result;
-  result.layer = match.layer;
   struct Upload {
     ConstantAllocation vb, ib;
   };
@@ -182,7 +191,7 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
       return result;
   }
   result.original = uint32_t(mesh.faces.size());
-  if (!options.selected(match.layer))
+  if (!options.selected(result.layer))
     return result;
 
   Palette palette;
