@@ -10,6 +10,7 @@
 #include <rex/system/thread_state.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <atomic>
@@ -713,6 +714,76 @@ void RRXX_LoadingWait(PPCRegister& r3) {
   // Only inspect the worker's active request, never walk the pending queue here.
   const bool enabled = REXCVAR_GET(fast_io_worker) && g_loading_verified;
   r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(0x8270C980) != 0);
+}
+
+REXCVAR_DECLARE(bool, fast_locker_load);
+
+namespace {
+
+bool FastLoader(uint32_t object, uint32_t last_offset) {
+  return REXCVAR_GET(fast_locker_load) && g_loading_verified &&
+         IsLikelyGuestPointer(object) && object <= UINT32_MAX - last_offset - 3;
+}
+
+template <class Ready>
+void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uint8_t*),
+                   uint32_t offset, unsigned limit, Ready ready, bool coordinator = false) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, offset)) {
+    tick(ctx, base);
+    return;
+  }
+  const auto lr = ctx.lr;
+  rrxx::loading::drain(limit, [&] {
+    const uint32_t before = REX_LOAD_U32(object.u32 + offset);
+    ctx.r3 = object;
+    ctx.lr = lr;
+    tick(ctx, base);
+    // The coordinator returns void. The part and teardown routines signal completion in r3.
+    if (!coordinator && ctx.r3.s32 != 0) return false;
+    return ready(before, REX_LOAD_U32(object.u32 + offset));
+  });
+}
+
+}  // namespace
+
+extern "C" REX_FUNC(sub_82279460) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, 0x33450)) {
+    __imp__sub_82279460(ctx, base);
+    return;
+  }
+  const auto r4 = ctx.r4, r5 = ctx.r5, r6 = ctx.r6, r7 = ctx.r7;
+  const auto lr = ctx.lr;
+  auto progress = [&] {
+    return std::array<uint32_t, 3>{REX_LOAD_U32(object.u32 + 0x33440),
+                                   REX_LOAD_U32(object.u32 + 0x33444),
+                                   REX_LOAD_U32(object.u32 + 0x33448)};
+  };
+  rrxx::loading::drain(64, [&] {
+    const auto before = progress();
+    ctx.r3 = object;
+    ctx.r4 = r4;
+    ctx.r5 = r5;
+    ctx.r6 = r6;
+    ctx.r7 = r7;
+    ctx.lr = lr;
+    __imp__sub_82279460(ctx, base);
+    return ctx.r3.s32 == 0 && before != progress();
+  });
+}
+
+extern "C" REX_FUNC(sub_8220AB48) {
+  AdvanceLoader(ctx, base, __imp__sub_8220AB48, 1096, 24, rrxx::loading::partReady);
+}
+
+extern "C" REX_FUNC(sub_82209730) {
+  AdvanceLoader(ctx, base, __imp__sub_82209730, 1100, 4,
+                [](uint32_t from, uint32_t to) { return from == 23 && to == 28; });
+}
+
+extern "C" REX_FUNC(sub_82180920) {
+  AdvanceLoader(ctx, base, __imp__sub_82180920, 8, 12, rrxx::loading::coordinatorReady, true);
 }
 
 void RRXX_LogLockerTick(PPCRegister& r3) {
