@@ -60,15 +60,19 @@ if(RRXX_NATIVE_HOOKS)
     set(RRXX_HLSL_DIR "${RRXX_NATIVE_ROOT}/src/reblue/gpu/shaders/hlsl")
     set(RRXX_HOST_SHADER_HEADERS "")
     function(rrxx_host_shader STEM PROFILE)
+        set(shader_file "${RRXX_HLSL_DIR}/${STEM}.hlsl")
+        if(ARGC GREATER 2)
+            set(shader_file "${ARGV2}")
+        endif()
         file(GLOB hlsl_includes "${RRXX_HLSL_DIR}/*.hlsli" "${RRXX_THIRD_PARTY}/fidelityfx/gpu/*.h"
             "${RRXX_THIRD_PARTY}/fidelityfx/gpu/fsr1/*.h")
         set(out "${RRXX_NATIVE_GEN}/src/gpu/shaders/hlsl/${STEM}.hlsl.dxil.h")
         add_custom_command(
             OUTPUT "${out}"
             COMMAND "${RRXX_DXC}" -T ${PROFILE} -HV 2021 -all-resources-bound -Wno-ignored-attributes
-                    -I "${RRXX_THIRD_PARTY}/.." -Fh "${out}" "${RRXX_HLSL_DIR}/${STEM}.hlsl"
+                    -I "${RRXX_THIRD_PARTY}/.." -Fh "${out}" "${shader_file}" ${ARGV3}
                     -Vn g_${STEM}_dxil
-            DEPENDS "${RRXX_HLSL_DIR}/${STEM}.hlsl" ${hlsl_includes}
+            DEPENDS "${shader_file}" ${hlsl_includes}
             COMMENT "Compiling ${STEM}.hlsl (${PROFILE}, dxil)"
             VERBATIM)
         set(RRXX_HOST_SHADER_HEADERS ${RRXX_HOST_SHADER_HEADERS} "${out}" PARENT_SCOPE)
@@ -80,6 +84,11 @@ if(RRXX_NATIVE_HOOKS)
             imgui_ps resolve_msaa_color_2x resolve_msaa_color_4x resolve_msaa_color_8x
             resolve_msaa_depth_2x resolve_msaa_depth_4x resolve_msaa_depth_8x)
         rrxx_host_shader(${shader} ps_6_0)
+    endforeach()
+    set(wire_shader "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/wire_ps.hlsl")
+    rrxx_host_shader(wire_ps ps_6_0 "${wire_shader}")
+    foreach(n IN ITEMS 2 3 4)
+        rrxx_host_shader(split${n}_ps ps_6_0 "${wire_shader}" -DDIVISIONS=${n})
     endforeach()
     add_custom_target(rrxx_host_shaders DEPENDS ${RRXX_HOST_SHADER_HEADERS})
 
@@ -103,6 +112,43 @@ if(RRXX_NATIVE_HOOKS)
         "${RRXX_NATIVE_ROOT}/src/reblue/*.cpp" "${RRXX_NATIVE_ROOT}/src/reblue/*.h"
         "${RRXX_NATIVE_ROOT}/src/native/*.cpp" "${RRXX_NATIVE_ROOT}/src/native/*.h")
     list(APPEND RRXX_NATIVE_SOURCES "${RRXX_NATIVE_ROOT}/src/gpu_preference.cpp")
+
+    # Keep the shared renderer checkout pristine. Stop on upstream hook drift.
+    set(draw "${RRXX_NATIVE_ROOT}/src/reblue/gpu/hooks/draw.cpp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${draw}")
+    file(READ "${draw}" source)
+    function(rrxx_draw_hook anchor replacement)
+        string(FIND "${source}" "${anchor}" first)
+        string(FIND "${source}" "${anchor}" last REVERSE)
+        if(first EQUAL -1 OR NOT first EQUAL last)
+            message(FATAL_ERROR "Expected one match for ${anchor} in ${draw}")
+        endif()
+        string(REPLACE "${anchor}" "${replacement}" updated "${source}")
+        set(source "${updated}" PARENT_SCOPE)
+    endfunction()
+    rrxx_draw_hook("struct DrawArgs {" [=[struct DrawArgs {
+  rrxx::subdivision::Geometry geometry{};]=])
+    rrxx_draw_hook("  DispatchDraw(device_guest, primitiveType, \"DrawIndexedVertices\", args);"
+    [=[  args.geometry = rrxx::subdivision::trySubdivide(device_guest, primitiveType,
+                                                     baseVertexIndex, startIndex, indexCount);
+  if (args.geometry.indices) {
+    primitiveType = kPrimTriangleList;
+    args.vertexOrIndexCount = args.geometry.indices;
+  }
+  DispatchDraw(device_guest, primitiveType, "DrawIndexedVertices", args);]=])
+    rrxx_draw_hook("  if (primitive_type == 13) {" [=[  auto issue = [&] {
+  if (primitive_type == 13) {]=])
+    rrxx_draw_hook("  drawn = true;" [=[  };
+  const int mode = rrxx::subdivision::wireMode(args.geometry, primitive_type, args.vertexOrIndexCount);
+  auto *wire = mode ? rrxx::subdivision::wirePipeline(args.geometry.indices != 0, mode == 2) : nullptr;
+  rrxx::subdivision::submit(mode, s.current_pso, wire,
+      [&](auto *pso) { cmd_list->setPipeline(pso); }, issue);
+  drawn = true;]=])
+    set(patched "${RRXX_NATIVE_GEN}/rrxx_draw.cpp")
+    file(GENERATE OUTPUT "${patched}" CONTENT "#include \"${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/native.h\"\n${source}")
+    list(REMOVE_ITEM RRXX_NATIVE_SOURCES "${draw}")
+    list(APPEND RRXX_NATIVE_SOURCES "${patched}" "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/native.cpp"
+         "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/surface.cpp")
 endif()
 
 function(rrxx_add_native_renderer target)
@@ -128,7 +174,7 @@ function(rrxx_add_native_renderer target)
         "${RRXX_XENOS_DIR}/XenosRecomp")
     target_link_libraries(${target} PRIVATE plume rrxx_native_thirdparty)
     add_dependencies(${target} rrxx_host_shaders rrxx_prelink)
-    target_sources(${target} PRIVATE ${RRXX_NATIVE_SOURCES} ${RRXX_HOST_SHADER_HEADERS})
+    target_sources(${target} PRIVATE ${RRXX_NATIVE_SOURCES} ${RRXX_HOST_SHADER_HEADERS} src/subdivision/mesh.cpp)
     # SVR_NATIVE_RENDERER selects SvR's observe-the-game's-D3D design in the re:Blue sources;
     # RRXX_NATIVE_RENDERER picks RR's device / resource layouts inside it (gpu/d3d.h).
     target_compile_definitions(${target} PRIVATE REBLUE_D3D12=1 SVR_NATIVE_RENDERER=1 RRXX_NATIVE_HOOKS=1)

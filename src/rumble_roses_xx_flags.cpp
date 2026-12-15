@@ -1,5 +1,16 @@
 #include <rex/cvar.h>
 
+#if defined(RRXX_NATIVE_HOOKS)
+REXCVAR_DEFINE_BOOL(rrxx_subdivision, false, "Native", "Toggle wrestler subdivision");
+REXCVAR_DEFINE_BOOL(rrxx_body_subdivision, true, "Native", "Include supported wrestler body meshes");
+REXCVAR_DEFINE_BOOL(rrxx_clothing_subdivision, true, "Native", "Include supported wrestler clothing");
+REXCVAR_DEFINE_INT32(rrxx_subdivision_level, 2, "Native", "Edge divisions for both layers")
+    .range(2, 4);
+REXCVAR_DEFINE_INT32(rrxx_wireframe, 0, "Native", "0 off, 1 wireframe only, 2 overlay").range(0, 2);
+REXCVAR_DEFINE_INT32(rrxx_wireframe_scope, 0, "Native", "0 wrestlers, 1 entire scene").range(0, 1);
+REXCVAR_DEFINE_INT32(rrxx_stats, 0, "Native", "0 off, 1 FPS, 2 FPS and triangle counts").range(0, 2);
+#endif
+
 REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d3d12 (experimental)")
     .allowed({"d3d12", "vulkan"})
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);

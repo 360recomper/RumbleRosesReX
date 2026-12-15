@@ -32,6 +32,7 @@
 #include "gpu/device.h"
 #include "gpu/imgui_overlay_drawer.h"
 #include "native/ufc_native.h"
+#include "subdivision/hud.h"
 void SvrInstallCrashTrace(const char* trace_dir);  // native/src/native/crash_trace.cpp
 bool SvrCpuName(char* name, uint32_t size, uint32_t& logical);  // native/src/native/display_size.cpp
 #endif
@@ -253,6 +254,15 @@ class RumbleRosesXxApp : public rex::ReXApp {
   // F4 settings overlay) at those seconds; scripted pads (input_script) can't reach the overlay.
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
     (void)drawer;
+#if defined(RRXX_NATIVE_HOOKS)
+    if (g_rrxx_native) {
+      subdivision_hud_ = std::make_unique<rrxx::subdivision::Hud>(drawer);
+      rex::ui::RegisterBind("bind_subdivision", "F5", "Toggle wrestler subdivision", [] {
+        const bool next = !REXCVAR_QUERY(bool, rrxx_subdivision);
+        rex::cvar::SetFlagByName("rrxx_subdivision", next ? "true" : "false");
+      });
+    }
+#endif
     const std::string spec = REXCVAR_GET(rrxx_selftest_keys);
     if (spec.empty())
       return;
@@ -284,6 +294,10 @@ class RumbleRosesXxApp : public rex::ReXApp {
   void OnShutdown() override {
     *selftest_keys_alive_ = false;
 #if defined(RRXX_NATIVE_HOOKS)
+    if (subdivision_hud_) {
+      rex::ui::UnregisterBind("bind_subdivision");
+      subdivision_hud_.reset();
+    }
     overlay_drawer_ = nullptr;
 #endif
   }
@@ -315,6 +329,19 @@ class RumbleRosesXxApp : public rex::ReXApp {
   std::shared_ptr<std::atomic<bool>> selftest_keys_alive_ = std::make_shared<std::atomic<bool>>(true);
 #if defined(RRXX_NATIVE_HOOKS)
   bd::gpu::ImGuiOverlayDrawer* overlay_drawer_ = nullptr;  // owned by ReXApp's immediate drawer
+  std::unique_ptr<rrxx::subdivision::Hud> subdivision_hud_;
+
+  void OnKeyDown(rex::ui::KeyEvent& e) override {
+    if (subdivision_hud_ &&
+        !rrxx::subdivision::acceptsToggle(g_rrxx_native, e.prev_state(), window() && window()->HasFocus())) {
+      const auto key = rex::ui::ParseVirtualKey(rex::cvar::GetFlagByName("bind_subdivision"));
+      if (key != rex::ui::VirtualKey::kNone && e.virtual_key() == key) {
+        e.set_handled(true);
+        return;
+      }
+    }
+    rex::ui::ProcessKeyEvent(e);
+  }
   std::atomic<bool> overlay_capture_pending_{false};
 #endif
 };

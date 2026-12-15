@@ -7,6 +7,9 @@ Edit `build\env.bat` so it points at them.
 
 ## 1. SDK (ReXGlue v0.10.0 + our patch)
 
+Rebuild and package `rexruntime.dll` with the SDK patch to include the native
+subdivision and wireframe controls in F4.
+
 ```bat
 git clone https://github.com/rexglue/rexglue-sdk.git
 cd rexglue-sdk
@@ -48,6 +51,27 @@ powershell -File build\package.ps1 -GameBuild ..\game-build
 ```
 
 This creates `dist\RRXX-Recomp-<date>.zip`, the same layout as the GitHub release.
+
+## Native subdivision tests
+
+Run from the source root with Clang and the Windows SDK on PATH. The tests use
+synthetic geometry and require no game files.
+
+```bat
+if not exist out mkdir out
+clang++ -std=c++23 -O2 -Isrc tests/subdivision/test.cpp src/subdivision/mesh.cpp -o out/subdivision-test.exe
+out\subdivision-test.exe
+```
+
+For a native D3D12 smoke test, put Reiko and Dixie in their Superstar
+outfits at Skyscraper. In F4 select both layers, 2× edge divisions, the
+wrestler wireframe overlay and Full statistics. Toggle F5 during play.
+Check each wrestler for green interior edges. Each selected layer should
+show four times the original triangles on supported pieces. Turn off one
+layer at a time and swap the wrestlers. Check that the ring, hair and
+rigid accessories keep their original geometry. Repeat with Normal outfits
+and a four-wrestler tag match. The HUD combines wrestlers, so use the
+overlay to check each one.
 
 ## Files this fork changes relative to upstream
 

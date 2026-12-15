@@ -13,6 +13,23 @@ It runs the original game code natively. It is not an emulator.
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
 - Bloom setting (off / reduced / original) and an option to turn off the background blur
+- **F5** toggles wrestler subdivision (off by default). Rebind it under
+  **Input → Keybinds → System**. In **F4**, choose Body, Clothing or both.
+  Both start selected. Toggling subdivision preserves your choices.
+  **Edge divisions** applies to both layers. At 2× (recommended), 3× or 4×,
+  each triangle becomes 4, 9 or 16 triangles. Higher levels can slow gameplay.
+- **F4 → Wireframe** shows edges alone or over textures. Choose Wrestlers or
+  Entire scene. White marks original edges and green marks new interior edges.
+  **Turn wireframe off before taking photos.** The game saves the scene lines.
+- **F4 → Statistics** defaults to Off. FPS shows the game frame rate in the
+  lower-right corner. Full adds original and drawn triangle counts for each
+  layer, excluding shadows. “No matching mesh” means no supported geometry for
+  that layer in this frame.
+- Experimental, native D3D12 only. Subdivision identifies body and clothing
+  from each wrestler's model materials, regardless of player slot. Unknown
+  materials, rigid accessories and unsupported geometry keep their original
+  triangles. Custom outfits need compatible material names, wrestler bones
+  and skinning.
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
