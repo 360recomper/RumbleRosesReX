@@ -147,7 +147,8 @@ if(RRXX_NATIVE_HOOKS)
     set(patched "${RRXX_NATIVE_GEN}/rrxx_draw.cpp")
     file(GENERATE OUTPUT "${patched}" CONTENT "#include \"${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/native.h\"\n${source}")
     list(REMOVE_ITEM RRXX_NATIVE_SOURCES "${draw}")
-    list(APPEND RRXX_NATIVE_SOURCES "${patched}" "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/native.cpp")
+    list(APPEND RRXX_NATIVE_SOURCES "${patched}" "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/native.cpp"
+         "${CMAKE_CURRENT_SOURCE_DIR}/src/subdivision/surface.cpp")
 endif()
 
 function(rrxx_add_native_renderer target)

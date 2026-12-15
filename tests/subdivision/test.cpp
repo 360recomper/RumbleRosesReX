@@ -1,6 +1,7 @@
 #include "subdivision/live.h"
 #include "subdivision/mesh.h"
 #include "subdivision/selection.h"
+#include "surfaces.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -383,6 +384,7 @@ static void admission_and_fallback() {
 }
 
 int main() {
+  surface_selection();
   admission_and_fallback();
   layer_selection();
   live_comparison();

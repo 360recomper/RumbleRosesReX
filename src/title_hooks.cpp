@@ -1,6 +1,10 @@
 // RumbleRosesReX - title-specific runtime hooks
 
 #include "generated/default/rumble_roses_xx_init.h"
+#if defined(RRXX_NATIVE_HOOKS)
+#include "subdivision/surface.h"
+#include "ufc_native.h"
+#endif
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -53,6 +57,20 @@ bool XexMatches() {
 }
 
 }  // namespace
+
+void RRXX_ForgetSurface(PPCRegister& ib) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::forgetSurface(ib.u32);
+#endif
+}
+
+void RRXX_RegisterSurface(PPCRegister& object, PPCRegister& model, PPCRegister& section) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::registerSurface(object.u32, model.u32, section.u32);
+#endif
+}
 
 void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
   std::ifstream in(xex_host, std::ios::binary);

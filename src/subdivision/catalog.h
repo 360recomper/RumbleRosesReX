@@ -1,12 +1,7 @@
 #pragma once
-#include "live.h"
+#include "surface.h"
 
 namespace rrxx::subdivision {
-struct Fingerprint {
-  uint64_t vertices, indices;
-  uint32_t vertexCount, indexCount;
-  bool operator==(const Fingerprint &) const = default;
-};
 
 // XXH3 of the complete host stream and the little-endian strip including
 // restarts.
