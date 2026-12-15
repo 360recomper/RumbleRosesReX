@@ -18,7 +18,7 @@ It runs the original game code natively. It is not an emulator.
 - Working DLC costumes (they appear under Others > Locker Room)
 - **Mods folder:** drop in replacement files without touching your game files
 - **Custom costume slots:** add community costumes as *new* costumes instead of replacing official ones
-- Optional cheats: unlock everything, infinite money (off by default)
+- Optional cheats for unlocks, money and each team (off by default)
 
 ## Install
 
@@ -44,10 +44,41 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
 | Background blur | Off makes the arena sharp; on matches the original |
 | Anisotropic filtering | Texture sharpness at angles |
-| Unlock all | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
+| Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
+| Infinite time | Removes the match time limit. Elapsed time keeps running. |
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
+
+### Cheats
+
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
+
+**Unlock everything**, **Infinite money**, **Infinite time** and **Keep Super Star unlocked** work independently of this switch. Turning Infinite time off after the original time limit can end the match immediately.
+
+Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+
+**Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+
+| Team cheat | What it does |
+|---|---|
+| Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
+| Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
+| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape unless your opponent enables Prevent submission escape. |
+| Humiliation gain | **Off** keeps normal gain. **x2** and **x4** multiply only the amount added to the opponent’s H-gauge. **Max** fills it on the first move that raises it. |
+| Prevent humiliation | Keeps your H-gauge empty, even against Max. With both teams protected, neither can win a Pure Humiliation Match. |
+| Prevent KO | Prevents a knockout without restoring health. If both teams use it, neither can win by KO. |
+| Prevent pinfall | Lets the referee count one and two, then kicks out if the pin would win. You can still escape earlier. |
+| Prevent submission | Escapes when the timer runs out. Infinite submission endurance keeps it from reaching that point. |
+| Instant pin escape | Kicks out at the first opportunity, before Prevent pinfall takes effect. |
+| Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
+| Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
+| Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent grapple escape | Stops standing grapples from timing out. Use a follow-up move as usual. Prevent reversals is separate. |
+| Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
+| Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
+
+The old `infinite_special` setting is retired. Select **Infinite finishing moves** for each team you want to use it.
 
 ## Mods
 

@@ -9,6 +9,7 @@
 #include <rex/system/thread_state.h>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <atomic>
@@ -37,6 +38,7 @@ constexpr uint32_t kMinimumGuestPointer = 0x10000;
 
 // Upper bound leaves room for the small field offsets the hooks add (no wrap past 4 GiB).
 constexpr uint32_t kMaximumGuestPointer = 0xFFFF0000;
+constexpr uint32_t kWrestlers = 0x82720D8C;
 
 bool IsLikelyGuestPointer(uint32_t address) {
   return address >= kMinimumGuestPointer && address < kMaximumGuestPointer;
@@ -46,32 +48,35 @@ bool IsLikelyGuestPointer(uint32_t address) {
 // fixed to the base XEX. A different default.xex (title update) keeps the game running but turns
 // off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
 constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
-std::atomic_bool g_xex_matches{true};
+enum class XexStatus { Unknown, Base, Mismatch };
+std::atomic<XexStatus> g_xex_status{XexStatus::Unknown};
 
-bool XexMatches() {
-  return g_xex_matches.load(std::memory_order_relaxed);
+bool XexMatches(bool allow_unknown = true) {
+  const auto status = g_xex_status.load(std::memory_order_relaxed);
+  return status == XexStatus::Base || (allow_unknown && status == XexStatus::Unknown);
 }
 
 }  // namespace
 
 void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
-  std::ifstream in(xex_host, std::ios::binary);
-  if (!in) {
-    REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
+  // Use the loader's mounted image, including a possible mods/default.xex overlay.
+  auto* entry = rex::system::kernel_state()->file_system()->ResolvePath("game:\\default.xex");
+  auto image = entry && entry->can_map() ? entry->OpenMapped(rex::memory::MappedMemory::Mode::kRead) : nullptr;
+  if (!image) {
+    g_xex_status = XexStatus::Unknown;
+    REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", xex_host.string());
     return;
   }
   uint64_t hash = 0xCBF29CE484222325ull;
-  char buffer[1 << 16];
-  while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0) {
-    for (std::streamsize i = 0; i < in.gcount(); ++i) {
-      hash = (hash ^ uint8_t(buffer[i])) * 0x100000001B3ull;
-    }
+  for (size_t i = 0; i < image->size(); ++i) {
+    hash = (hash ^ image->data()[i]) * 0x100000001B3ull;
   }
   if (hash == kBaseXexFnv1a) {
+    g_xex_status = XexStatus::Base;
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
-  g_xex_matches = false;
+  g_xex_status = XexStatus::Mismatch;
   REXLOG_ERROR("XEX check: default.xex hash {:016X} is not the base XEX ({:016X}, title update?): "
                "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
 }
@@ -1968,7 +1973,13 @@ void RRXX_PinRefLog(PPCRegister& r6, PPCRegister& r29, PPCRegister& r31) {
               g_kickout_latched);
 }
 
-void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r31) {
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned);
+
+void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r11, PPCRegister& r31) {
+  if (RRXX_PreventPinEscape(r11, r7)) {
+    r6.u64 = 0;
+    return;
+  }
   const int32_t window = REXCVAR_GET(pin_kickout_latch_ms);
   if (window <= 0) {
     return;
@@ -2019,7 +2030,6 @@ void RRXX_MatchCamMinDist(PPCRegister& r31) {
   if (!REXCVAR_GET(log_moves)) {
     return;
   }
-  constexpr uint32_t kWrestlers = 0x82720D8C;
   static std::mutex mutex;
   static std::string last;
   std::string scales;
@@ -2414,9 +2424,38 @@ REXCVAR_DECLARE(double, selftest_down_near);
 REXCVAR_DECLARE(int32_t, selftest_down_act);
 REXCVAR_DECLARE(int32_t, selftest_corner);
 REXCVAR_DECLARE(double, selftest_run_gap);
-// infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
-// partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
-REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, infinite_time);
+REXCVAR_DECLARE(bool, team_cheats_enabled);
+REXCVAR_DECLARE(bool, p1_prevent_ko);
+REXCVAR_DECLARE(bool, p2_prevent_ko);
+REXCVAR_DECLARE(bool, p1_auto_reversal);
+REXCVAR_DECLARE(bool, p2_auto_reversal);
+REXCVAR_DECLARE(bool, p1_prevent_reversals);
+REXCVAR_DECLARE(bool, p2_prevent_reversals);
+REXCVAR_DECLARE(bool, p1_prevent_grapple_escape);
+REXCVAR_DECLARE(bool, p2_prevent_grapple_escape);
+REXCVAR_DECLARE(bool, p1_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p2_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p1_prevent_submission_escape);
+REXCVAR_DECLARE(bool, p2_prevent_submission_escape);
+REXCVAR_DECLARE(bool, p1_prevent_pinfall);
+REXCVAR_DECLARE(bool, p2_prevent_pinfall);
+REXCVAR_DECLARE(bool, p1_prevent_submission);
+REXCVAR_DECLARE(bool, p2_prevent_submission);
+REXCVAR_DECLARE(bool, p1_instant_pin_escape);
+REXCVAR_DECLARE(bool, p2_instant_pin_escape);
+REXCVAR_DECLARE(bool, p1_prevent_humiliation);
+REXCVAR_DECLARE(bool, p2_prevent_humiliation);
+REXCVAR_DECLARE(int32_t, p1_humiliation_gain);
+REXCVAR_DECLARE(int32_t, p2_humiliation_gain);
+REXCVAR_DECLARE(bool, p1_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p2_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p1_instant_submission_escape);
+REXCVAR_DECLARE(bool, p2_instant_submission_escape);
+REXCVAR_DECLARE(bool, p1_infinite_health);
+REXCVAR_DECLARE(bool, p2_infinite_health);
+REXCVAR_DECLARE(bool, p1_infinite_finishing_moves);
+REXCVAR_DECLARE(bool, p2_infinite_finishing_moves);
 // R7-BETH-GS-HOLD-f: per-frame pair log. char+84+4i = model matrix of joint i of the 33-name list at 0x82495138
 // (root, koshi, mune, ..), +48 = world translation. "PAIRN" names the joints once; "PAIR" = one line per wrestler.
 REXCVAR_DECLARE(int32_t, log_pair_act);
@@ -2471,24 +2510,240 @@ void LogPair(uint32_t att) {
   LogPairChar("att", att, frame_no);
   LogPairChar("foe", foe, frame_no);
 }
+
+// The match table includes both active wrestlers and tag partners. +680 is the
+// team used by the damage routine (sub_821AD3D8), independent of pad ownership.
+int WrestlerTeam(uint32_t wrestler) {
+  if (!IsLikelyGuestPointer(wrestler)) {
+    return -1;
+  }
+  const uint32_t team = GuestU32(wrestler + 680);
+  return team < 2 ? static_cast<int>(team) : -1;
+}
+
+int CheatSide(uint32_t wrestler) {
+  if (!REXCVAR_GET(team_cheats_enabled)) {
+    return -1;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    if (GuestU32(kWrestlers + 4 * i) == wrestler) {
+      return WrestlerTeam(wrestler);
+    }
+  }
+  return -1;
+}
+
+uint32_t WrestlerHealth(uint32_t wrestler) {
+  const uint32_t component = FindComponent(wrestler + 464, 0x434850);  // CHP
+  const uint32_t hp = component ? GuestU32(component + 20) : 0;
+  return IsLikelyGuestPointer(hp) && GuestU32(hp + 116) == wrestler ? hp : 0;
+}
+
+void ApplyTeamCheats(uint32_t controller, uint32_t active) {
+  const bool health[] = {REXCVAR_GET(p1_infinite_health), REXCVAR_GET(p2_infinite_health)};
+  const bool moves[] = {REXCVAR_GET(p1_infinite_finishing_moves), REXCVAR_GET(p2_infinite_finishing_moves)};
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  if (!(health[0] || health[1] || moves[0] || moves[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  // The hook runs before sub_821C2E40 checks for an inactive controller.
+  if (!GuestU32(controller - 20) || CheatSide(active) < 0) {
+    return;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    const uint32_t wrestler = GuestU32(kWrestlers + 4 * i);
+    const int side = WrestlerTeam(wrestler);
+    if (side < 0 || !(health[side] || moves[side] || prevent[side])) {
+      continue;
+    }
+    const uint32_t hp = WrestlerHealth(wrestler);
+    if (!hp) {
+      continue;
+    }
+    if (health[side]) {
+      // sub_821AD0C8 initializes four body parts and overall HP from five BE shorts.
+      uint8_t* data = GuestBase() + hp;
+      std::memcpy(data + 28, data + 38, 10);
+    }
+    if (moves[side]) {
+      // +748 holds finishing charges and +760 is the displayed bar count.
+      StoreBE32(GuestBase() + wrestler + 748, 4);
+      StoreBE32(GuestBase() + wrestler + 760, 4);
+    }
+    if (prevent[side]) {
+      // H-gauge, vulnerability timer and pending trigger.
+      std::memset(GuestBase() + wrestler + 972, 0, 12);
+    }
+  }
+}
+
 }  // namespace
 
+void RRXX_InfiniteTime(PPCRegister& minutes) {
+  // Zero means no limit. Only override the loaded value so the original rule survives toggles.
+  if (REXCVAR_GET(infinite_time) && XexMatches(false)) {
+    minutes.u64 = 0;
+  }
+}
+
+void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, PPCRegister& f0, PPCRegister& f13) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  const int32_t gain[] = {REXCVAR_GET(p1_humiliation_gain), REXCVAR_GET(p2_humiliation_gain)};
+  if (!(prevent[0] || prevent[1] || gain[0] || gain[1]) || !XexMatches(false) || !IsLikelyGuestPointer(r31.u32)) {
+    return;
+  }
+  const int target = CheatSide(r31.u32 - 972);
+  if (target < 0) {
+    return;
+  }
+  if (prevent[target]) {
+    f0.f64 = 0.0;
+    return;
+  }
+  const int source = CheatSide(r29.u32);
+  if (source < 0 || source == target || f0.f64 <= f12.f64) {
+    return;
+  }
+  if (gain[source] == 3) {
+    f0.f64 = f13.f64;
+  } else if (gain[source] == 1 || gain[source] == 2) {
+    const double factor = gain[source] == 1 ? 2.0 : 4.0;
+    f0.f64 = std::min(f13.f64, f12.f64 + (f0.f64 - f12.f64) * factor);
+  }
+}
+
+bool RRXX_PreventKO(PPCRegister& r3) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_ko), REXCVAR_GET(p2_prevent_ko)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && prevent[side];
+}
+
+void RRXX_Reversal(PPCRegister& r3, PPCRegister& r30, PPCRegister& r29) {
+  const bool automatic[] = {REXCVAR_GET(p1_auto_reversal), REXCVAR_GET(p2_auto_reversal)};
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_reversals), REXCVAR_GET(p2_prevent_reversals)};
+  if (!(automatic[0] || automatic[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int defender = CheatSide(r30.u32);
+  const int attacker = CheatSide(r29.u32);
+  if (defender < 0 || attacker < 0 || defender == attacker) {
+    return;
+  }
+  // Keep the game's eligibility flag, bypass only the input timing and type.
+  if (automatic[defender] && (GuestU32(r30.u32 + 408) & 0x400)) {
+    r3.u64 = 1;
+  } else if (prevent[attacker]) {
+    r3.u64 = 0;
+  }
+}
+
+bool RRXX_PreventGrappleEscape(PPCRegister& attacker, PPCRegister& next) {
+  // Standing grapples loop in variant 250 before the script requests the matching break animation.
+  if (next.u32 != 10901 && next.u32 != 10911 && next.u32 != 10921) {
+    return false;
+  }
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_grapple_escape), REXCVAR_GET(p2_prevent_grapple_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(attacker.u32);
+  return side >= 0 && prevent[side] && GuestU32(attacker.u32 + 184) == next.u32 - 1 &&
+         GuestU32(attacker.u32 + 188) == 250 && CheatSide(GuestU32(attacker.u32 + 76)) == 1 - side;
+}
+
+// Both the referee's button check and the separate kick-out meter can end a pin.
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_pin_escape), REXCVAR_GET(p2_prevent_pin_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(pinner.u32);
+  return side >= 0 && prevent[side] && CheatSide(pinned.u32) == 1 - side;
+}
+
+void RRXX_PreventSubmissionEscape(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission_escape), REXCVAR_GET(p2_prevent_submission_escape)};
+  if (!r3.u32 || !(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int side = CheatSide(r28.u32);
+  if (side >= 0 && prevent[side] && CheatSide(GuestU32(r28.u32 + 76)) == 1 - side) {
+    r3.u64 = 0;  // Ignore the defender's press, leaving the timer and attacker release intact.
+  }
+}
+
+bool RRXX_PreventPinfall(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_prevent_pinfall), REXCVAR_GET(p2_prevent_pinfall)};
+  if (!(escape[0] || escape[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && escape[side];
+}
+
+bool RRXX_InstantPinEscape(PPCRegister& r7) {
+  const bool escape[] = {REXCVAR_GET(p1_instant_pin_escape), REXCVAR_GET(p2_instant_pin_escape)};
+  if (!(escape[0] || escape[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r7.u32);
+  return side >= 0 && escape[side];
+}
+
+void RRXX_PreventSubmission(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission), REXCVAR_GET(p2_prevent_submission)};
+  if (r3.u32 != 2 || !(prevent[0] || prevent[1]) || !XexMatches(false) || CheatSide(r28.u32) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(r28.u32 + 76));
+  if (side >= 0 && prevent[side]) {
+    r3.u64 = 1;  // Normal escape instead of a timeout.
+  }
+}
+
+void RRXX_SubmissionCheats(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_instant_submission_escape), REXCVAR_GET(p2_instant_submission_escape)};
+  const bool endure[] = {REXCVAR_GET(p1_infinite_submission_endurance), REXCVAR_GET(p2_infinite_submission_endurance)};
+  const uint32_t hold = r3.u32;
+  if (!(escape[0] || escape[1] || endure[0] || endure[1]) || !XexMatches(false) || !IsLikelyGuestPointer(hold)) {
+    return;
+  }
+  const uint32_t attacker = GuestU32(hold + 108);
+  if (CheatSide(attacker) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(attacker + 76));
+  if (side < 0) {
+    return;
+  }
+  // Leave the game's escape and release branches intact.
+  if (escape[side]) {
+    StoreBE32(GuestBase() + hold + 136, 0);
+  } else if (endure[side] && GuestF32(hold + 144) < 30.0f) {
+    StoreBE32(GuestBase() + hold + 144, std::bit_cast<uint32_t>(30.0f));
+  }
+}
+
 void RRXX_SelfTestAct(PPCRegister& r3) {
+  if (!IsLikelyGuestPointer(r3.u32)) {
+    return;
+  }
   const uint32_t att = GuestU32(r3.u32 + 20);
+  if (!IsLikelyGuestPointer(att)) {
+    return;
+  }
   LogPair(att);
-  if (att && REXCVAR_GET(log_moves)) {
+  if (REXCVAR_GET(log_moves)) {
     TopRopeTrackChar(att);
     TopRopeTrackChar(GuestU32(att + 1112));
   }
-  if (!att || !(GuestU32(att + 408) & 0x80000000u)) {
+  if (!(GuestU32(att + 408) & 0x80000000u)) {
     return;
   }
-  if (REXCVAR_GET(infinite_special) && IsLikelyGuestPointer(att)) {
-    if (int32_t(GuestU32(att + 748)) < 4) {
-      StoreBE32(GuestBase() + att + 748, 4);
-    }
-    StoreBE32(GuestBase() + att + 760, 4);
-  }
+  ApplyTeamCheats(r3.u32, att);
   const int32_t act = REXCVAR_GET(selftest_act);
   if (act <= 0) {
     return;

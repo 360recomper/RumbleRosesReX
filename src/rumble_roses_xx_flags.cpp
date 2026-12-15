@@ -34,18 +34,125 @@ REXCVAR_DEFINE_BOOL(blur, true, "GPU",
                     "Background blur (depth-of-field). false = everything sharp")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+REXCVAR_DEFINE_BOOL(team_cheats_enabled, true, "Game",
+                    "Apply Player 1 and Player 2 cheats without changing individual selections.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
 REXCVAR_DEFINE_BOOL(unlock_all, false, "Game",
                     "Unlock all characters (incl. alter egos and Lady X) and all\n"
                     "\"Others\" shop items. Unlocks are kept in the save once it saves")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(infinite_time, false, "Game",
+                    "Remove the match time limit while elapsed time keeps running")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 REXCVAR_DEFINE_BOOL(infinite_money, false, "Game",
                     "Keep RR money topped up at 9,999,999")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
-REXCVAR_DEFINE_BOOL(infinite_special, false, "Game",
-                    "Keep the finishing-move gauge full (Killer / Lethal always ready)\n"
-                    "for human players")
+REXCVAR_DEFINE_BOOL(p1_infinite_health, false, "Game",
+                    "Player 1 team: restore body parts and health")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_health, false, "Game",
+                    "Player 2 team: restore body parts and health")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p1_infinite_finishing_moves, false, "Game",
+                    "Player 1 team: keep four finishing moves available")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_finishing_moves, false, "Game",
+                    "Player 2 team: keep four finishing moves available")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_infinite_submission_endurance, false, "Game",
+                    "Player 1 team: keep the submission countdown from expiring.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_infinite_submission_endurance, false, "Game",
+                    "Player 2 team: keep the submission countdown from expiring.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p1_instant_submission_escape, false, "Game",
+                    "Player 1 team: escape submissions at the first hold check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_instant_submission_escape, false, "Game",
+                    "Player 2 team: escape submissions at the first hold check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_humiliation, false, "Game",
+                    "Player 1 team: keep the H-gauge empty.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_humiliation, false, "Game",
+                    "Player 2 team: keep the H-gauge empty.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(p1_humiliation_gain, 0, "Game",
+                    "Player 1 team: opponent H-gauge gain (0 = Off, 1 = x2, 2 = x4, 3 = Max).")
+    .range(0, 3)
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_INT32(p2_humiliation_gain, 0, "Game",
+                    "Player 2 team: opponent H-gauge gain (0 = Off, 1 = x2, 2 = x4, 3 = Max).")
+    .range(0, 3)
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_pinfall, false, "Game",
+                    "Player 1 team: kick out just before a pin would win.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_pinfall, false, "Game",
+                    "Player 2 team: kick out just before a pin would win.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_submission, false, "Game",
+                    "Player 1 team: escape a submission when the timer expires.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_submission, false, "Game",
+                    "Player 2 team: escape a submission when the timer expires.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_instant_pin_escape, false, "Game",
+                    "Player 1 team: kick out at the first eligible pin check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_instant_pin_escape, false, "Game",
+                    "Player 2 team: kick out at the first eligible pin check.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_ko, false, "Game",
+                    "Player 1 team: prevent defeat by knockout without restoring health.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_ko, false, "Game",
+                    "Player 2 team: prevent defeat by knockout without restoring health.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_auto_reversal, false, "Game",
+                    "Player 1 team: automatically reverse eligible attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_auto_reversal, false, "Game",
+                    "Player 2 team: automatically reverse eligible attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_reversals, false, "Game",
+                    "Player 1 team: stop opponents reversing your attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_reversals, false, "Game",
+                    "Player 2 team: stop opponents reversing your attacks.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_grapple_escape, false, "Game",
+                    "Player 1 team: keep opponents in a standing grapple until you follow up.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_grapple_escape, false, "Game",
+                    "Player 2 team: keep opponents in a standing grapple until you follow up.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_pin_escape, false, "Game",
+                    "Player 1 team: stop opponents kicking out of your pins.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_pin_escape, false, "Game",
+                    "Player 2 team: stop opponents kicking out of your pins.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(p1_prevent_submission_escape, false, "Game",
+                    "Player 1 team: stop opponents struggling out of your submissions.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(p2_prevent_submission_escape, false, "Game",
+                    "Player 2 team: stop opponents struggling out of your submissions.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 REXCVAR_DEFINE_BOOL(debug_event_menu, false, "Debug",

@@ -9,8 +9,7 @@ public class SettingsTab : ILauncherTab
     readonly ComboBox bloom = Combo("Off", "Reduced", "Original glow");
     readonly CheckBox blur = new DarkCheck { Text = "Background blur (on = like the original)", AutoSize = true };
     readonly ComboBox aniso = Combo("Off", "4x", "16x");
-    readonly CheckBox unlock = new DarkCheck { Text = "Unlock all (costumes, items, characters)", AutoSize = true };
-    readonly CheckBox money = new DarkCheck { Text = "Infinite money", AutoSize = true };
+    readonly List<Action<Toml>> loadCheats = new();
     readonly Label saved = Ui.Text("");
     // Native renderer (RR-NR-11): shown only when rumble_roses_xx.exe has it (NativeRenderer.Available).
     readonly FlowLayoutPanel nativeBox = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Bg };
@@ -87,12 +86,107 @@ public class SettingsTab : ILauncherTab
         });
         tip.SetToolTip(low, "Render scale 1 + FSR upscaling + 4x filtering. Much lighter on the GPU; bloom and blur are left as they are.");
         col.Controls.Add(low);
-        col.Controls.Add(Ui.Head("Cheats (off by default)"));
-        col.Controls.Add(unlock);
-        col.Controls.Add(money);
-        // Cheats apply on tick: ticking then pressing Play used to lose them (BUG-MONEY).
-        unlock.CheckedChanged += (_, _) => { if (!loading) Save(); };
-        money.CheckedChanged += (_, _) => { if (!loading) Save(); };
+
+        static FlowLayoutPanel Stack(FlowDirection direction = FlowDirection.TopDown) => new()
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = direction, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg,
+        };
+
+        void AddCheat(Control parent, string key, string label, bool defaultValue = false)
+        {
+            var check = new DarkCheck { Text = label, AutoSize = true };
+            loadCheats.Add(t => check.Checked = t.GetBool(key, defaultValue));
+            parent.Controls.Add(check);
+            check.CheckedChanged += (_, _) =>
+                SaveCheat(t => t.Set(key, check.Checked), () => check.Checked = !check.Checked);
+        }
+
+        var group = Stack();
+        group.Visible = false;
+        group.Margin = new Padding(Theme.S(14), 0, 0, 0);
+        col.Controls.Add(Ui.AutoBtn("+ Cheats", (sender, _) =>
+        {
+            group.Visible = !group.Visible;
+            ((Button)sender!).Text = group.Visible ? "− Cheats" : "+ Cheats";
+        }));
+        col.Controls.Add(group);
+        AddCheat(group, "unlock_all", "Unlock everything (costumes, items, characters)");
+        AddCheat(group, "infinite_money", "Infinite money");
+        AddCheat(group, "infinite_time", "Infinite time");
+        var autoSs = new DarkCheck { Text = "Keep Super Star unlocked (launcher only)", AutoSize = true };
+        loadCheats.Add(_ => autoSs.Checked = Config.Load().AutoSuperStar);
+        autoSs.CheckedChanged += (_, _) =>
+        {
+            if (loading) return;
+            try
+            {
+                var config = Config.Load();
+                config.AutoSuperStar = autoSs.Checked;
+                config.Save();
+                saved.Text = autoSs.Checked ? SavesTab.ApplySuperStar() : "Saved.";
+            }
+            catch (Exception ex)
+            {
+                loading = true;
+                autoSs.Checked = !autoSs.Checked;
+                loading = false;
+                saved.Text = "Could not save the launcher settings: " + ex.Message;
+            }
+        };
+        group.Controls.Add(autoSs);
+        group.Controls.Add(Ui.Text("On by default. The launcher backs up saves and sets every wrestler's popularity to 100% when you enable this option and at startup. "
+            + "Super Star unlocks at 80%. In character select, press left/right on \"Normal\" for \"Superstar\"."));
+        AddCheat(group, "team_cheats_enabled", "Enable cheats", defaultValue: true);
+        group.Controls.Add(Ui.Text("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners."));
+        var teams = Stack(FlowDirection.LeftToRight);
+        group.Controls.Add(teams);
+        void AddTeam(string title, string prefix)
+        {
+            var team = Stack();
+            team.AccessibleName = title;
+            team.Margin = new Padding(0, 0, Theme.S(20), 0);
+            teams.Controls.Add(team);
+            team.Controls.Add(Ui.Head(title));
+            AddCheat(team, prefix + "infinite_health", "Infinite health");
+            AddCheat(team, prefix + "infinite_finishing_moves", "Infinite finishing moves");
+            AddCheat(team, prefix + "infinite_submission_endurance", "Infinite submission endurance");
+
+            string key = prefix + "humiliation_gain";
+            var gain = Combo("Off", "x2", "x4", "Max");
+            gain.Width = Theme.S(90);
+            gain.AccessibleName = title + " Humiliation gain";
+            var gainRow = Stack(FlowDirection.LeftToRight);
+            gainRow.Controls.Add(Ui.Text("Humiliation gain", true));
+            gainRow.Controls.Add(gain);
+            team.Controls.Add(gainRow);
+            int previous = 0;
+            loadCheats.Add(t =>
+            {
+                int index = t.GetInt(key, 0);
+                gain.SelectedIndex = index >= 0 && index < gain.Items.Count ? index : 0;
+            });
+            gain.SelectedIndexChanged += (_, _) =>
+            {
+                if (gain.SelectedIndex < 0) return;
+                SaveCheat(t => t.Set(key, gain.SelectedIndex), () => gain.SelectedIndex = previous);
+                previous = gain.SelectedIndex;
+            };
+
+            AddCheat(team, prefix + "prevent_humiliation", "Prevent humiliation");
+            AddCheat(team, prefix + "prevent_ko", "Prevent KO");
+            AddCheat(team, prefix + "prevent_pinfall", "Prevent pinfall");
+            AddCheat(team, prefix + "prevent_submission", "Prevent submission");
+            AddCheat(team, prefix + "instant_pin_escape", "Instant pin escape");
+            AddCheat(team, prefix + "instant_submission_escape", "Instant submission escape");
+            AddCheat(team, prefix + "auto_reversal", "Auto reversal");
+            AddCheat(team, prefix + "prevent_reversals", "Prevent reversals");
+            AddCheat(team, prefix + "prevent_grapple_escape", "Prevent grapple escape");
+            AddCheat(team, prefix + "prevent_pin_escape", "Prevent pin escape");
+            AddCheat(team, prefix + "prevent_submission_escape", "Prevent submission escape");
+        }
+        AddTeam("Player 1", "p1_");
+        AddTeam("Player 2", "p2_");
         col.Controls.Add(Ui.Primary(Ui.Btn("Save settings", (_, _) => Save())));
         col.Controls.Add(saved);
         col.Controls.Add(Ui.Head("Bug report"));
@@ -125,8 +219,7 @@ public class SettingsTab : ILauncherTab
         blur.Checked = t.GetBool("blur", true);
         int i = Array.IndexOf(AnisoValues, t.GetInt("anisotropic_override", 5));
         aniso.SelectedIndex = i < 0 ? 2 : i;
-        unlock.Checked = t.GetBool("unlock_all", false);
-        money.Checked = t.GetBool("infinite_money", false);
+        foreach (var load in loadCheats) load(t);
         saved.Text = "";
         bool native = NativeRenderer.Available;
         nativeBox.Visible = native;
@@ -174,6 +267,26 @@ public class SettingsTab : ILauncherTab
         saved.Text = keep;
     }
 
+    // Read again on each change. F4 may have changed other keys.
+    void SaveCheat(Action<Toml> update, Action restore)
+    {
+        if (loading) return;
+        try
+        {
+            var t = new Toml();
+            update(t);
+            t.Save();
+            saved.Text = "Saved.";
+        }
+        catch (Exception ex)
+        {
+            loading = true;
+            restore();
+            loading = false;
+            saved.Text = "Could not save the settings: " + ex.Message;
+        }
+    }
+
     void Save()
     {
         try { SaveToml(); saved.Text = "Saved."; }
@@ -192,8 +305,6 @@ public class SettingsTab : ILauncherTab
         loadedEffect = EffectValues[upscale.SelectedIndex];
         t.Set("blur", blur.Checked);
         t.Set("anisotropic_override", AnisoValues[aniso.SelectedIndex]);
-        t.Set("unlock_all", unlock.Checked);
-        t.Set("infinite_money", money.Checked);
         t.Save();
     }
 }
