@@ -762,7 +762,7 @@ REXCVAR_DECLARE(bool, fast_io_worker);
 void RRXX_LoadingWait(PPCRegister& r3) {
   // Only inspect the worker's active request, never walk the pending queue here.
   const bool enabled = REXCVAR_GET(fast_io_worker) && XexMatches(false);
-  r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(0x8270C980) != 0);
+  r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(RRXX_IMAGE_VALUE(0x8270C980, 0x8270DB70)) != 0);
 }
 
 REXCVAR_DECLARE(bool, fast_locker_load);
@@ -796,11 +796,10 @@ void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uin
 
 }  // namespace
 
-#ifndef RRXX_TU2
-extern "C" REX_FUNC(sub_82279460) {
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82279460, sub_82279C98)) {
   const auto object = ctx.r3;
   if (!FastLoader(object.u32, 0x33450)) {
-    __imp__sub_82279460(ctx, base);
+    RRXX_IMAGE_VALUE(__imp__sub_82279460, __imp__sub_82279C98)(ctx, base);
     return;
   }
   const auto r4 = ctx.r4, r5 = ctx.r5, r6 = ctx.r6, r7 = ctx.r7;
@@ -818,25 +817,23 @@ extern "C" REX_FUNC(sub_82279460) {
     ctx.r6 = r6;
     ctx.r7 = r7;
     ctx.lr = lr;
-    __imp__sub_82279460(ctx, base);
+    RRXX_IMAGE_VALUE(__imp__sub_82279460, __imp__sub_82279C98)(ctx, base);
     return ctx.r3.s32 == 0 && before != progress();
   });
 }
 
-extern "C" REX_FUNC(sub_8220AB48) {
-  AdvanceLoader(ctx, base, __imp__sub_8220AB48, 1096, 24, rrxx::loading::partReady);
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8220AB48, sub_8220AFA0)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_8220AB48, __imp__sub_8220AFA0), 1096, 24, rrxx::loading::partReady);
 }
 
-extern "C" REX_FUNC(sub_82209730) {
-  AdvanceLoader(ctx, base, __imp__sub_82209730, 1100, 4,
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82209730, sub_82209B88)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_82209730, __imp__sub_82209B88), 1100, 4,
                 [](uint32_t from, uint32_t to) { return from == 23 && to == 28; });
 }
 
-extern "C" REX_FUNC(sub_82180920) {
-  AdvanceLoader(ctx, base, __imp__sub_82180920, 8, 12, rrxx::loading::coordinatorReady, true);
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82180920, sub_82180DA0)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_82180920, __imp__sub_82180DA0), 8, 12, rrxx::loading::coordinatorReady, true);
 }
-
-#endif
 
 void RRXX_LogLockerTick(PPCRegister& r3) {
   if (!REXCVAR_GET(log_lambda_parts) || !IsLikelyGuestPointer(r3.u32)) {
