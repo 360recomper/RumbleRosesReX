@@ -1,6 +1,8 @@
 // RumbleRosesReX - title-specific runtime hooks
 
 #include "rumble_roses_xx_init.h"
+#include "fast_loading.h"
+#include "bpe.h"
 
 #if defined(RRXX_NATIVE_HOOKS)
 #include "subdivision/surface.h"
@@ -755,6 +757,87 @@ void DumpEditComposite(const std::string& why) {
 
 }  // namespace
 
+REXCVAR_DECLARE(bool, fast_io_worker);
+
+void RRXX_LoadingWait(PPCRegister& r3) {
+  // Only inspect the worker's active request, never walk the pending queue here.
+  const bool enabled = REXCVAR_GET(fast_io_worker) && XexMatches(false);
+  r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(0x8270C980) != 0);
+}
+
+REXCVAR_DECLARE(bool, fast_locker_load);
+
+namespace {
+
+bool FastLoader(uint32_t object, uint32_t last_offset) {
+  return REXCVAR_GET(fast_locker_load) && XexMatches(false) &&
+         IsLikelyGuestPointer(object) && object <= UINT32_MAX - last_offset - 3;
+}
+
+template <class Ready>
+void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uint8_t*),
+                   uint32_t offset, unsigned limit, Ready ready, bool coordinator = false) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, offset)) {
+    tick(ctx, base);
+    return;
+  }
+  const auto lr = ctx.lr;
+  rrxx::loading::drain(limit, [&] {
+    const uint32_t before = REX_LOAD_U32(object.u32 + offset);
+    ctx.r3 = object;
+    ctx.lr = lr;
+    tick(ctx, base);
+    // The coordinator returns void. The part and teardown routines signal completion in r3.
+    if (!coordinator && ctx.r3.s32 != 0) return false;
+    return ready(before, REX_LOAD_U32(object.u32 + offset));
+  });
+}
+
+}  // namespace
+
+#ifndef RRXX_TU2
+extern "C" REX_FUNC(sub_82279460) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, 0x33450)) {
+    __imp__sub_82279460(ctx, base);
+    return;
+  }
+  const auto r4 = ctx.r4, r5 = ctx.r5, r6 = ctx.r6, r7 = ctx.r7;
+  const auto lr = ctx.lr;
+  auto progress = [&] {
+    return std::array<uint32_t, 3>{REX_LOAD_U32(object.u32 + 0x33440),
+                                   REX_LOAD_U32(object.u32 + 0x33444),
+                                   REX_LOAD_U32(object.u32 + 0x33448)};
+  };
+  rrxx::loading::drain(64, [&] {
+    const auto before = progress();
+    ctx.r3 = object;
+    ctx.r4 = r4;
+    ctx.r5 = r5;
+    ctx.r6 = r6;
+    ctx.r7 = r7;
+    ctx.lr = lr;
+    __imp__sub_82279460(ctx, base);
+    return ctx.r3.s32 == 0 && before != progress();
+  });
+}
+
+extern "C" REX_FUNC(sub_8220AB48) {
+  AdvanceLoader(ctx, base, __imp__sub_8220AB48, 1096, 24, rrxx::loading::partReady);
+}
+
+extern "C" REX_FUNC(sub_82209730) {
+  AdvanceLoader(ctx, base, __imp__sub_82209730, 1100, 4,
+                [](uint32_t from, uint32_t to) { return from == 23 && to == 28; });
+}
+
+extern "C" REX_FUNC(sub_82180920) {
+  AdvanceLoader(ctx, base, __imp__sub_82180920, 8, 12, rrxx::loading::coordinatorReady, true);
+}
+
+#endif
+
 void RRXX_LogLockerTick(PPCRegister& r3) {
   if (!REXCVAR_GET(log_lambda_parts) || !IsLikelyGuestPointer(r3.u32)) {
     return;
@@ -1344,6 +1427,82 @@ bool RRXX_D3DAllocSpillTu2(PPCRegister& r3) {
   return r3.u32 == 0 && RRXX_D3DAllocSpill(r3, r3);
 }
 #endif
+
+REXCVAR_DECLARE(bool, fast_bpe);
+
+namespace {
+
+bool Mapped(rex::memory::Memory& memory, uint32_t address, uint32_t size, uint32_t access) {
+  if (!address || !size || size - 1 > UINT32_MAX - address) return false;
+  auto* heap = memory.LookupHeap(address);
+  if (!heap || memory.LookupHeap(address + size - 1) != heap) return false;
+  rex::memory::HeapAllocationInfo info{};
+  // QueryRegionInfo counts whole pages, including the prefix before address.
+  const auto page = address & ~(heap->page_size() - 1);
+  return heap->QueryRegionInfo(page, &info) && (info.state & rex::memory::kMemoryAllocationCommit) &&
+         (info.protect & access) == access && uint64_t(address - page) + size <= info.region_size;
+}
+
+// The game's allocator returns the address following a 16-byte record.
+// Its first word stores the exclusive end in units relative to this heap.
+uint32_t LoadingCapacity(rex::memory::Memory& memory, uint32_t dst) {
+  if ((dst & 15) || dst < 16) return 0;
+  const uint32_t descs = GuestU32(kHeapDescs);
+  if (!Mapped(memory, descs, kHeapCount * 24, rex::memory::kMemoryProtectRead)) return 0;
+  auto table = memory.TranslateVirtual<const uint8_t*>(descs);
+  for (unsigned i = 0; i < kHeapCount; ++i, table += 24) {
+    const auto start = LoadBE32(table), end = LoadBE32(table + 4);
+    if (!start || dst - 16 < start || dst >= end) continue;
+    if (!Mapped(memory, dst - 16, 16, rex::memory::kMemoryProtectRead)) return 0;
+    auto record = memory.TranslateVirtual<const uint8_t*>(dst - 16);
+    const uint32_t next = LoadBE32(record) & 0x0fffffff;
+    if (LoadBE32(record + 8) || next > (end - start) / 16) return 0;
+    const auto stop = start + next * 16;
+    return stop > dst ? stop - dst : 0;
+  }
+  return 0;
+}
+
+}  // namespace
+
+bool RRXX_FastBpeDecompress(PPCRegister& r3, PPCRegister& r4, PPCRegister& r30, PPCRegister& r31) {
+  if (!REXCVAR_GET(fast_bpe) || !XexMatches(false)) return false;
+  auto& memory = *rex::system::kernel_state()->memory();
+  const auto src = r3.u32, dst = r4.u32;
+  constexpr auto read = rex::memory::kMemoryProtectRead;
+  // Mirror sub_82096B20's PACH entry size. r31 is the archive and r30 the entry index.
+  if (!Mapped(memory, r31.u32, 8, read)) return false;
+  const auto archive = memory.TranslateVirtual<const uint8_t*>(r31.u32);
+  const auto data = LoadBE32(archive);
+  if (!Mapped(memory, data, 8, read)) return false;
+  const auto header = memory.TranslateVirtual<const uint8_t*>(data);
+  uint32_t extent = LoadBE32(archive + 4);
+  if (std::memcmp(header, "PACH", 4) == 0) {
+    const uint64_t entry = uint64_t(data) + 12 + uint64_t(r30.u32) * 12;
+    if (r30.u32 >= rrxx::loading::little32(header + 4) || entry > UINT32_MAX ||
+        !Mapped(memory, uint32_t(entry), 8, read)) return false;
+    auto fields = memory.TranslateVirtual<const uint8_t*>(uint32_t(entry));
+    if (uint64_t(data) + extent + rrxx::loading::little32(fields) != src) return false;
+    extent = rrxx::loading::little32(fields + 4);
+  } else if (r30.u32 || data != src) {
+    return false;
+  }
+  const auto capacity = LoadingCapacity(memory, dst);
+  if (!capacity || !Mapped(memory, src, extent, read) ||
+      !Mapped(memory, dst, capacity, rex::memory::kMemoryProtectWrite)) return false;
+  auto physical = [&](uint32_t address) -> uint64_t {
+    const auto offset = memory.GetPhysicalAddress(address);
+    return offset == UINT32_MAX ? uint64_t(address) + (1ull << 32) : offset;
+  };
+  const auto from = physical(src), to = physical(dst);
+  if (from < to + capacity && to < from + extent) return false;
+
+  const auto result = rrxx::loading::decodeAsset({memory.TranslateVirtual<const uint8_t*>(src), extent},
+                                                 {memory.TranslateVirtual<uint8_t*>(dst), capacity});
+  if (result == rrxx::loading::Result::fallback) return false;
+  r3.u64 = result == rrxx::loading::Result::success;
+  return true;
+}
 
 namespace {
 struct HeapFreeStats {
