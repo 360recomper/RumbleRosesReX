@@ -3020,7 +3020,7 @@ index 53b8c0b4..6d440af6 100644
    auto now = std::chrono::steady_clock::now();
  
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..3e10edd6 100644
+index 4ede1074..092ff88e 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -14,18 +14,73 @@
@@ -3099,7 +3099,7 @@ index 4ede1074..3e10edd6 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,322 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +211,323 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3281,6 +3281,7 @@ index 4ede1074..3e10edd6 100644
 +  if (ImGui::CollapsingHeader("Cheats")) {
 +    checkbox("Unlock everything", "unlock_all");
 +    checkbox("Infinite money", "infinite_money");
++    checkbox("Infinite time", "infinite_time");
 +    checkbox("Enable cheats", "team_cheats_enabled");
 +    ImGui::TextWrapped("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners.");
 +    auto draw_team = [&](const char* title, const char* prefix) {
@@ -3423,7 +3424,7 @@ index 4ede1074..3e10edd6 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +564,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +565,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3444,7 +3445,7 @@ index 4ede1074..3e10edd6 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +662,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -291,6 +663,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
  
    ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
    for (auto& entry : registry) {

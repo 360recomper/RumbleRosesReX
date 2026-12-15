@@ -116,6 +116,7 @@ public class SettingsTab : ILauncherTab
         var group = AddGroup(col, "Cheats");
         AddCheat(group, "unlock_all", "Unlock everything (costumes, items, characters)");
         AddCheat(group, "infinite_money", "Infinite money");
+        AddCheat(group, "infinite_time", "Infinite time");
         var autoSs = new DarkCheck { Text = "Keep Super Star unlocked (launcher only)", AutoSize = true };
         loadCheats.Add(_ => autoSs.Checked = Config.Load().AutoSuperStar);
         autoSs.CheckedChanged += (_, _) =>

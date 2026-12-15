@@ -46,6 +46,7 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 | Anisotropic filtering | Texture sharpness at angles |
 | Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
+| Infinite time | Removes the match time limit. Elapsed time keeps running. |
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
 
@@ -53,7 +54,9 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
 
-**Unlock everything**, **Infinite money** and **Keep Super Star unlocked** work independently of this switch. Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+**Unlock everything**, **Infinite money**, **Infinite time** and **Keep Super Star unlocked** work independently of this switch. Turning Infinite time off after the original time limit can end the match immediately.
+
+Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
 
 **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
