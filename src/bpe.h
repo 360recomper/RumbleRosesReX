@@ -84,6 +84,29 @@ inline uint32_t little32(const uint8_t* p) {
 
 enum class Result { fallback, invalid, success };
 
+inline bool finishAsset(uint64_t& r3, Result result) {
+  if (result == Result::fallback) return false;
+  r3 = result == Result::success;
+  return true;
+}
+
+// PACH stores directory size separately from the allocation that contains its entries.
+inline std::span<const uint8_t> assetEntry(std::span<const uint8_t> data, uint32_t directory,
+                                           uint32_t index, uint32_t offset) {
+  if (data.size() < 8 || directory > data.size()) return {};
+  if (std::memcmp(data.data(), "PACH", 4) != 0) {
+    if (index || offset) return {};
+    return data.first(directory);
+  }
+  const uint64_t count = little32(data.data() + 4);
+  if (index >= count || 8 + count * 12 != directory) return {};
+  const auto fields = data.data() + 12 + index * 12;
+  const uint32_t size = little32(fields + 4);
+  if (uint64_t(directory) + little32(fields) != offset ||
+      offset > data.size() || size > data.size() - offset) return {};
+  return data.subspan(offset, size);
+}
+
 inline Result decodeAsset(std::span<const uint8_t> src, std::span<uint8_t> dst) {
   if (src.size() < 16) return Result::invalid;
   if (std::memcmp(src.data(), "BPE ", 4) || little32(src.data() + 4) != 256) return Result::fallback;
@@ -91,9 +114,9 @@ inline Result decodeAsset(std::span<const uint8_t> src, std::span<uint8_t> dst) 
   const auto size = little32(src.data() + 12);
   if (compressed > src.size() - 16 || size > dst.size()) return Result::invalid;
   constexpr size_t limit = 64u << 20;
-  if (!size || compressed > limit || size > limit) return Result::fallback;
+  if (!size || compressed > limit || size > limit) return Result::invalid;
   std::unique_ptr<uint8_t[]> scratch(new (std::nothrow) uint8_t[size]);
-  if (!scratch) return Result::fallback;
+  if (!scratch) return Result::invalid;
   if (!decodeBpe(src.subspan(16, compressed), {scratch.get(), size})) return Result::invalid;
   std::memcpy(dst.data(), scratch.get(), size);
   return Result::success;
