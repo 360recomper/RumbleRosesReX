@@ -853,6 +853,32 @@ void RRXX_LogLockerTick(PPCRegister& r3) {
   DumpEditComposite(fmt::format("s{}", state));
 }
 
+// Character texture adjustment normally yields after each phase of each texture.
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8220DDB0, sub_8220E228)) {
+  const auto archive = ctx.r3, settings = ctx.r4, index = ctx.r5, phase = ctx.r6;
+  const auto lr = ctx.lr;
+  if (lr != RRXX_IMAGE_VALUE(0x8220C93C, 0x8220CDB4) ||
+      !FastLoader(index.u32, 4) || phase.u32 != index.u32 + 4) {
+    RRXX_IMAGE_VALUE(__imp__sub_8220DDB0, __imp__sub_8220E228)(ctx, base);
+    return;
+  }
+
+  using Clock = std::chrono::steady_clock;
+  const auto deadline = Clock::now() + std::chrono::milliseconds(2);
+  rrxx::loading::drain(24, [&] {
+    const auto before = REX_LOAD_U32(index.u32);
+    const auto step = REX_LOAD_U32(phase.u32);
+    ctx.r3 = archive;
+    ctx.r4 = settings;
+    ctx.r5 = index;
+    ctx.r6 = phase;
+    ctx.lr = lr;
+    RRXX_IMAGE_VALUE(__imp__sub_8220DDB0, __imp__sub_8220E228)(ctx, base);
+    if (ctx.r3.u32 || Clock::now() >= deadline) return false;
+    return rrxx::loading::textureReady(before, step, REX_LOAD_U32(index.u32), REX_LOAD_U32(phase.u32));
+  });
+}
+
 // sub_8227A4E0 (CEditDLLoader file read) right after it allocated the buffer.
 void RRXX_LogDlcRead(PPCRegister& r3, PPCRegister& r31) {
   if (!REXCVAR_GET(log_lambda_parts) || !IsLikelyGuestPointer(r31.u32)) {

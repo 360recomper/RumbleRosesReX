@@ -25,7 +25,24 @@ static void test_loader_stop() {
   assert(coordinatorReady(3, 4));
 }
 
+static void test_texture_progress() {
+  // Phase 0 may skip unrelated entries before finding a texture.
+  assert(textureReady(0, 0, 24, 1));
+  assert(textureReady(24, 0, 24, 1));
+  assert(textureReady(24, 1, 24, 2));
+  assert(textureReady(24, 2, 24, 3));
+  assert(textureReady(24, 3, 25, 0));
+  assert(!textureReady(24, 0, 23, 1));
+  assert(!textureReady(24, 1, 24, 1));
+  assert(!textureReady(24, 1, 25, 2));
+  assert(!textureReady(24, 2, 24, 0));
+  assert(!textureReady(24, 3, 24, 4));
+  assert(!textureReady(24, 4, 24, 5));
+  assert(!textureReady(UINT32_MAX, 3, 0, 0));
+}
+
 int main() {
+  test_texture_progress();
   test_loader_stop();
   test_worker_delay();
 }
