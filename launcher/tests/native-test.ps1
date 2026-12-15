@@ -3,7 +3,7 @@
 # Ported from UFC-native launcher/tests/shader-cache-test.ps1. The fake rumble_roses_xx.exe logs its arguments and exits
 # with what fake-game.txt says (0 when started with --rrxx_renderer=emulated); rrxx_shader_cache.exe is the same fake
 # exe, doing what fake-tool.txt says. Covered: --play (= the Play button and the skip-launcher start, minus message boxes),
-# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, exit 3.
+# --shader-cache, stale-cache stamps (tools, DXC DLLs, game files, no stamp, old stamp), every tool failure code, device failure.
 # Not covered: anything on screen (Settings dropdown, GPU list, the build dialog, message boxes), the ISO import step.
 param(
   [string]$Launcher,
@@ -26,7 +26,16 @@ $game = "$play\game"
 New-Item -ItemType Directory -Force $play, $game, "$game\assets\pac" | Out-Null
 Copy-Item $Launcher $play
 $exe = Join-Path $play 'RRXX Launcher.exe'
-Set-Content "$game\assets\default.xex" 'fake xex'
+# Play verifies the disc before starting the simulated renderer.
+$xex = if ($env:RRXX_US_XEX) { $env:RRXX_US_XEX } else { Join-Path $proj '..\assets\default.xex' }
+if ((Get-FileHash -LiteralPath $xex -Algorithm SHA1).Hash -ne '78c5df22b3ed4527cc9f8b1f43321a46b62d9ddf') {
+  throw 'Set RRXX_US_XEX to a supported USA default.xex.'
+}
+Copy-Item -LiteralPath $xex -Destination "$game\assets\default.xex"
+$patch = if ($env:RRXX_US_XEXP) { $env:RRXX_US_XEXP } else { Join-Path $proj '..\assets\tu2\default.xexp' }
+if ((Get-FileHash -LiteralPath $patch).Hash -ne 'e95b624196e630e81505062aef595e4686e759b0855bd19d869787a39fb8083e') {
+  throw 'Set RRXX_US_XEXP to the USA Title Update 2 default.xexp.'
+}
 Set-Content "$game\assets\pac\_startup_usa.pac" 'fake pac'
 
 $src = @'
@@ -47,12 +56,13 @@ static class Fake {
       return 0;
     }
     File.AppendAllText(Path.Combine(dir, "game-log.txt"), "[" + string.Join(" ", a) + "]\r\n");
+    File.AppendAllText(Path.Combine(dir, "game-exe-log.txt"), me + "\r\n");
     return a.Contains("--rrxx_renderer=emulated") ? 0 : int.Parse(File.ReadAllText(Path.Combine(dir, "fake-game.txt")).Trim());
   }
 }
 '@
 $fake = Join-Path $game 'rumble_roses_xx.exe'
-Add-Type -TypeDefinition $src -OutputAssembly $fake -OutputType ConsoleApplication -ReferencedAssemblies System.Core
+Add-Type -TypeDefinition $src -OutputAssembly $fake -OutputType WindowsApplication -ReferencedAssemblies System.Core
 Copy-Item $fake "$game\rrxx_shader_cache.exe"
 foreach ($n in 'XenosRecomp.exe', 'rrxx_prelink.exe', 'dxcompiler.dll', 'dxil.dll') { Set-Content "$game\$n" "fake $n" }
 # The launcher's check for native code (NativeRenderer.Marker); the real exe logs "rrxx native: renderer on (experimental, ...".
@@ -63,7 +73,7 @@ $toml = "$game\RumbleRosesReX.toml"
 $fail = 0
 function Check($ok, $what) { if ($ok) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what"; $script:fail++ } }
 function Reset($tool, $gameCode = '0', $renderer = 'native') {
-  foreach ($n in 'shader_cache.bin', 'shader_cache_linked.bin', 'shader_cache.stamp', 'tool-log.txt', 'game-log.txt') {
+  foreach ($n in 'shader_cache.bin', 'shader_cache_linked.bin', 'shader_cache.stamp', 'tool-log.txt', 'game-log.txt', 'game-exe-log.txt') {
     if (Test-Path "$game\$n") { Remove-Item -Force "$game\$n" }
   }
   if (Test-Path "$play\launcher-native.log") { Remove-Item -Force "$play\launcher-native.log" }
@@ -71,12 +81,12 @@ function Reset($tool, $gameCode = '0', $renderer = 'native') {
   Set-Content "$game\fake-tool.txt" $tool
   Set-Content "$game\fake-game.txt" $gameCode
 }
-function Run([string[]]$a) { (Start-Process $exe -ArgumentList $a -Wait -PassThru).ExitCode }
+function Run([string[]]$a) { (Start-Process $exe -ArgumentList $a -WindowStyle Hidden -Wait -PassThru).ExitCode }
 function GameLog() { if (Test-Path "$game\game-log.txt") { (Get-Content "$game\game-log.txt") -join ' ' } else { '' } }
 function ToolRuns() { if (Test-Path "$game\tool-log.txt") { @(Get-Content "$game\tool-log.txt").Count } else { 0 } }
-function Renderer() { ((Get-Content $toml) -match '^rrxx_renderer') -join '' }
+function Renderer() { (@(Get-Content $toml) -match '^rrxx_renderer') -join '' }
 function Log() { if (Test-Path "$play\launcher-native.log") { Get-Content "$play\launcher-native.log" -Raw -Encoding UTF8 } else { '' } }
-function Clear-Run() { foreach ($n in 'tool-log.txt', 'game-log.txt') { if (Test-Path "$game\$n") { Remove-Item "$game\$n" } } }
+function Clear-Run() { foreach ($n in 'tool-log.txt', 'game-log.txt', 'game-exe-log.txt') { if (Test-Path "$game\$n") { Remove-Item "$game\$n" } } }
 function Touch-Bytes($file) { $b = [IO.File]::ReadAllBytes($file); [IO.File]::WriteAllBytes($file, $b + [byte[]](0)) }
 
 Write-Host "== No rrxx_renderer key (existing install): Native is the default"
@@ -125,7 +135,11 @@ $cases = @(
 foreach ($c in $cases) {
   Clear-Run
   if (Test-Path "$play\launcher-native.log") { Remove-Item "$play\launcher-native.log" }
-  Touch-Bytes $c.file
+  if ($c.reason -eq 'source default.xex') {
+    # Simulate a stale cache without invalidating the installed disc.
+    $stampPath = "$game\shader_cache.stamp"
+    [IO.File]::WriteAllText($stampPath, ([IO.File]::ReadAllText($stampPath) -replace 'source default\.xex [0-9A-F]+', 'source default.xex 00'))
+  } else { Touch-Bytes $c.file }
   [void](Run '--play')
   Check ((ToolRuns) -eq 1) "$($c.what): tool run"
   Check ((Log) -match [regex]::Escape($c.reason)) "$($c.what): reason logged ($($c.reason))"
@@ -160,7 +174,8 @@ foreach ($c in 1, 2, 3, 4, 5, 77) {
   Reset "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "exit $c`: game started on emulated, once: $(GameLog)"
-  Check ((Renderer) -match '"emulated"') "exit $c`: toml back on emulated"
+  $savedRenderer = if ($c -eq 3) { 'native' } else { 'emulated' }
+  Check ((Renderer) -match ('"' + $savedRenderer + '"')) "exit $c`: toml renderer is $savedRenderer"
   Check ((Log) -match "FAILED" -and (Log) -match "fake failure $c") "exit $c`: reason logged"
   Check (-not (Test-Path "$game\shader_cache.stamp")) "exit $c`: no stamp"
 }
@@ -189,15 +204,15 @@ Reset '0 nofiles'
 Check ((GameLog) -eq '[--rrxx_renderer=emulated]') "game started on emulated"
 Check ((Log) -match 'finished, but') "reason logged"
 
-Write-Host "== exit 3 (native device failed) after a good build"
-Reset '0' '3'
+Write-Host "== native device failure after a good build"
+Reset '0' ([string]0x52520003)
 Check ((Run '--play') -eq 0) "launcher exit 0"
 Check ((GameLog) -eq '[] [--rrxx_renderer=emulated]') "ran native, then emulated: $(GameLog)"
 Check ((Renderer) -match '"native"') "toml untouched by that path (headless; the window asks Yes/No)"
-Check ((Log) -match 'exit code 3') "logged"
+Check ((Log) -match 'exit code 0x52520003') "logged"
 
 Write-Host "== other native exit codes: no restart"
-foreach ($c in 0, 1, -1073741819) {
+foreach ($c in 0, 1, 3, -1073741819) {
   Reset '0' "$c"
   [void](Run '--play')
   Check ((GameLog) -eq '[]') "exit $c`: game ran once: $(GameLog)"
@@ -226,6 +241,70 @@ Check (((Get-Content "$game\tool-log.txt" -Encoding UTF8) -join '') -eq "$game\a
 Check (Test-Path "$game\cache\shader_cache.stamp") "stamp beside it"
 Check ((GameLog) -eq '[]') "game started native"
 Remove-Item -Recurse -Force "$game\cache"
+
+Write-Host "== TU2 uses its own renderer support and keeps the active executable"
+$tu2Assets = "$game\assets\tu2"
+$tu2Exe = "$game\rumble_roses_xx_tu2.exe"
+New-Item -ItemType Directory $tu2Assets | Out-Null
+Copy-Item -LiteralPath "$game\assets\default.xex" -Destination $tu2Assets
+Copy-Item -LiteralPath $patch -Destination "$tu2Assets\default.xexp"
+Copy-Item -LiteralPath $fake -Destination $tu2Exe
+function Check-Tu2($argsLog, $runs, $choice) {
+  Check ((Run '--play') -eq 0) "TU2 launcher exit 0"
+  $names = (Get-Content "$game\game-exe-log.txt") -join ' '
+  $expected = if ($argsLog -eq '[] [--rrxx_renderer=emulated]') { 'rumble_roses_xx_tu2.exe rumble_roses_xx_tu2.exe' } else { 'rumble_roses_xx_tu2.exe' }
+  Check ($names -eq $expected -and (GameLog) -eq $argsLog) "TU2 launches: $argsLog"
+  Check ((ToolRuns) -eq $runs) "TU2 tool runs: $runs"
+  Check ((Renderer) -match $choice) "TU2 saved choice: $choice"
+}
+Reset '0' '0' $null
+Check-Tu2 '[]' 1 'native'
+Clear-Run
+Check-Tu2 '[]' 0 'native'
+Reset '0' '0' 'emulated'
+Check-Tu2 '[]' 0 'emulated'
+Reset '0' '0' $null
+Add-Content $toml 'rrxx_renderer = "emulated" # keep this setting'
+Check-Tu2 '[]' 0 'emulated'
+Reset '0' '0' $null
+(Get-Item $toml).IsReadOnly = $true
+try {
+  Check-Tu2 '[]' 1 '^$'
+} finally {
+  (Get-Item $toml).IsReadOnly = $false
+}
+Reset '3'
+Check-Tu2 '[--rrxx_renderer=emulated]' 1 'native'
+Reset '4'
+Check-Tu2 '[--rrxx_renderer=emulated]' 1 'emulated'
+Reset '0' ([string]0x52520003)
+Check-Tu2 '[] [--rrxx_renderer=emulated]' 1 'native'
+Reset '0' '3'
+Check-Tu2 '[]' 1 'native'
+
+Write-Host "== legacy emulated-only TU2 beside native base"
+Copy-Item "$game\rrxx_shader_cache.exe" $tu2Exe -Force
+Reset '0'
+Check-Tu2 '[--rrxx_renderer=emulated]' 0 'native'
+Check ((Run '--shader-cache') -eq 2) "legacy TU2 has no native renderer"
+Copy-Item $fake $tu2Exe -Force
+
+Write-Host "== incomplete TU2 leaves Play blocked"
+foreach ($file in "$tu2Assets\default.xexp", "$tu2Assets\default.xex", $tu2Exe) {
+  Move-Item -LiteralPath $file -Destination "$file.bak"
+  Reset '0'
+  Check ((Run '--play') -eq 1) "blocked without $file"
+  Check ((GameLog) -eq '' -and (ToolRuns) -eq 0) "no game or cache preparation"
+  Move-Item -LiteralPath "$file.bak" -Destination $file
+}
+
+Write-Host "== removing TU2 restores base Play"
+Remove-Item -LiteralPath "$tu2Assets\default.xex", "$tu2Assets\default.xexp"
+Remove-Item -LiteralPath $tu2Assets
+Reset '0'
+Check ((Run '--play') -eq 0) "base launcher exit 0"
+Check ((Get-Content -LiteralPath "$game\game-exe-log.txt" -Raw).Trim() -eq 'rumble_roses_xx.exe') "base executable started"
+Check ((ToolRuns) -eq 1 -and (GameLog) -eq '[]') "base renderer used the saved native preference"
 
 Write-Host "== emulated-only build (no marker), toml says native: plain start, no tool, toml not rewritten"
 $bytes = [IO.File]::ReadAllBytes($fake)
