@@ -23,10 +23,12 @@ It runs the original game code natively. It is not an emulator.
   **Turn wireframe off before taking photos.** The game saves the scene lines.
 - **F4 → Statistics** defaults to Off. FPS shows the game frame rate in the
   lower-right corner. Full adds original and drawn triangle counts for each
-  layer, excluding shadows. “No matching mesh” means no verified geometry for
+  layer, excluding shadows. “No matching mesh” means no supported geometry for
   that layer in this frame.
-- Experimental, native D3D12 only. Verified pieces include Reiko's red and
-  Superstar outfits and Dixie's cowprint outfit. Other meshes stay stock.
+- Experimental, native D3D12 only. Subdivision identifies body and clothing
+  from each wrestler's model materials, regardless of player slot. Unknown
+  materials, rigid accessories and unsupported geometry keep their original
+  triangles. Custom outfits need compatible material names and skinning.
 - **F4 in game:** quick settings menu and Quit
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)

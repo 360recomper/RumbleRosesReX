@@ -402,7 +402,23 @@ static void topology_identity() {
   }
 }
 
+static void fighter_totals() {
+  for (unsigned n : {2u, 3u, 4u}) {
+    for (unsigned body : {5134u, 4916u}) {
+      Frame frame;
+      frame.note({body, 3 * body * n * n, Layer::Body});
+      frame.note({100, 300, Layer::Unknown});
+      frame.note({50, 0, Layer::Clothing});
+      assert(frame.counts.body.original == body);
+      assert(frame.counts.body.rendered == body * n * n);
+      assert(frame.counts.clothing.original == 50);
+      assert(frame.counts.clothing.rendered == 50);
+    }
+  }
+}
+
 int main() {
+  fighter_totals();
   topology_identity();
   surface_selection();
   admission_and_fallback();

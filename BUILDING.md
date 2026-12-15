@@ -63,6 +63,16 @@ clang++ -std=c++23 -O2 -Isrc tests/subdivision/test.cpp src/subdivision/mesh.cpp
 out\subdivision-test.exe
 ```
 
+For a native D3D12 smoke test, put Reiko and Dixie in their Superstar
+outfits at Skyscraper. In F4 select both layers, 2× edge divisions, the
+wrestler wireframe overlay and Full statistics. Toggle F5 during play.
+Check each wrestler for green interior edges. Each selected layer should
+show four times the original triangles on supported pieces. Turn off one
+layer at a time and swap the wrestlers. Check that the ring, hair and
+rigid accessories keep their original geometry. Repeat with Normal outfits
+and a four-wrestler tag match. The HUD combines wrestlers, so use the
+overlay to check each one.
+
 ## Files this fork changes relative to upstream
 
 `CMakeLists.txt`, `rumble_roses_xx_manifest.toml`, `src/rumble_roses_xx_app.h`, `src/rumble_roses_xx_flags.cpp`,

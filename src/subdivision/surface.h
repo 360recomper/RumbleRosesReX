@@ -29,12 +29,15 @@ inline Layer materialRole(std::string_view name) {
   if (name.size() < 6 || !digits(name.substr(0, 4)))
     return Layer::Unknown;
   name.remove_prefix(4);
-  if ((name.size() == 4 || (name.size() == 5 && (name[2] == 'c' ||
-       name[2] == 'l' || name[2] == 'r'))) && digits(name.substr(name.size() - 2))) {
+  if ((name.size() == 4 ||
+       (name.size() == 5 &&
+        (name[2] == 'c' || name[2] == 'l' || name[2] == 'r'))) &&
+      digits(name.substr(name.size() - 2))) {
     auto code = name.substr(0, 2);
     if (code == "kr" || code == "mm" || code == "ud")
       return Layer::Body;
-    for (auto cloth : {"fk", "zb", "br", "gb", "bt", "pt", "pr", "sd"})
+    for (auto cloth :
+         {"fk", "zb", "br", "gb", "bt", "pt", "pr", "sd", "mz", "pn"})
       if (code == cloth)
         return Layer::Clothing;
     return Layer::Unknown;
@@ -42,12 +45,15 @@ inline Layer materialRole(std::string_view name) {
   if (name.ends_with("_c"))
     name.remove_suffix(2);
   for (auto body : {"body", "armr", "arml", "legl", "legr", "leg", "foot",
-                    "hand", "skin", "_bd", "_arm", "_ft", "momo", "ude1"})
+                    "hand", "skin", "_bd", "_arm", "_ft", "momo", "ude1",
+                    "_lmbody", "_lmarm", "_lmfoot", "_lmbust"})
     if (name == body)
       return Layer::Body;
-  for (auto cloth : {"bra", "wear", "pan", "pant", "pants", "shirt", "skirt",
-                     "socks", "swim", "glove", "sleeve", "dress", "boot",
-                     "bikini", "_bra", "_pnt", "_pt", "_bts"})
+  for (auto cloth :
+       {"bra",   "wear", "pan",   "pant",   "pants", "shirt", "skirt",
+        "socks", "swim", "glove", "sleeve", "dress", "boot",  "bikini",
+        "_bra",  "_pnt", "_pt",   "_bts",   "bras",  "swwe",  "swpa",
+        "swtp",  "swbt", "swi",   "skir",   "shoe",  "shoes"})
     if (name == cloth)
       return Layer::Clothing;
   return Layer::Unknown;
@@ -61,14 +67,22 @@ inline Surface decodeSurface(const SurfaceFacts &f) {
     return {};
   // yBumpMap variant selects a different pixel shader in previews.
   switch (f.family) {
-  case 0: return {role, 0x4F4878DAA56E2143ULL, 0xBCB322011035E58AULL};
-  case 1: return {role, 0x9F807E4C5231C814ULL, 0xDAF3CBF2B850B50EULL};
-  case 2: return {role, 0x81C50A3A8AD032FEULL, 0x91790AAC2C4BAB78ULL};
-  case 4: return {role, 0xE3DF7D5FBFC6D452ULL, 0x32D92809A1B40EE7ULL};
-  case 5: return {role, 0xA8965864F34B57C7ULL, 0x6172E7113BC8FE36ULL};
-  case 6: return {role, 0xD523B0923EC157A5ULL, 0x3B1CD04D4FEC1B2AULL};
-  case 7: return {role, 0x8EDEA66CA0B60378ULL, 0x4583FEE93FCE620AULL};
-  default: return {};
+  case 0:
+    return {role, 0x4F4878DAA56E2143ULL, 0xBCB322011035E58AULL};
+  case 1:
+    return {role, 0x9F807E4C5231C814ULL, 0xDAF3CBF2B850B50EULL};
+  case 2:
+    return {role, 0x81C50A3A8AD032FEULL, 0x91790AAC2C4BAB78ULL};
+  case 4:
+    return {role, 0xE3DF7D5FBFC6D452ULL, 0x32D92809A1B40EE7ULL};
+  case 5:
+    return {role, 0xA8965864F34B57C7ULL, 0x6172E7113BC8FE36ULL};
+  case 6:
+    return {role, 0xD523B0923EC157A5ULL, 0x3B1CD04D4FEC1B2AULL};
+  case 7:
+    return {role, 0x8EDEA66CA0B60378ULL, 0x4583FEE93FCE620AULL};
+  default:
+    return {};
   }
 }
 
@@ -89,7 +103,8 @@ public:
 
   Surface get(uint32_t ib, uint32_t vb, uint32_t vertices) const {
     auto it = bindings.find(ib);
-    if (it == bindings.end() || it->second.vb != vb || it->second.vertices != vertices)
+    if (it == bindings.end() || it->second.vb != vb ||
+        it->second.vertices != vertices)
       return {};
     return it->second.surface;
   }

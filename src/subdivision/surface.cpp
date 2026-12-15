@@ -63,7 +63,8 @@ Surface readMaterial(uint32_t model, uint32_t part) {
   if (diffuse == UINT32_MAX)
     return {};
   return decodeSurface({nameAt(word(model, 36), diffuse * 16),
-                        word(part, 140, UINT32_MAX), word(part, 8), word(part, 92)});
+                        word(part, 140, UINT32_MAX), word(part, 8),
+                        word(part, 92)});
 }
 } // namespace
 

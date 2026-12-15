@@ -21,8 +21,9 @@ inline constexpr uint64_t matchVS = 0xF06CDB4D1AD68249ULL,
 
 inline Layer classify(const DrawKey &d, const Surface &s) {
   if (d.primitive != 6 || d.base || d.width != 2 || d.stride != 44 ||
-      !d.layout || !d.ps || d.mesh.vertexCount < 3 || d.mesh.vertexCount > 512 ||
-      d.mesh.indexCount < 3 || d.mesh.indexCount > 16000)
+      !d.layout || !d.ps || d.mesh.vertexCount < 3 ||
+      d.mesh.vertexCount > 512 || d.mesh.indexCount < 3 ||
+      d.mesh.indexCount > 16000)
     return Layer::Unknown;
   if ((d.vs == shadowVS && d.ps == 0x0BCE377582B32740ULL) ||
       (d.vs == matchVS && d.ps == s.colorPS) ||
