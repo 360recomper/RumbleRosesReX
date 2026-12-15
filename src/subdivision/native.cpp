@@ -1,5 +1,5 @@
 #include "native.h"
-#include "mesh.h"
+#include "cache.h"
 #include "selection.h"
 
 #include "core/memory_helpers.h"
@@ -170,13 +170,11 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
     ConstantAllocation vb, ib;
   };
   using Palette = std::array<Bone, 60>;
-  struct Entry {
-    Mesh mesh;
-    FrameUpload<Upload, Palette> uploads;
-  };
-  thread_local Entry cache[slots];
-  auto &entry = cache[match.slot];
-  Mesh &mesh = entry.mesh;
+  thread_local TopologyCache<Upload, Palette, 512> cache;
+  auto *entry = cache.acquire(key, options.divisions, currentFrame().number);
+  if (!entry)
+    return result;
+  Mesh &mesh = entry->mesh;
   if (mesh.divisions != options.divisions) {
     std::vector<Vertex> vertices(key.vertexCount);
     std::memcpy(vertices.data(), stream.data(), stream.size());
@@ -194,7 +192,7 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
         palette[i][j][c] = float(dev->vsFloatConstants[74 + 3 * i + j][c]);
 
   const auto &data =
-      entry.uploads.get(currentFrame().number, UploadEpoch(), palette, [&] {
+      entry->uploads.get(currentFrame().number, UploadEpoch(), palette, [&] {
         thread_local std::vector<Vertex> posed;
         if (!pose(mesh, palette, posed))
           return Upload{};

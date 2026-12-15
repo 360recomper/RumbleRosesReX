@@ -1,3 +1,4 @@
+#include "subdivision/cache.h"
 #include "subdivision/live.h"
 #include "subdivision/mesh.h"
 #include "subdivision/selection.h"
@@ -383,7 +384,27 @@ static void admission_and_fallback() {
   assert(!eligible(true, draw));
 }
 
+static void topology_identity() {
+  Fingerprint a{1, 2, 3, 4};
+  for (auto b : {Fingerprint{2, 2, 3, 4}, Fingerprint{1, 3, 3, 4},
+                 Fingerprint{1, 2, 4, 4}, Fingerprint{1, 2, 3, 5}}) {
+    TopologyCache<int, int, 2> cache;
+    auto *x = cache.acquire(a, 2, 7);
+    assert(x && cache.acquire(a, 2, 7) == x);
+    x->mesh.divisions = 2;
+    assert(x->uploads.get(7, 1, 10, [] { return 1; }) == 1);
+    auto *y = cache.acquire(b, 2, 7);
+    assert(y && y != x);
+    assert(!cache.acquire(a, 4, 7));
+    assert(cache.acquire(a, 2, 7) == x);
+    assert(cache.acquire(b, 2, 8) == y);
+    auto *z = cache.acquire(a, 4, 8);
+    assert(z == x && !z->mesh.divisions && z->uploads.entries.empty());
+  }
+}
+
 int main() {
+  topology_identity();
   surface_selection();
   admission_and_fallback();
   layer_selection();
