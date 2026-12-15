@@ -728,7 +728,7 @@ bool FastLoader(uint32_t object, uint32_t last_offset) {
 
 template <class Ready>
 void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uint8_t*),
-                   uint32_t offset, unsigned limit, Ready ready, bool coordinator = false) {
+                   uint32_t offset, unsigned limit, Ready ready) {
   const auto object = ctx.r3;
   if (!FastLoader(object.u32, offset)) {
     tick(ctx, base);
@@ -740,8 +740,7 @@ void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uin
     ctx.r3 = object;
     ctx.lr = lr;
     tick(ctx, base);
-    // The coordinator returns void. The part and teardown routines signal completion in r3.
-    if (!coordinator && ctx.r3.s32 != 0) return false;
+    if (ctx.r3.s32 != 0) return false;
     return ready(before, REX_LOAD_U32(object.u32 + offset));
   });
 }
@@ -784,7 +783,7 @@ extern "C" REX_FUNC(sub_82209730) {
 }
 
 extern "C" REX_FUNC(sub_82180920) {
-  AdvanceLoader(ctx, base, __imp__sub_82180920, 8, 12, rrxx::loading::coordinatorReady, true);
+  AdvanceLoader(ctx, base, __imp__sub_82180920, 8, 12, rrxx::loading::coordinatorReady);
 }
 
 void RRXX_LogLockerTick(PPCRegister& r3) {
@@ -1412,38 +1411,28 @@ bool RRXX_FastBpeDecompress(PPCRegister& r3, PPCRegister& r4, PPCRegister& r30, 
   auto& memory = *rex::system::kernel_state()->memory();
   const auto src = r3.u32, dst = r4.u32;
   constexpr auto read = rex::memory::kMemoryProtectRead;
-  // Mirror sub_82096B20's PACH entry size. r31 is the archive and r30 the entry index.
-  if (!Mapped(memory, r31.u32, 8, read)) return false;
+  using namespace rrxx::loading;
+  auto reject = [&] { return finishAsset(r3.u64, Result::invalid); };
+  if (!Mapped(memory, r31.u32, 8, read)) return reject();
   const auto archive = memory.TranslateVirtual<const uint8_t*>(r31.u32);
   const auto data = LoadBE32(archive);
-  if (!Mapped(memory, data, 8, read)) return false;
-  const auto header = memory.TranslateVirtual<const uint8_t*>(data);
-  uint32_t extent = LoadBE32(archive + 4);
-  if (std::memcmp(header, "PACH", 4) == 0) {
-    const uint64_t entry = uint64_t(data) + 12 + uint64_t(r30.u32) * 12;
-    if (r30.u32 >= rrxx::loading::little32(header + 4) || entry > UINT32_MAX ||
-        !Mapped(memory, uint32_t(entry), 8, read)) return false;
-    auto fields = memory.TranslateVirtual<const uint8_t*>(uint32_t(entry));
-    if (uint64_t(data) + extent + rrxx::loading::little32(fields) != src) return false;
-    extent = rrxx::loading::little32(fields + 4);
-  } else if (r30.u32 || data != src) {
-    return false;
-  }
+  if (src < data || !Mapped(memory, src, 16, read)) return reject();
+  const auto available = LoadingCapacity(memory, data);
+  if (!available) return false;
+  if (!Mapped(memory, data, available, read)) return reject();
+  const auto entry = assetEntry({memory.TranslateVirtual<const uint8_t*>(data), available},
+                                LoadBE32(archive + 4), r30.u32, src - data);
+  if (entry.size() < 16) return reject();
   const auto capacity = LoadingCapacity(memory, dst);
-  if (!capacity || !Mapped(memory, src, extent, read) ||
-      !Mapped(memory, dst, capacity, rex::memory::kMemoryProtectWrite)) return false;
+  if (!capacity) return false;
+  if (!Mapped(memory, dst, capacity, rex::memory::kMemoryProtectWrite)) return reject();
   auto physical = [&](uint32_t address) -> uint64_t {
     const auto offset = memory.GetPhysicalAddress(address);
     return offset == UINT32_MAX ? uint64_t(address) + (1ull << 32) : offset;
   };
   const auto from = physical(src), to = physical(dst);
-  if (from < to + capacity && to < from + extent) return false;
-
-  const auto result = rrxx::loading::decodeAsset({memory.TranslateVirtual<const uint8_t*>(src), extent},
-                                                 {memory.TranslateVirtual<uint8_t*>(dst), capacity});
-  if (result == rrxx::loading::Result::fallback) return false;
-  r3.u64 = result == rrxx::loading::Result::success;
-  return true;
+  if (from < to + capacity && to < from + entry.size()) return reject();
+  return finishAsset(r3.u64, decodeAsset(entry, {memory.TranslateVirtual<uint8_t*>(dst), capacity}));
 }
 
 namespace {
