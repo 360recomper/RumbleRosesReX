@@ -203,3 +203,6 @@ REXCVAR_DEFINE_INT32(selftest_corner, 0, "Debug",
 REXCVAR_DEFINE_BOOL(log_music_scenes, false, "Debug",
                     "R7-MUSIC-BGM-b: log every music scene switch (sub_820828B8: scene, caller) and the rematch check")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REXCVAR_DEFINE_BOOL(fast_bpe, false, "Performance", "Decode supported BPE assets natively")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);

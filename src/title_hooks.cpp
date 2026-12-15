@@ -2,6 +2,7 @@
 
 #include "generated/default/rumble_roses_xx_init.h"
 #include "fast_loading.h"
+#include "bpe.h"
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -1366,6 +1367,82 @@ bool RRXX_D3DAllocSpill(PPCRegister& r3, PPCRegister& r29) {
   }
   r3.u64 = address;
   r29.u64 = address;
+  return true;
+}
+
+REXCVAR_DECLARE(bool, fast_bpe);
+
+namespace {
+
+bool Mapped(rex::memory::Memory& memory, uint32_t address, uint32_t size, uint32_t access) {
+  if (!address || !size || size - 1 > UINT32_MAX - address) return false;
+  auto* heap = memory.LookupHeap(address);
+  if (!heap || memory.LookupHeap(address + size - 1) != heap) return false;
+  rex::memory::HeapAllocationInfo info{};
+  // QueryRegionInfo counts whole pages, including the prefix before address.
+  const auto page = address & ~(heap->page_size() - 1);
+  return heap->QueryRegionInfo(page, &info) && (info.state & rex::memory::kMemoryAllocationCommit) &&
+         (info.protect & access) == access && uint64_t(address - page) + size <= info.region_size;
+}
+
+// The game's allocator returns the address following a 16-byte record.
+// Its first word stores the exclusive end in units relative to this heap.
+uint32_t LoadingCapacity(rex::memory::Memory& memory, uint32_t dst) {
+  if ((dst & 15) || dst < 16) return 0;
+  const uint32_t descs = GuestU32(kHeapDescs);
+  if (!Mapped(memory, descs, kHeapCount * 24, rex::memory::kMemoryProtectRead)) return 0;
+  auto table = memory.TranslateVirtual<const uint8_t*>(descs);
+  for (unsigned i = 0; i < kHeapCount; ++i, table += 24) {
+    const auto start = LoadBE32(table), end = LoadBE32(table + 4);
+    if (!start || dst - 16 < start || dst >= end) continue;
+    if (!Mapped(memory, dst - 16, 16, rex::memory::kMemoryProtectRead)) return 0;
+    auto record = memory.TranslateVirtual<const uint8_t*>(dst - 16);
+    const uint32_t next = LoadBE32(record) & 0x0fffffff;
+    if (LoadBE32(record + 8) || next > (end - start) / 16) return 0;
+    const auto stop = start + next * 16;
+    return stop > dst ? stop - dst : 0;
+  }
+  return 0;
+}
+
+}  // namespace
+
+bool RRXX_FastBpeDecompress(PPCRegister& r3, PPCRegister& r4, PPCRegister& r30, PPCRegister& r31) {
+  if (!REXCVAR_GET(fast_bpe) || !g_loading_verified) return false;
+  auto& memory = *rex::system::kernel_state()->memory();
+  const auto src = r3.u32, dst = r4.u32;
+  constexpr auto read = rex::memory::kMemoryProtectRead;
+  // Mirror sub_82096B20's PACH entry size. r31 is the archive and r30 the entry index.
+  if (!Mapped(memory, r31.u32, 8, read)) return false;
+  const auto archive = memory.TranslateVirtual<const uint8_t*>(r31.u32);
+  const auto data = LoadBE32(archive);
+  if (!Mapped(memory, data, 8, read)) return false;
+  const auto header = memory.TranslateVirtual<const uint8_t*>(data);
+  uint32_t extent = LoadBE32(archive + 4);
+  if (std::memcmp(header, "PACH", 4) == 0) {
+    const uint64_t entry = uint64_t(data) + 12 + uint64_t(r30.u32) * 12;
+    if (r30.u32 >= rrxx::loading::little32(header + 4) || entry > UINT32_MAX ||
+        !Mapped(memory, uint32_t(entry), 8, read)) return false;
+    auto fields = memory.TranslateVirtual<const uint8_t*>(uint32_t(entry));
+    if (uint64_t(data) + extent + rrxx::loading::little32(fields) != src) return false;
+    extent = rrxx::loading::little32(fields + 4);
+  } else if (r30.u32 || data != src) {
+    return false;
+  }
+  const auto capacity = LoadingCapacity(memory, dst);
+  if (!capacity || !Mapped(memory, src, extent, read) ||
+      !Mapped(memory, dst, capacity, rex::memory::kMemoryProtectWrite)) return false;
+  auto physical = [&](uint32_t address) -> uint64_t {
+    const auto offset = memory.GetPhysicalAddress(address);
+    return offset == UINT32_MAX ? uint64_t(address) + (1ull << 32) : offset;
+  };
+  const auto from = physical(src), to = physical(dst);
+  if (from < to + capacity && to < from + extent) return false;
+
+  const auto result = rrxx::loading::decodeAsset({memory.TranslateVirtual<const uint8_t*>(src), extent},
+                                                 {memory.TranslateVirtual<uint8_t*>(dst), capacity});
+  if (result == rrxx::loading::Result::fallback) return false;
+  r3.u64 = result == rrxx::loading::Result::success;
   return true;
 }
 
