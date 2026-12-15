@@ -128,8 +128,16 @@ static void curved_grid() {
     assert(effectiveLevel(level) == 2);
     assert(!buildTopology(v, s, m, level));
   }
+  v[1].uv[0] = 0x3c00; // 1
+  v[2].uv[0] = 0x4000; // 2
+  v[2].color[3] = 255;
   for (unsigned n : {2u, 3u, 4u}) {
     assert(buildTopology({v, 3}, {s, 3}, m, n) && pose(m, bones, out));
+    if (n > 2) {
+      const auto &firstInterior = out.at(3 * n);
+      assert(firstInterior.uv[0] == (n == 3 ? 0x3c00 : 0x3a00));
+      assert(firstInterior.color[3] == (n == 3 ? 85 : 64));
+    }
     assert(out.size() == (n + 1) * (n + 2) / 2 &&
            m.indices.size() == 3 * n * n);
     assert(std::memcmp(out.data(), v, 3 * sizeof(Vertex)) == 0);
@@ -160,6 +168,10 @@ static void curved_grid() {
       assert((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]));
     }
   }
+  v[2].uv[0] = 0x7e00; // NaN
+  assert(!buildTopology(v, s, m, 4));
+  assert(!m.divisions && m.faces.size() == 2 && !pose(m, bones, out));
+  v[2].uv[0] = 0;
   std::vector<uint16_t> many;
   // A long strip with distinct sides exceeds the 16-bit vertex budget at 4x.
   std::vector<Vertex> points;
@@ -233,8 +245,16 @@ static void live_comparison() {
   assert(!prefs.triangles());
   prefs.stats = Stats::FPS;
   assert(!prefs.triangles());
+  prefs.enabled = true;
+  prefs.clothing = false;
+  assert(prefs.needsGeometry(Layer::Body, true));
+  assert(!prefs.needsGeometry(Layer::Clothing, false));
+  prefs.enabled = false;
   prefs.stats = Stats::Full;
   assert(prefs.triangles() && !prefs.active());
+  assert(prefs.needsGeometry(Layer::Clothing, false));
+  assert(!prefs.needsGeometry(Layer::Clothing, true));
+  assert(!prefs.needsGeometry(Layer::Unknown, false));
   for (bool body : {false, true})
     for (bool clothing : {false, true}) {
       prefs.body = body;

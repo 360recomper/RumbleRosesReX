@@ -57,13 +57,13 @@ static uint64_t shaderHash(const GuestShader *shader) {
 
 int wireMode(Geometry geometry, uint32_t primitive, uint32_t count) {
   auto &frame = currentFrame();
+  if (!frame.settings.mode && !frame.settings.triangles())
+    return 0;
   const auto &s = state();
   const bool wrestler =
       s.vertex_declaration &&
       wrestlerDraw(shaderHash(s.vertex_shader), s.vertex_declaration->hash,
                    s.vertex_views[0].size, count);
-  if (!frame.settings.mode && !frame.settings.triangles())
-    return 0;
   // Exclude shadow maps, offscreen effects, UI and fullscreen composites.
   const auto &p = s.pipelineState;
   const auto *rt = s.render_target;
@@ -153,7 +153,7 @@ Geometry trySubdivide(uint32_t device, uint32_t primitive, uint32_t base,
     return result;
   auto surface = resolveSurface(dev->indexBuffer, StreamVertexBuffer(*dev, 0),
                                 uint32_t(bytes / sizeof(Vertex)));
-  if (surface.role == Layer::Unknown)
+  if (!options.needsGeometry(surface.role, vs == shadowVS))
     return result;
 
   thread_local std::vector<uint8_t> stream;

@@ -37,11 +37,16 @@ struct Face {
   uint32_t ab, bc, ca;
 };
 struct Mesh {
+  struct Attributes {
+    decltype(Vertex::color) color;
+    decltype(Vertex::uv) uv;
+  };
   unsigned divisions = 0;
   unsigned requiredBones = 1; // Generated vertices always use bone zero.
   std::vector<Face> faces;
   std::vector<Vertex> vertices;
   std::vector<Edge> edges;
+  std::vector<Attributes> attributes; // Generated vertices in pose order.
   std::vector<uint16_t> indices;
 };
 
