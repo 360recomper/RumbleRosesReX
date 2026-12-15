@@ -10,7 +10,7 @@ This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://g
 - **Match testing.** The match probe now includes input scripts for Tag, Street Fight and PHM. A virtual controller script supports live F4 tests. See [AGENTS.md](AGENTS.md) for setup.
 - **Fork updates.** The launcher checks this fork for game releases. GitHub Actions checks the launcher, free camera and SDK patch on main.
 - **Local build.** One command builds the native-capable base game, Title Update 2 and launcher from the same commit, then verifies one ZIP and checks every DLL against its source. Repeat builds keep the shader tool self-contained and support FidelityFX paths with spaces. Publishing requires a separate command, a matching version tag and passing checks. See [BUILDING.md](BUILDING.md).
-- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything, Infinite money, Infinite time and Keep Super Star unlocked work independently. Team cheats apply to the selected team, including CPU wrestlers and tag partners. Team cheats require the base game. Defensive cheats take priority when settings conflict.
+- **Cheats in F4 and launcher Settings** ([PR #15](https://github.com/360recomper/RumbleRosesReX/pull/15), merged into this fork, pending upstream review). Unlock everything, Infinite money, Infinite time and Keep Super Star unlocked work independently. Team cheats apply to the selected team, including CPU wrestlers and tag partners. Submission cheats now work with Title Update 2. Other team cheats still have limited TU2 support. Defensive cheats take priority when settings conflict.
   - **Unlock everything**. Unlocks costumes, items and characters for both teams.
   - **Infinite money**. Keeps the balance at 9,999,999.
   - **Infinite time**. Removes the match time limit in the base game and TU2. Turning it off restores the original limit.
@@ -205,7 +205,7 @@ Open **Cheats** in launcher Settings or press **F4** in game. Changes save immed
 
 Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
 
-Team cheats require the base game without Title Update 2. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
+All four submission cheats support Title Update 2. Use the base game for the full set of team cheats. **Player 1** and **Player 2** each control a whole team, including tag partners and CPU wrestlers.
 
 | Team cheat | What it does |
 |---|---|

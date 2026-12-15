@@ -532,6 +532,24 @@ address = 0x8208AC80  # midpoint cue
 name = "RRXX_InfiniteTime"
 registers = ["r4"]
 
+# Submission check, r3 = hold state before the timer and escape checks.
+[[entrypoint.midasm_hook]]
+address = 0x821C4D58
+name = "RRXX_SubmissionCheats"
+registers = ["r3"]
+
+# Defender input result before decrementing the remaining escape presses.
+[[entrypoint.midasm_hook]]
+address = 0x821C4DCC
+name = "RRXX_PreventSubmissionEscape"
+registers = ["r3", "r28"]
+
+# Only the timeout path sets result 2 here. r28 still holds the attacker.
+[[entrypoint.midasm_hook]]
+address = 0x821C4EC0  # addi r1,r1,128
+name = "RRXX_PreventSubmission"
+registers = ["r3", "r28"]
+
 [[entrypoint.midasm_hook]]
 address = 0x821C3318
 name = "RRXX_SelfTestAct"
