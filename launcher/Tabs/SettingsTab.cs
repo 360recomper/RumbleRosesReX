@@ -137,22 +137,11 @@ public class SettingsTab : ILauncherTab
         tip.SetToolTip(low, "Render scale 1 + FSR upscaling + 4x filtering. Much lighter on the GPU; bloom and blur are left as they are.");
         col.Controls.Add(low);
 
-        static FlowLayoutPanel AddGroup(Control parent, string title)
+        static FlowLayoutPanel Stack(FlowDirection direction = FlowDirection.TopDown) => new()
         {
-            var rows = new FlowLayoutPanel
-            {
-                Visible = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Bg,
-                Margin = new Padding(Theme.S(14), 0, 0, 0),
-            };
-            parent.Controls.Add(Ui.AutoBtn("+ " + title, (sender, _) =>
-            {
-                rows.Visible = !rows.Visible;
-                ((Button)sender!).Text = (rows.Visible ? "− " : "+ ") + title;
-            }));
-            parent.Controls.Add(rows);
-            return rows;
-        }
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = direction, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg,
+        };
 
         void AddCheat(Control parent, string key, string label, bool defaultValue = false)
         {
@@ -163,7 +152,15 @@ public class SettingsTab : ILauncherTab
                 SaveCheat(t => t.Set(key, check.Checked), () => check.Checked = !check.Checked);
         }
 
-        var group = AddGroup(col, "Cheats");
+        var group = Stack();
+        group.Visible = false;
+        group.Margin = new Padding(Theme.S(14), 0, 0, 0);
+        col.Controls.Add(Ui.AutoBtn("+ Cheats", (sender, _) =>
+        {
+            group.Visible = !group.Visible;
+            ((Button)sender!).Text = group.Visible ? "− Cheats" : "+ Cheats";
+        }));
+        col.Controls.Add(group);
         AddCheat(group, "unlock_all", "Unlock everything (costumes, items, characters)");
         AddCheat(group, "infinite_money", "Infinite money");
         AddCheat(group, "infinite_time", "Infinite time");
@@ -192,18 +189,27 @@ public class SettingsTab : ILauncherTab
             + "Super Star unlocks at 80%. In character select, press left/right on \"Normal\" for \"Superstar\"."));
         AddCheat(group, "team_cheats_enabled", "Enable cheats", defaultValue: true);
         group.Controls.Add(Ui.Text("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners."));
+        var teams = Stack(FlowDirection.LeftToRight);
+        group.Controls.Add(teams);
         void AddTeam(string title, string prefix)
         {
-            var team = AddGroup(group, title);
+            var team = Stack();
+            team.AccessibleName = title;
+            team.Margin = new Padding(0, 0, Theme.S(20), 0);
+            teams.Controls.Add(team);
+            team.Controls.Add(Ui.Head(title));
             AddCheat(team, prefix + "infinite_health", "Infinite health");
             AddCheat(team, prefix + "infinite_finishing_moves", "Infinite finishing moves");
             AddCheat(team, prefix + "infinite_submission_endurance", "Infinite submission endurance");
 
             string key = prefix + "humiliation_gain";
             var gain = Combo("Off", "x2", "x4", "Max");
-            gain.AccessibleName = "Humiliation gain";
-            team.Controls.Add(Ui.Text("Humiliation gain", true));
-            team.Controls.Add(gain);
+            gain.Width = Theme.S(90);
+            gain.AccessibleName = title + " Humiliation gain";
+            var gainRow = Stack(FlowDirection.LeftToRight);
+            gainRow.Controls.Add(Ui.Text("Humiliation gain", true));
+            gainRow.Controls.Add(gain);
+            team.Controls.Add(gainRow);
             int previous = 0;
             loadCheats.Add(t =>
             {
