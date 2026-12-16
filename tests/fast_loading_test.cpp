@@ -4,6 +4,8 @@
 
 using namespace rrxx::loading;
 
+static_assert(fast_io_worker && fast_locker_load && fast_bpe);
+
 static void test_worker_delay() {
   assert(workerDelay(16, true, true) == 1);
   assert(workerDelay(16, true, false) == 16);

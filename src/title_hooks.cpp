@@ -709,20 +709,16 @@ void DumpEditComposite(const std::string& why) {
 
 }  // namespace
 
-REXCVAR_DECLARE(bool, fast_io_worker);
-
 void RRXX_LoadingWait(PPCRegister& r3) {
   // Only inspect the worker's active request, never walk the pending queue here.
-  const bool enabled = REXCVAR_GET(fast_io_worker) && g_loading_verified;
+  const bool enabled = rrxx::loading::fast_io_worker && g_loading_verified;
   r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(0x8270C980) != 0);
 }
-
-REXCVAR_DECLARE(bool, fast_locker_load);
 
 namespace {
 
 bool FastLoader(uint32_t object, uint32_t last_offset) {
-  return REXCVAR_GET(fast_locker_load) && g_loading_verified &&
+  return rrxx::loading::fast_locker_load && g_loading_verified &&
          IsLikelyGuestPointer(object) && object <= UINT32_MAX - last_offset - 3;
 }
 
@@ -1394,8 +1390,6 @@ bool RRXX_D3DAllocSpill(PPCRegister& r3, PPCRegister& r29) {
   return true;
 }
 
-REXCVAR_DECLARE(bool, fast_bpe);
-
 namespace {
 
 bool Mapped(rex::memory::Memory& memory, uint32_t address, uint32_t size, uint32_t access) {
@@ -1432,7 +1426,7 @@ uint32_t LoadingCapacity(rex::memory::Memory& memory, uint32_t dst) {
 }  // namespace
 
 bool RRXX_FastBpeDecompress(PPCRegister& r3, PPCRegister& r4, PPCRegister& r30, PPCRegister& r31) {
-  if (!REXCVAR_GET(fast_bpe) || !g_loading_verified) return false;
+  if (!rrxx::loading::fast_bpe || !g_loading_verified) return false;
   auto& memory = *rex::system::kernel_state()->memory();
   const auto src = r3.u32, dst = r4.u32;
   constexpr auto read = rex::memory::kMemoryProtectRead;

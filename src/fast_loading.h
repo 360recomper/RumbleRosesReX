@@ -4,6 +4,10 @@
 
 namespace rrxx::loading {
 
+inline constexpr bool fast_io_worker = true;
+inline constexpr bool fast_locker_load = true;
+inline constexpr bool fast_bpe = true;
+
 constexpr uint32_t workerDelay(uint32_t ms, bool enabled, bool active) {
   return enabled && active && ms == 16 ? 1 : ms;
 }
