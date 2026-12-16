@@ -3168,7 +3168,7 @@ index 00000000..3e6c5a90
 +}
 +}
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..60d4be83 100644
+index 4ede1074..95f97ebd 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -11,21 +11,77 @@
@@ -3251,7 +3251,7 @@ index 4ede1074..60d4be83 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +212,535 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,529 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
@@ -3590,12 +3590,6 @@ index 4ede1074..60d4be83 100644
 +                        "a full-resolution PNG in the screenshots folder.");
 +    ImGui::PopTextWrapPos();
 +  }
-+  if (ImGui::CollapsingHeader("Loading")) {
-+    checkbox("Faster file loading", "fast_io_worker");
-+    checkbox("Faster character and costume loading", "fast_locker_load");
-+    checkbox("Native asset decompression", "fast_bpe");
-+  }
-+
 +  if (ImGui::CollapsingHeader("Cheats")) {
 +    checkbox("Unlock everything", "unlock_all");
 +    checkbox("Infinite money", "infinite_money");
@@ -3788,7 +3782,7 @@ index 4ede1074..60d4be83 100644
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +778,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +772,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
@@ -3842,7 +3836,7 @@ index 4ede1074..60d4be83 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -214,8 +832,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -214,8 +826,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
    ImGui::Separator();
 
@@ -3855,7 +3849,7 @@ index 4ede1074..60d4be83 100644
 
    // Recursive lambda to draw the category tree.
    std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
-@@ -225,12 +845,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -225,12 +839,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
          // Leaf node - selectable
          bool selected = (selected_category_ == node.full_path);
          if (depth > 0)
@@ -3870,7 +3864,7 @@ index 4ede1074..60d4be83 100644
        } else {
          // Parent node with children - use tree node
          ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
-@@ -289,8 +909,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -289,8 +903,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
             (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
    };
 
@@ -3883,7 +3877,7 @@ index 4ede1074..60d4be83 100644
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
-@@ -334,12 +957,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -334,12 +951,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
 
        // Show description as label (e.g. "A button"), not the raw CVAR name
        ImGui::Text("%-20s", entry.description.c_str());
@@ -3899,7 +3893,7 @@ index 4ede1074..60d4be83 100644
 
          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
            capturing_bind_name_.clear();
-@@ -368,7 +992,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -368,7 +986,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            }
          }
        } else {
@@ -3908,7 +3902,7 @@ index 4ede1074..60d4be83 100644
          ImGui::Text("%-10s", current_val.c_str());
          ImGui::SameLine();
          if (ImGui::SmallButton("Rebind##v")) {
-@@ -429,9 +1053,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -429,9 +1047,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
            ImGui::SetTooltip("[%s]", lifecycle_label);
          }
        }
