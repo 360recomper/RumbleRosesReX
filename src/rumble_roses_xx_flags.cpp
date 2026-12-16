@@ -14,11 +14,6 @@ REXCVAR_DEFINE_INT32(rrxx_wireframe_scope, 0, "Native", "0 wrestlers, 1 entire s
 REXCVAR_DEFINE_INT32(rrxx_stats, 0, "Native", "0 off, 1 FPS, 2 FPS and triangle counts").range(0, 2);
 #endif
 
-REXCVAR_DEFINE_BOOL(fast_io_worker, false, "Performance", "Shorten worker waits during active file reads")
-    .lifecycle(rex::cvar::Lifecycle::kHotReload);
-REXCVAR_DEFINE_BOOL(fast_locker_load, false, "Performance", "Advance ready character and costume loading steps together")
-    .lifecycle(rex::cvar::Lifecycle::kHotReload);
-
 REXCVAR_DEFINE_STRING(gpu_backend, "vulkan", "GPU", "Graphics backend: vulkan, d3d12 (experimental)")
     .allowed({"d3d12", "vulkan"})
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
@@ -395,7 +390,4 @@ REXCVAR_DEFINE_INT32(selftest_corner, 0, "Debug",
 
 REXCVAR_DEFINE_BOOL(log_music_scenes, false, "Debug",
                     "R7-MUSIC-BGM-b: log every music scene switch (sub_820828B8: scene, caller) and the rematch check")
-    .lifecycle(rex::cvar::Lifecycle::kHotReload);
-
-REXCVAR_DEFINE_BOOL(fast_bpe, false, "Performance", "Decode supported BPE assets natively")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
