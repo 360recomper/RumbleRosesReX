@@ -20,6 +20,8 @@ For the automated fork build, supply a local assets directory with the USA base 
 
 ### Future fork releases
 
+In [CHANGELOG.md](CHANGELOG.md), move shipped entries from Unreleased to a heading such as `## v1.7.0`. Put the release date and comparison link below the heading so its anchor stays stable. Keep pending work under Unreleased. Group changes by category and omit empty sections.
+
 A push to main or a manual Actions run only performs checks. To prepare a release later, bump both `AppVersion.Launcher` and the project `Version` to the same three-part number above the inherited `1.5.0.3` and any published fork version. Push the reviewed commit to fork main, wait for its push checks to pass, then separately create and push its matching tag. Never tag upstream.
 
 With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (format `vMAJOR.MINOR.PATCH`). From a clean main checkout run this validation command.
@@ -29,6 +31,8 @@ With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (form
 ```
 
 It builds a fresh `RRXX-Recomp-<tag>.zip`, checks the tag, commit, CI, archive and launcher versions, and returns the local result. Only a separate invocation with `-Publish` creates a release. That invocation rebuilds and verifies its own archive. It uploads just the verified ZIP and refuses an existing release.
+
+Replace the generated GitHub notes with a player-facing summary of that version’s changelog entry. Start with **Install or update** and any upgrade warnings. Follow with **New features**, **Improvements**, **Fixes** and **Known issues** where applicable. Omit earlier changes and empty sections. Link **Full changelog** to the version heading on fork main (for example, [v1.7.0](https://github.com/fjdiazt/RumbleRosesReX/blob/main/CHANGELOG.md#v170)). Include the published ZIP’s SHA-256. Verify the rendered notes, links and asset digest on GitHub.
 
 ## 1. Manual build preparation
 
