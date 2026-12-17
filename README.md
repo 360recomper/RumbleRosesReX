@@ -1,6 +1,8 @@
 # Rumble Roses XX Recomp
 
-## Fork changelog · 2026-12-15
+## Fork changelog · 2026-12-17
+
+**v1.7.0** speeds up loading, adds Infinite time and puts both teams’ cheats side by side. Title Update 2 now supports all team cheats and automatic wrestler mesh selection for subdivision.
 
 This fork adds the following changes to [Rumble Roses XX Recomp v1.5c](https://github.com/360recomper/RumbleRosesReX/tree/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
