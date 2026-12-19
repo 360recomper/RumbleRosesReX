@@ -1,6 +1,6 @@
 # Rumble Roses XX Recomp
 
-[Download the latest release](https://github.com/fjdiazt/RumbleRosesReX/releases/latest) · [Fork changelog](https://github.com/fjdiazt/RumbleRosesReX/blob/main/CHANGELOG.md) · [Installation](#install) · [Controls](#controls)
+[Download the latest release](https://github.com/360recomper/RumbleRosesReX/releases/latest) · [Changelog](CHANGELOG.md) · [Installation](#install) · [Controls](#controls)
 
 A native Windows PC port of **Rumble Roses XX** (Xbox 360), made by static recompilation.
 It runs the original game code natively. It is not an emulator.
@@ -51,7 +51,7 @@ to the base game with the current renderer setting.
 
 ### Launcher updates
 
-Use **Play → Check now** to look for a new game release from this fork. Enable automatic update checks on the Play tab to check when the launcher opens.
+Use **Play → Check now** to look for a new game release. Enable automatic update checks on the Play tab to check when the launcher opens.
 
 ## Controls
 
@@ -227,12 +227,11 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 
 ## For developers
 
-This repository is a fork of [360recomper/RumbleRosesReX](https://github.com/360recomper/RumbleRosesReX) (the ReXGlue
-recompilation project for Rumble Roses XX). It contains the project, the title hooks, the launcher source and an
+This repository is based on [wowjinxy/RumbleRosesReX](https://github.com/wowjinxy/RumbleRosesReX) (the ReXGlue
+recompilation setup for Rumble Roses XX). The native renderer source is [rrxx-native](https://github.com/360recomper/rrxx-native). It contains the project, the title hooks, the launcher source and an
 SDK patch. It does not contain game files, generated recompiled code or build products.
-[Build instructions](BUILDING.md) cover the local build command that packages the base game, Title Update 2 and launcher from one commit and verifies the ZIP and DLLs. Publishing uses a separate command, a matching version tag and passing checks. GitHub Actions checks the launcher, free camera and SDK patch on fork main.
+[Build instructions](BUILDING.md) cover the local build command that packages the base game, Title Update 2 and launcher from one commit and verifies the ZIP and DLLs. Publishing uses a separate command, a matching version tag and passing checks. GitHub Actions checks the launcher, free camera and SDK patch on main.
 
-The local match probe has input scripts for Tag, Street Fight and Pure Humiliation Match. The virtual controller helper supports live F4 checks. See [contributor instructions](AGENTS.md) for setup and isolated gameplay probes.
 
 ## Credits
 

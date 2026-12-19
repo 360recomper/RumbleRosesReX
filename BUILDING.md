@@ -4,9 +4,9 @@ Windows 10/11 x64. You need your own `default.xex` from your own copy of the gam
 
 Use Visual Studio with the v143 x64 C++ toolset and runtime, Windows SDK, LLVM/Clang, CMake, Ninja, Git, Python 3, PowerShell 7.3+ and .NET 8 SDK.
 
-## Fork build checks
+## Build checks
 
-On fork main, GitHub Actions checks the launcher, camera and SDK patch with no game files. Run the full build on a trusted Windows PC with the tools below, Git, Python 3, PowerShell 7.3+ and an SDK that can publish .NET 8. The build uses the current commit. Commit source edits first.
+On main, GitHub Actions checks the launcher, camera and SDK patch with no game files. Run the full build on a trusted Windows PC with the tools below, Git, Python 3, PowerShell 7.3+ and an SDK that can publish .NET 8. The build uses the current commit. Commit source edits first.
 
 ```powershell
 # If LLVM isn't in Program Files\LLVM\bin, set $env:RRXX_LLVM_BIN to its bin folder.
@@ -16,15 +16,15 @@ $build
 
 The verified ZIP is at $build.Zip under the private snapshot in source\dist. Compare its SHA-256 with $build.Sha256. A failed invocation returns no package result.
 
-For the automated fork build, supply a local assets directory with the USA base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It compares the generated cheat hooks for both games and runs the camera and input tests locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or SDK or native patches change. Use `-Jobs 4` (default) to limit compiler parallelism.
+For the automated build, supply a local assets directory with the USA base XEX and both TU2 inputs listed below. The script verifies the input hashes before building. It discovers the x64 Visual Studio tools, prepares pinned graphics sources and builds the SDK, native shader tools, Feeder and OptiScaler. It embeds the matching graphics package in the launcher. Temporal starts off. It compares the generated cheat hooks for both games and runs the camera and input tests locally. Keep the work directory private. It contains game inputs and generated code. Each invocation uses a new output folder. The deps directory is a local cache. Use one job at a time per work directory and a fresh work directory when dependency pins or SDK or native patches change. Use `-Jobs 4` (default) to limit compiler parallelism.
 
-### Future fork releases
+### Releases
 
 In [CHANGELOG.md](CHANGELOG.md), move shipped entries from Unreleased to a heading such as `## v1.7.0`. Put the release date and comparison link below the heading so its anchor stays stable. Keep pending work under Unreleased. Group changes by category and omit empty sections.
 
-A push to main or a manual Actions run only performs checks. To prepare a release later, bump both `AppVersion.Launcher` and the project `Version` to the same three-part number above the inherited `1.5.0.3` and any published fork version. Push the reviewed commit to fork main, wait for its push checks to pass, then separately create and push its matching tag. Never tag upstream.
+A push to main or a manual Actions run only performs checks. To prepare a release later, bump both `AppVersion.Launcher` and the project `Version` to the same three-part number above the last published release (and above Vholf's fork releases v1.6.0 and v1.7.0, so the numbers never collide). Push the reviewed commit to main, wait for its push checks to pass, then separately create and push its matching tag.
 
-With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (format `vMAJOR.MINOR.PATCH`). From a clean main checkout run this validation command.
+With GitHub CLI authenticated to the repository, set `$tag` to that existing tag (format `vMAJOR.MINOR.PATCH`). From a clean main checkout run this validation command.
 
 ```powershell
 ./build/publish-fork.ps1 -Tag $tag -Assets ../game/assets -WorkRoot "$env:TEMP/RRXX build check"
@@ -32,11 +32,11 @@ With GitHub CLI authenticated to the fork, set `$tag` to that existing tag (form
 
 It builds a fresh `RRXX-Recomp-<tag>.zip`, checks the tag, commit, CI, archive and launcher versions, and returns the local result. Only a separate invocation with `-Publish` creates a release. That invocation rebuilds and verifies its own archive. It uploads just the verified ZIP and refuses an existing release.
 
-Replace the generated GitHub notes with a player-facing summary of that version’s changelog entry. Start with **Install or update** and any upgrade warnings. Follow with **New features**, **Improvements**, **Fixes** and **Known issues** where applicable. Omit earlier changes and empty sections. Link **Full changelog** to the version heading on fork main (for example, [v1.7.0](https://github.com/fjdiazt/RumbleRosesReX/blob/main/CHANGELOG.md#v170)). Include the published ZIP’s SHA-256. Verify the rendered notes, links and asset digest on GitHub.
+Replace the generated GitHub notes with a player-facing summary of that version’s changelog entry. Start with **Install or update** and any upgrade warnings. Follow with **New features**, **Improvements**, **Fixes** and **Known issues** where applicable. Omit earlier changes and empty sections. Link **Full changelog** to the version's heading in CHANGELOG.md on main. Include the published ZIP’s SHA-256. Verify the rendered notes, links and asset digest on GitHub.
 
 ## 1. Manual build preparation
 
-Run these steps from the repo root in an x64 Visual Studio developer shell. The automated fork build above already runs them in its own dependency cache.
+Run these steps from the repo root in an x64 Visual Studio developer shell. The automated build above already runs them in its own dependency cache.
 
 ```powershell
 pwsh -NoProfile -File build/prepare-graphics.ps1

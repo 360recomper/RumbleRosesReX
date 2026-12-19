@@ -7,7 +7,7 @@ param(
     [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
-$repo = 'fjdiazt/RumbleRosesReX'
+$repo = '360recomper/RumbleRosesReX'
 $root = Split-Path $PSScriptRoot
 $verify = "$PSScriptRoot\verify-release.ps1"
 if ($Tag -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'Expected vMAJOR.MINOR.PATCH' }

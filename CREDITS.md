@@ -7,6 +7,7 @@
 - **xenia-canary game-patches contributors**: the original bloom and blur patches, ported here as settings
 - **AMD FidelityFX SDK** (Advanced Micro Devices, MIT): the CAS sharpening shader behind F4 > Sharpening (licence: `licenses\AMD-FidelityFX-SDK-MIT.txt`)
 - **mariokart64n**: research on the DLC costume format
+- **Vholf** ([fjdiazt](https://github.com/fjdiazt/RumbleRosesReX)): free camera and photos, Title Update 2 and Japanese disc support, team cheats, F4 game options, F4 scaling and controller fixes, settings fixes, wrestler subdivision, D3D12 DLAA/DLSS 5, faster loading, build and test tooling
 - **shengsi0928**: [loading optimizations and guest function research](https://github.com/shengsi0928/RumbleRosesReX/commit/c4a10924a5a130538d4a0cd0807ff366c26a8662)
 
 ## Third-party licences (`licenses\`)

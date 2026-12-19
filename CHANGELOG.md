@@ -1,16 +1,17 @@
-# Rumble Roses XX Recomp fork changelog
+# Rumble Roses XX Recomp changelog
 
-This fork starts at [upstream v1.5c, `d43dfce`](https://github.com/360recomper/RumbleRosesReX/commit/d43dfcef3e9890d94c5022b4b0f350b15a6f556d). The entries below cover changes made after the split. Each release links to its download and complete commit history.
-
-[Unreleased](#unreleased) · [v1.7.0](#v170) · [v1.6.0](#v160) · [Current controls and compatibility](README.md)
+Changes after [v1.5c, `d43dfce`](https://github.com/360recomper/RumbleRosesReX/commit/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
 ## Unreleased
 
-### Documentation
+### Merged from Vholf's fork
 
-- Moved fork history from the README to this changelog. GitHub release notes now cover one version at a time.
+Everything in the v1.7.0 and v1.6.0 sections below was built by **Vholf** and first released in the fork
+[fjdiazt/RumbleRosesReX](https://github.com/fjdiazt/RumbleRosesReX), including pull requests #9 to #18 of this repository.
+It is merged here unchanged, except that the launcher's update check, CI and release script point at this repository.
+The version numbers below are the fork's own releases.
 
-## v1.7.0
+## v1.7.0 (Vholf's fork)
 
 2026-12-17 · [Download](https://github.com/fjdiazt/RumbleRosesReX/releases/tag/v1.7.0) · [All changes since v1.6.0](https://github.com/fjdiazt/RumbleRosesReX/compare/v1.6.0...v1.7.0)
 
@@ -29,7 +30,7 @@ This fork starts at [upstream v1.5c, `d43dfce`](https://github.com/360recomper/R
 
 - Added checks for loading hooks and 18 cheat calls in each generated game build. Extended tests for file loading, decompression and wrestler mesh selection.
 
-## v1.6.0
+## v1.6.0 (Vholf's fork)
 
 2026-12-14 · [Download](https://github.com/fjdiazt/RumbleRosesReX/releases/tag/v1.6.0) · [All changes since the fork split](https://github.com/fjdiazt/RumbleRosesReX/compare/d43dfcef3e9890d94c5022b4b0f350b15a6f556d...v1.6.0)
 

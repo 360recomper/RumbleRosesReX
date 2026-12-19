@@ -14,7 +14,7 @@ namespace RRXXLauncher;
 /// </summary>
 public static class Updater
 {
-    public const string Repo = "fjdiazt/RumbleRosesReX";
+    public const string Repo = "360recomper/RumbleRosesReX";
     const string AddonRepo = "360recomper/RumbleRosesReX";
     public const string AddonPage = "https://github.com/" + AddonRepo + "/releases/latest";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
@@ -57,7 +57,7 @@ public static class Updater
         using var http = Http(TimeSpan.FromSeconds(15));
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
-        // GitHub returns 404 until the fork publishes its first release.
+        // GitHub returns 404 until the repository publishes its first release.
         if (repo == Repo && response.StatusCode == System.Net.HttpStatusCode.NotFound)
             return new Release(AppVersion.Installed, "No releases yet", ReleasesPage, null);
         response.EnsureSuccessStatusCode();

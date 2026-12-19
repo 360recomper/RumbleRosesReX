@@ -1,4 +1,4 @@
-name: Fork checks
+name: Checks
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   checks:
-    if: github.repository == 'fjdiazt/RumbleRosesReX' && github.ref == 'refs/heads/main'
+    if: github.repository == '360recomper/RumbleRosesReX' && github.ref == 'refs/heads/main'
     name: Launcher, camera and SDK patch
     runs-on: windows-2022
     timeout-minutes: 30
@@ -58,10 +58,10 @@ jobs:
           }
           & "$src/tests/native-test.ps1" -Work "$env:RUNNER_TEMP/smoke"
 
-      - name: Check fork update feed
+      - name: Check update feed
         run: |
           $updater = Get-Content launcher/Updater.cs -Raw
-          if (!$updater.Contains('Repo = "fjdiazt/RumbleRosesReX"') -or
+          if (!$updater.Contains('Repo = "360recomper/RumbleRosesReX"') -or
               !$updater.Contains('AddonRepo = "360recomper/RumbleRosesReX"') -or
               (Select-String -Quiet -Path launcher/Dlss5.cs -Pattern 'Updater\.FetchLatestAddon\(') -or
               !(Select-String -Quiet -Path launcher/Dlss5.cs -SimpleMatch 'Pin is not { Length: 64 }') -or
