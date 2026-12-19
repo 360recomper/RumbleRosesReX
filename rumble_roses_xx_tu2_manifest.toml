@@ -1,0 +1,647 @@
+# Title Update 2, media 1A6D4362. Hook names match the base manifest.
+[project]
+name = "rumble_roses_xx"
+sdk_version = "0.10.0"
+game_root = "assets"
+
+[entrypoint]
+file_path = "assets/tu2/default.xex"
+out_directory_path = "generated/tu2"
+setjmp_address = 0x82473480
+longjmp_address = 0x82473230
+
+# Manual function seeds. TU2 emits the slot-0x2C dispatcher in three locations.
+functions."82365718" = { name = "sub_82365718" }
+functions."823656C0" = { name = "sub_823656C0" }
+functions."82345C90" = { name = "sub_82345C90" }
+functions."821CBB70" = { name = "sub_821CBB70" }
+functions."821FA080" = { name = "sub_821FA080" }
+functions."823769CC" = { name = "sub_823769CC" }
+functions."821D2DC8" = { name = "sub_821D2DC8" }
+functions."8238A9C8" = { name = "sub_8238A9C8" }
+functions."821CB9A8" = { name = "sub_821CB9A8" }
+functions."82195B28" = { name = "sub_82195B28" }
+functions."82163188" = { name = "sub_82163188" }
+functions."82215C68" = { name = "sub_82215C68" }
+functions."82215C60" = { name = "sub_82215C60" }
+functions."8207F4F8" = { name = "sub_8207F4F8" }
+functions."8212CE00" = { name = "sub_8212CE00" }
+functions."82130608" = { name = "sub_82130608" }
+functions."82134A40" = { name = "sub_82134A40" }
+functions."82154240" = { name = "sub_82154240" }
+functions."821D2DE8" = { name = "sub_821D2DE8" }
+functions."821D2E08" = { name = "sub_821D2E08" }
+functions."822FEFC8" = { name = "sub_822FEFC8" }
+functions."8232D208" = { name = "sub_8232D208" }
+functions."8232D218" = { name = "sub_8232D218" }
+functions."82348A00" = { name = "sub_82348A00" }
+functions."82348A08" = { name = "sub_82348A08" }
+functions."82348A10" = { name = "sub_82348A10" }
+functions."82348A18" = { name = "sub_82348A18" }
+functions."82348A40" = { name = "sub_82348A40" }
+functions."82348A48" = { name = "sub_82348A48" }
+functions."82348A58" = { name = "sub_82348A58" }
+functions."82348A68" = { name = "sub_82348A68" }
+functions."8234A548" = { name = "sub_8234A548" }
+functions."8234A550" = { name = "sub_8234A550" }
+functions."82352240" = { name = "sub_82352240" }
+functions."82352220" = { name = "sub_82352220" }
+functions."8236C980" = { name = "sub_8236C980" }
+functions."82379418" = { name = "sub_82379418" }
+functions."823895D8" = { name = "sub_823895D8" }
+functions."823895B0" = { name = "sub_823895B0" }
+functions."823895D0" = { name = "sub_823895D0" }
+functions."823897D8" = { name = "sub_823897D8" }
+functions."823897F8" = { name = "sub_823897F8" }
+functions."82389818" = { name = "sub_82389818" }
+functions."82389838" = { name = "sub_82389838" }
+functions."82389858" = { name = "sub_82389858" }
+functions."82389878" = { name = "sub_82389878" }
+functions."82389898" = { name = "sub_82389898" }
+functions."823898B8" = { name = "sub_823898B8" }
+functions."823898D8" = { name = "sub_823898D8" }
+functions."823898F8" = { name = "sub_823898F8" }
+functions."8238FE98" = { name = "sub_8238FE98" }
+functions."82463698" = { name = "sub_82463698" }
+
+# TU2 vtable targets folded into adjacent functions by codegen discovery.
+functions."82137528" = { name = "sub_82137528" }
+functions."82345048" = { name = "sub_82345048" }
+functions."82389590" = { name = "sub_82389590" }
+functions."823895F0" = { name = "sub_823895F0" }
+
+# Index buffer creation can recycle a guest address from a previous model.
+[[entrypoint.midasm_hook]]
+address = 0x8206DB84
+name = "RRXX_ForgetSurface"
+registers = ["r31"]
+
+# JBOY section setup, immediately after both buffers have been installed.
+[[entrypoint.midasm_hook]]
+address = 0x82163EB0
+name = "RRXX_RegisterSurface"
+registers = ["r24", "r29", "r22"]
+
+# Release bindings before the loader queues this model's index buffers for deletion.
+[[entrypoint.midasm_hook]]
+address = 0x82162F94
+name = "RRXX_ReleaseSurfaces"
+registers = ["r4", "r5"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8226C964
+name = "RRXX_BloomPass1"
+registers = ["r6"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8226C988
+name = "RRXX_BloomPass2"
+registers = ["r6"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8226C758
+name = "RRXX_BlurPass"
+registers = ["r6"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8226C8DC
+name = "RRXX_BlurPass"
+registers = ["r6"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8226E64C
+name = "RRXX_SkipBlurQuad"
+jump_address_on_true = 0x8226E650
+
+[[entrypoint.midasm_hook]]
+address = 0x8216A744
+name = "RRXX_SkipNullResolve"
+registers = ["r6"]
+jump_address_on_true = 0x8216A748
+
+[[entrypoint.midasm_hook]]
+address = 0x8216E3D0
+name = "RRXX_ApplyCheats"
+
+[[entrypoint.midasm_hook]]
+address = 0x82260FA4
+name = "RRXX_DebugEventMenu"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82092370
+name = "RRXX_LogAssetPath"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82180BE0
+name = "RRXX_LambdaPart"
+registers = ["r3", "r4", "r5", "r6", "r7", "r12", "r21"]
+after_instruction = true
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8220B6B0
+name = "RRXX_LambdaDlcPartCode"
+registers = ["r9", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82217500
+name = "RRXX_LogPartB"
+registers = ["r3", "r4", "r5", "r6", "r7", "r12"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82209640
+name = "RRXX_LogPartCtor"
+registers = ["r4", "r5", "r6", "r12"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822183B8
+name = "RRXX_LogRecordLoadG"
+registers = ["r3", "r4", "r5"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82180498
+name = "RRXX_LogRecordLoadEdit"
+registers = ["r3", "r4", "r5"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82213440
+name = "RRXX_LogBodyBuiltin"
+registers = ["r3", "r4", "r5", "r6"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822136D8
+name = "RRXX_LogBodyLambda"
+registers = ["r3", "r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82213138
+name = "RRXX_LogBodyLambdaAll"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8227A1B8
+name = "RRXX_LogDlcPart"
+registers = ["r3", "r4", "r12"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82215768
+name = "RRXX_LogRecordSaveG"
+registers = ["r3", "r4", "r5"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82180DA0
+name = "RRXX_LogLockerTick"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8227AE08
+name = "RRXX_LogDlcRead"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214CFB0
+name = "RRXX_StageFromCursor"
+registers = ["r3"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8214CF68
+name = "RRXX_CursorFromStage"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8214D5E8
+name = "RRXX_StageNext"
+registers = ["r10", "r31"]
+jump_address_on_true = 0x8214D684
+
+[[entrypoint.midasm_hook]]
+address = 0x8214D614
+name = "RRXX_StagePrev"
+registers = ["r10", "r31"]
+jump_address_on_true = 0x8214D684
+
+[[entrypoint.midasm_hook]]
+address = 0x8214D0A0
+name = "RRXX_StageCount"
+registers = ["r5"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x820E39D8
+name = "RRXX_StageIdWritten_820E3700"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x820E6094
+name = "RRXX_StageIdWritten_820E5DBC"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82133948
+name = "RRXX_StageIdWritten_82133630"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822963B8
+name = "RRXX_StageIdWritten_82295BD0"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82297808
+name = "RRXX_StageIdWritten_82297020"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8229ABD0
+name = "RRXX_StageIdWritten_8229A3E0"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8229ADB0
+name = "RRXX_StageIdWritten_8229A5C0"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822A5080
+name = "RRXX_StageIdWritten_822A4890"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822AA0D0
+name = "RRXX_StageIdWritten_822A9910"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822AC554
+name = "RRXX_StageIdWritten_822ABDF4"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822AC68C
+name = "RRXX_StageIdWritten_822ABEF4"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822AC754
+name = "RRXX_StageIdWritten_822ABFBC"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822ACC18
+name = "RRXX_StageIdWritten_822AC478"
+registers = []
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8215724C
+name = "RRXX_StageFileId"
+registers = ["r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82157280
+name = "RRXX_StageFileId"
+registers = ["r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820619FC
+name = "RRXX_HeapBlockAlloc"
+registers = ["r3", "r4"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82061A04
+name = "RRXX_HeapBlockGot"
+registers = ["r31"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82061A0C
+name = "RRXX_HeapBlockClear"
+registers = ["r4"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x82061A34
+name = "RRXX_HeapSizes"
+registers = ["r4", "r5"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x820631E0
+name = "RRXX_D3DAllocArgs"
+registers = ["r3", "r4", "r5", "r6", "r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820631E8
+name = "RRXX_D3DAllocSpillTu2"
+registers = ["r3"]
+jump_address_on_true = 0x820631EC
+
+[[entrypoint.midasm_hook]]
+address = 0x82090694
+name = "RRXX_DefaultHeapMove"
+registers = ["r23", "r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208FF1C
+name = "RRXX_LogHeaps"
+
+[[entrypoint.midasm_hook]]
+address = 0x8208FFA4
+name = "RRXX_HeapAllocFailed"
+registers = ["r4", "r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82090AC0
+name = "RRXX_HeapAllocFailed2"
+registers = ["r28", "r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820859D8
+name = "RRXX_ExtraMusicEntry"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822C8828
+name = "RRXX_EditTitantron"
+registers = ["r4", "r11"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822C8944
+name = "RRXX_EditTitantron"
+registers = ["r4", "r11"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822C89AC
+name = "RRXX_EditTitantron"
+registers = ["r4", "r11"]
+after_instruction = true
+
+[[entrypoint.midasm_hook]]
+address = 0x820E0B50
+name = "RRXX_LogLookupHit"
+registers = ["r9"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820E0B38
+name = "RRXX_LogLookupMiss"
+registers = ["r9"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821B60E8
+name = "RRXX_LogMoveStart"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821D4098
+name = "RRXX_LogCameraMode"
+registers = ["r3", "r4", "r5"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821E4DE8
+name = "RRXX_LogHoldCam"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821E81F0
+name = "RRXX_LogSinkApply"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821B15B8
+name = "RRXX_ComboWindow"
+registers = ["r3"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8219DCB4
+name = "RRXX_TopRopeStandingLethal"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821ABF88
+name = "RRXX_PinRefLog"
+registers = ["r6", "r29", "r31"]
+
+# After the referee's pin eligibility checks, r7 is the pinned wrestler.
+[[entrypoint.midasm_hook]]
+address = 0x821ABFAC  # lwz r6,608(r7)
+name = "RRXX_InstantPinEscape"
+registers = ["r7"]
+jump_address_on_true = 0x821ABFDC  # normal kick-out
+
+[[entrypoint.midasm_hook]]
+address = 0x821ABFB0
+name = "RRXX_PinKickoutLatch"
+registers = ["r6", "r7", "r11", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82260930
+name = "RRXX_MatchCamMinDist"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82198F88
+name = "RRXX_TopRopeStandingStart"
+registers = ["r27", "r30"]
+jump_address_on_true = 0x82199224
+
+[[entrypoint.midasm_hook]]
+address = 0x8219929C
+name = "RRXX_TopRopeCornerBefore"
+registers = ["r27", "r30", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821992BC
+name = "RRXX_TopRopeCornerAfter"
+registers = ["r27", "r30", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82157580
+name = "RRXX_LogSobjRequest"
+registers = ["r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8215760C
+name = "RRXX_LogSobjResult"
+registers = ["r3", "r27"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82092670
+name = "RRXX_LogPathLookup"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8209268C
+name = "RRXX_LogPathResult"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822BF16C
+name = "RRXX_RematchBGM"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820829F0
+name = "RRXX_LogMusicScene"
+registers = ["r3", "r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8218EA70
+name = "RRXX_LogMusicPlay"
+registers = ["r3", "r5", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821A39C0
+name = "RRXX_GuardBgmCueStop"
+registers = ["r3", "r12", "r31"]
+after_instruction = true
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x821A2F60
+name = "RRXX_GuardBgmCueDestroy"
+registers = ["r3", "r12", "r31"]
+after_instruction = true
+return_on_true = true
+
+# Infinite time uses the game’s no-limit rule without changing the saved rules or elapsed frames.
+[[entrypoint.midasm_hook]]
+address = 0x821ACED4  # match timeout
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228E744  # remaining time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228E8DC  # elapsed time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208C2CC  # final countdown calls
+name = "RRXX_InfiniteTime"
+registers = ["r8"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208AC80  # midpoint cue
+name = "RRXX_InfiniteTime"
+registers = ["r4"]
+
+# H-gauge gain before stfs f0,0(r31). The caller at 0x821AE7F4 keeps the attacker in r29.
+[[entrypoint.midasm_hook]]
+address = 0x821CD72C
+name = "RRXX_HumiliationGain"
+registers = ["r31", "r29", "f12", "f0", "f13"]
+
+# Knockout event, before recording a defeat for the wrestler in r3.
+[[entrypoint.midasm_hook]]
+address = 0x82201A80
+name = "RRXX_PreventKO"
+registers = ["r3"]
+return_on_true = true
+
+# Reversal result before restoring the defender (r30) and attacker (r29).
+[[entrypoint.midasm_hook]]
+address = 0x822055A8
+name = "RRXX_Reversal"
+registers = ["r3", "r30", "r29"]
+
+# Grapple timeout: skip the new act and variant stores, then restart the paired animation.
+[[entrypoint.midasm_hook]]
+address = 0x820D3068
+name = "RRXX_PreventGrappleEscape"
+registers = ["r28", "r11"]
+jump_address_on_true = 0x820D307C
+
+# Skip only the pinned wrestler's meter check. Still honor the referee's decision.
+[[entrypoint.midasm_hook]]
+address = 0x821C0998
+name = "RRXX_PreventPinEscape"
+registers = ["r31", "r11"]
+jump_address_on_true = 0x821C09A4
+
+# The deciding count has loaded the pinned wrestler into r3.
+[[entrypoint.midasm_hook]]
+address = 0x821AC048  # bl sub_821ABBC0
+name = "RRXX_PreventPinfall"
+registers = ["r3"]
+jump_address_on_true = 0x821ABFDC  # normal kick-out
+
+# Submission check, r3 = hold state before the timer and escape checks.
+[[entrypoint.midasm_hook]]
+address = 0x821C4D58
+name = "RRXX_SubmissionCheats"
+registers = ["r3"]
+
+# Defender input result before decrementing the remaining escape presses.
+[[entrypoint.midasm_hook]]
+address = 0x821C4DCC
+name = "RRXX_PreventSubmissionEscape"
+registers = ["r3", "r28"]
+
+# Only the timeout path sets result 2 here. r28 still holds the attacker.
+[[entrypoint.midasm_hook]]
+address = 0x821C4EC0  # addi r1,r1,128
+name = "RRXX_PreventSubmission"
+registers = ["r3", "r28"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821C3318
+name = "RRXX_SelfTestAct"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820D3DCC
+name = "RRXX_PropParticipant"
+registers = ["r8", "r9", "r18", "r20", "r27"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821D0A70
+name = "RRXX_EntranceQueuePick"
+registers = ["r3", "r4"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822AA30C
+name = "RRXX_EventStart"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82065638  # Worker sleep before the next file request step
+name = "RRXX_LoadingWait"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82096E4C  # BPE call. A handled request supplies the result and resumes at the epilogue.
+name = "RRXX_FastBpeDecompress"
+registers = ["r3", "r4", "r30", "r31"]
+jump_address_on_true = 0x82096E54

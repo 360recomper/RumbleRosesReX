@@ -99,6 +99,23 @@ index 48100bef..980ff9e0 100644
    std::unique_ptr<Entry> root_entry_;
    bool read_only_;
    bool allow_share_delete_;
+diff --git a/include/rex/filesystem/devices/host_path_entry.h b/include/rex/filesystem/devices/host_path_entry.h
+index e061b06..75e1181 100644
+--- a/include/rex/filesystem/devices/host_path_entry.h
++++ b/include/rex/filesystem/devices/host_path_entry.h
+@@ -32,6 +32,12 @@ class HostPathEntry : public Entry {
+
+   const std::filesystem::path& host_path() const { return host_path_; }
+
++  // Before guest startup only. Keep the guest name and refresh the backing file size.
++  void SetFileOverride(const std::filesystem::path& path) {
++    host_path_ = path;
++    update();
++  }
++
+   X_STATUS Open(uint32_t desired_access, File** out_file) override;
+   bool Truncate() override;
+
 diff --git a/include/rex/graphics/null/graphics_system.h b/include/rex/graphics/null/graphics_system.h
 new file mode 100644
 index 00000000..21f3cf87
@@ -176,7 +193,7 @@ index 00000000..b15404a5
 +
 +}  // namespace rex::graphics::draw_trace
 diff --git a/include/rex/input/input_system.h b/include/rex/input/input_system.h
-index 1cb3faa5..ebfde3b0 100644
+index 1cb3faa5..718a0c59 100644
 --- a/include/rex/input/input_system.h
 +++ b/include/rex/input/input_system.h
 @@ -10,6 +10,7 @@
@@ -187,17 +204,20 @@ index 1cb3faa5..ebfde3b0 100644
  #include <memory>
  #include <vector>
  
-@@ -25,6 +26,9 @@ class Window;
+@@ -25,6 +26,12 @@ class Window;
  
  namespace rex::input {
  
 +/// Set by the app (e.g. on window focus loss) to hide the pad from the game.
 +inline std::atomic<bool> g_input_blocked{false};
 +
++/// Whether this thread's last GetState read a controller without UI capture.
++bool PadAvailable();
++
  class InputSystem : public system::IInputSystem {
   public:
    explicit InputSystem(rex::ui::Window* window);
-@@ -38,6 +42,9 @@ class InputSystem : public system::IInputSystem {
+@@ -38,6 +45,9 @@ class InputSystem : public system::IInputSystem {
    void AddDriver(std::unique_ptr<InputDriver> driver);
    void AttachWindow(rex::ui::Window* window);
    void SetActiveCallback(std::function<bool()> callback);
@@ -207,7 +227,7 @@ index 1cb3faa5..ebfde3b0 100644
  
    /// Replaces any previous assignment. Call before the guest starts polling.
    void SetDeviceAssignment(std::unique_ptr<DeviceAssignment> assignment);
-@@ -55,6 +62,7 @@ class InputSystem : public system::IInputSystem {
+@@ -55,6 +65,7 @@ class InputSystem : public system::IInputSystem {
    const DeviceInfo* DeviceInfoFor(DeviceId id) const;
  
    rex::ui::Window* window_ = nullptr;
@@ -380,7 +400,7 @@ index a7ab6b30..de55ece3 100644
    ImGuiDialog(ImGuiDrawer* imgui_drawer);
  
 diff --git a/include/rex/ui/imgui_drawer.h b/include/rex/ui/imgui_drawer.h
-index a570fa00..983fe09f 100644
+index a570fa0..2fa269c 100644
 --- a/include/rex/ui/imgui_drawer.h
 +++ b/include/rex/ui/imgui_drawer.h
 @@ -12,6 +12,7 @@
@@ -391,17 +411,19 @@ index a570fa00..983fe09f 100644
  #include <cstddef>
  #include <cstdint>
  #include <functional>
-@@ -40,6 +41,9 @@ class ImGuiDrawer : public WindowInputListener, public UIDrawer {
+@@ -40,6 +41,11 @@ class ImGuiDrawer : public WindowInputListener, public UIDrawer {
    ~ImGuiDrawer();
  
    ImGuiIO& GetIO();
++  float WindowDpiScale() const;
++  ImFont* SettingsFont(float physical_px) const;
 +  // Latest pad state for ImGui navigation (thread-safe; call from any thread).
 +  // active=false releases all pad keys and turns pad navigation off.
 +  void SetGamepadInput(bool active, uint16_t buttons, int16_t lx, int16_t ly);
  
    // Per-overlay styling, patched by the consumer in OnConfigureStyle.
    Style& style() { return style_; }
-@@ -76,6 +80,10 @@ class ImGuiDrawer : public WindowInputListener, public UIDrawer {
+@@ -76,6 +82,10 @@ class ImGuiDrawer : public WindowInputListener, public UIDrawer {
  
   private:
    void Initialize();
@@ -411,6 +433,14 @@ index a570fa00..983fe09f 100644
 +  bool gamepad_prev_active_ = false;
  
    void SetupFontTexture();
+
+@@ -96,6 +106,7 @@ class ImGuiDrawer : public WindowInputListener, public UIDrawer {
+   FontSetupCallback font_setup_;
+   StyleSetupCallback style_setup_;
+   Style style_;
++  ImFont* settings_fonts_[4] = {};
+
+   ImGuiContext* internal_state_ = nullptr;
  
 diff --git a/include/rex/ui/overlay/achievement_toast.h b/include/rex/ui/overlay/achievement_toast.h
 index 76426017..135d7a51 100644
@@ -426,7 +456,7 @@ index 76426017..135d7a51 100644
    void OnDraw(ImGuiIO& io) override;
  
 diff --git a/include/rex/ui/overlay/settings_overlay.h b/include/rex/ui/overlay/settings_overlay.h
-index 5b80eac0..f622e42b 100644
+index 5b80eac..40d3790 100644
 --- a/include/rex/ui/overlay/settings_overlay.h
 +++ b/include/rex/ui/overlay/settings_overlay.h
 @@ -11,6 +11,7 @@
@@ -437,7 +467,7 @@ index 5b80eac0..f622e42b 100644
  #include <string>
  #include <rex/ui/imgui_dialog.h>
  
-@@ -19,14 +20,27 @@ namespace rex::ui {
+@@ -19,14 +20,31 @@ namespace rex::ui {
  class SettingsDialog : public ImGuiDialog {
   public:
    // config_path: where "Save to config" writes (e.g. exe_dir / "app.toml")
@@ -449,12 +479,16 @@ index 5b80eac0..f622e42b 100644
  
 +  // Called when the pad's B button is pressed with no popup open (close request).
 +  void set_on_close(std::function<void()> fn) { on_close_ = std::move(fn); }
++  void set_pad_mode(bool enabled) { pad_mode_ = enabled; }
 +
   protected:
    void OnDraw(ImGuiIO& io) override;
  
   private:
-+  void DrawQuickSettings();
++  void DrawQuickSettings(float scale, int percent);
++  float last_scale_ = 0;
++  float last_dpi_ = 0;
++  ImVec2 last_display_size_{};
 +
    std::filesystem::path config_path_;
 +  std::function<void()> on_quit_;
@@ -607,7 +641,7 @@ index 11b83bea..dbd27c15 100644
                                uint8_t* output_buffer) {
    // Loop through every sample, convert and drop it into the output array.
 diff --git a/src/core/cvar.cpp b/src/core/cvar.cpp
-index 228728de..14d94f82 100644
+index 228728de..fabeb2dd 100644
 --- a/src/core/cvar.cpp
 +++ b/src/core/cvar.cpp
 @@ -20,6 +20,7 @@
@@ -618,7 +652,7 @@ index 228728de..14d94f82 100644
  #include <rex/logging.h>
  #include <rex/platform/env.h>
  
-@@ -67,6 +68,27 @@ std::unordered_map<std::string, PendingValues>& GetPendingValuesStorage() {
+@@ -67,6 +68,28 @@ std::unordered_map<std::string, PendingValues>& GetPendingValuesStorage() {
    return pending;
  }
  
@@ -639,14 +673,15 @@ index 228728de..14d94f82 100644
 +    return it->second;
 +  }
 +  std::string value = entry.getter();
-+  if (value == entry.default_value) return std::nullopt;
++  // A saved default still matters after reload: the launcher may assume a different value.
++  if (entry.source == Source::kDefault && value == entry.default_value) return std::nullopt;
 +  return value;
 +}
 +
  // Convert flag name to environment variable: gpu_vsync -> REX_GPU_VSYNC
  std::string FlagNameToEnvVar(std::string_view name) {
    std::string result = "REX_";
-@@ -114,6 +136,10 @@ void ApplyTomlTable(const toml::table& table, const std::string& prefix) {
+@@ -114,6 +137,10 @@ void ApplyTomlTable(const toml::table& table, const std::string& prefix) {
          REXLOG_WARN("Config: unsupported type for key '{}'", full_key);
          continue;
        }
@@ -657,7 +692,7 @@ index 228728de..14d94f82 100644
  
        if (GetFlagInfo(full_key) == nullptr) {
          std::lock_guard lock(GetRegistryMutex());
-@@ -539,11 +565,11 @@ std::string SerializeToTOML() {
+@@ -539,11 +566,11 @@ std::string SerializeToTOML() {
    std::lock_guard lock(GetRegistryMutex());
    std::string result;
    for (const auto& entry : GetRegistryStorage()) {
@@ -672,7 +707,7 @@ index 228728de..14d94f82 100644
        }
      }
    }
-@@ -554,11 +580,12 @@ std::string SerializeToTOML(std::string_view category) {
+@@ -554,11 +581,12 @@ std::string SerializeToTOML(std::string_view category) {
    std::lock_guard lock(GetRegistryMutex());
    std::string result;
    for (const auto& entry : GetRegistryStorage()) {
@@ -688,7 +723,7 @@ index 228728de..14d94f82 100644
        }
      }
    }
-@@ -638,16 +665,20 @@ std::vector<std::string> Init(int argc, char** argv) {
+@@ -638,16 +666,20 @@ std::vector<std::string> Init(int argc, char** argv) {
  
  void LoadConfig(const std::filesystem::path& config_path) {
    if (!std::filesystem::exists(config_path)) {
@@ -713,7 +748,16 @@ index 228728de..14d94f82 100644
    }
  }
  
-@@ -700,12 +731,12 @@ void SaveConfig(const std::filesystem::path& config_path) {
+@@ -692,20 +724,16 @@ bool IsFinalized() {
+
+ void SaveConfig(const std::filesystem::path& config_path) {
+   std::string content = SerializeToTOML();
+-  if (content.empty()) {
+-    REXLOG_DEBUG("SaveConfig: no modified flags to save");
+-    return;
+-  }
+-
++  // Saving the last option at its default must clear the previous value on disk.
    try {
      std::ofstream file(config_path);
      if (!file) {
@@ -1667,7 +1711,7 @@ index 001f36b9..0226108d 100644
  
    uint32_t ps_param_gen_pos = UINT32_MAX;
 diff --git a/src/input/input_system.cpp b/src/input/input_system.cpp
-index 813bb1c9..77aa2957 100644
+index 813bb1c9..9b24e537 100644
 --- a/src/input/input_system.cpp
 +++ b/src/input/input_system.cpp
 @@ -10,7 +10,14 @@
@@ -1941,7 +1985,7 @@ index 813bb1c9..77aa2957 100644
    if (!out_caps || !assignment_) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-@@ -212,8 +454,15 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
+@@ -212,8 +454,21 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
    return driver->GetDeviceCapabilities(chosen, flags, out_caps);
  }
  
@@ -1949,22 +1993,37 @@ index 813bb1c9..77aa2957 100644
 +  pad_hook_ = std::move(hook);
 +}
 +
++static thread_local bool pad_available;
++
++bool PadAvailable() { return pad_available; }
++
  X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
    SCOPE_profile_cpu_f("hid");
++  pad_available = false;
 +  if (ScriptState(user_index, out_state)) {
++    pad_available = true;
 +    return X_ERROR_SUCCESS;
 +  }
    if (!assignment_) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-@@ -245,6 +494,12 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+@@ -233,6 +488,9 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+     if (driver->GetDeviceState(id, &state) != X_ERROR_SUCCESS) {
+       continue;
+     }
++    if (const auto* info = DeviceInfoFor(id); info && !info->synthetic) {
++      pad_available = true;
++    }
+     active_devices_.Observe(user_index, id, state.gamepad);
+     if (!any) {
+       merged = state;
+@@ -245,6 +503,11 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
    if (!any) {
      return X_ERROR_DEVICE_NOT_CONNECTED;
    }
-+  if (user_index == 0 && pad_hook_ && pad_hook_(merged.gamepad)) {
-+    merged.gamepad = {};
-+  }
-+  if (g_input_blocked.load(std::memory_order_relaxed)) {
++  if ((user_index == 0 && pad_hook_ && pad_hook_(merged.gamepad)) ||
++      g_input_blocked.load(std::memory_order_relaxed)) {
++    pad_available = false;
 +    merged.gamepad = {};
 +  }
    if (out_state) {
@@ -2900,10 +2959,90 @@ index 306118ee..dca5213f 100644
      default:
        return SUCCEEDED(present_result) ? PaintResult::kPresented : PaintResult::kNotPresented;
 diff --git a/src/ui/imgui_drawer.cpp b/src/ui/imgui_drawer.cpp
-index f270f3c0..0f48dc63 100644
+index f270f3c..d0af67f 100644
 --- a/src/ui/imgui_drawer.cpp
 +++ b/src/ui/imgui_drawer.cpp
-@@ -412,6 +412,7 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
+@@ -10,6 +10,7 @@
+  */
+
+ #include <cfloat>
++#include <cmath>
+ #include <cstring>
+ #include <filesystem>
+ #include <map>
+@@ -177,25 +178,35 @@ void ImGuiDrawer::Initialize() {
+       0x00FF,  // Basic Latin + Latin Supplement
+       0,
+   };
+-  io.Fonts->AddFontFromMemoryCompressedBase85TTF(kProggyTinyCompressedDataBase85, 10.0f,
+-                                                 &font_config, font_glyph_ranges);
+-
++  // The legacy renderer uploads the atlas once. Bake the settings sizes up front,
++  // leaving the first (default) font unchanged for every other dialog.
+ #if REX_PLATFORM_WIN32
+-  // TODO(benvanik): jp font on other platforms?
+-  // https://github.com/Koruri/kibitaki looks really good, but is 1.5MiB.
+   const char* jp_font_path = "C:\\Windows\\Fonts\\msgothic.ttc";
+-  if (std::filesystem::exists(jp_font_path)) {
+-    ImFontConfig jp_font_config;
+-    jp_font_config.MergeMode = true;
+-    jp_font_config.OversampleH = jp_font_config.OversampleV = 1;
+-    jp_font_config.PixelSnapH = true;
+-    jp_font_config.FontNo = 0;
+-    io.Fonts->AddFontFromFileTTF(jp_font_path, 12.0f, &jp_font_config,
+-                                 io.Fonts->GetGlyphRangesJapanese());
+-  } else {
++  const bool has_jp = std::filesystem::exists(jp_font_path);
++  if (!has_jp)
+     REXLOG_WARN("Unable to load Japanese font; JP characters will be boxes");
+-  }
+ #endif
++  auto add_font = [&](float px) {
++    auto* font = io.Fonts->AddFontFromMemoryCompressedBase85TTF(
++        kProggyTinyCompressedDataBase85, px, &font_config, font_glyph_ranges);
++#if REX_PLATFORM_WIN32
++    if (font && has_jp) {
++      ImFontConfig jp = font_config;
++      jp.MergeMode = true;
++      // Full Japanese ranges at 56 px exceed the native texture upload budget.
++      // Keep the original glyph density while scaling their layout with F4.
++      jp.RasterizerDensity = px > 12.f ? 12.f / px : 1.f;
++      io.Fonts->AddFontFromFileTTF(jp_font_path, px == 10.f ? 12.f : px, &jp,
++                                   io.Fonts->GetGlyphRangesJapanese());
++    }
++#endif
++    return font;
++  };
++  add_font(10.f);
++  settings_fonts_[0] = add_font(14.f);
++  settings_fonts_[1] = add_font(19.f);
++  settings_fonts_[2] = add_font(28.f);
++  settings_fonts_[3] = add_font(56.f);
+
+   if (font_setup_) {
+     font_setup_(io.Fonts);
+@@ -328,6 +339,20 @@ std::optional<ImGuiKey> ImGuiDrawer::VirtualKeyToImGuiKey(VirtualKey vkey) {
+   }
+ }
+
++float ImGuiDrawer::WindowDpiScale() const {
++  return float(window_->GetDpi()) / float(window_->GetMediumDpi());
++}
++
++ImFont* ImGuiDrawer::SettingsFont(float physical_px) const {
++  ImFont* closest = nullptr;
++  for (auto* font : settings_fonts_) {
++    if (font && (!closest || std::abs(font->LegacySize - physical_px) <
++                              std::abs(closest->LegacySize - physical_px)))
++      closest = font;
++  }
++  return closest;
++}
++
+ void ImGuiDrawer::SetupFontTexture() {
+   if (font_texture_ || !immediate_drawer_) {
+     return;
+@@ -412,6 +437,7 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
    io.DisplaySize.x = window_->GetActualPhysicalWidth() * physical_to_logical;
    io.DisplaySize.y = window_->GetActualPhysicalHeight() * physical_to_logical;
  
@@ -2911,7 +3050,7 @@ index f270f3c0..0f48dc63 100644
    ImGui::NewFrame();
  
    assert_true(!IsDrawingDialogs());
-@@ -436,7 +437,18 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
+@@ -436,7 +462,18 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
    // it now if needed.
    DetachIfLastDialogRemoved();
  
@@ -2931,7 +3070,7 @@ index f270f3c0..0f48dc63 100644
      // Repaint (and handle input) continuously if still active. In detached mode
      // there is no presenter; the app drives repaint via its own present loop.
      if (presenter_) {
-@@ -487,6 +499,61 @@ ImGuiIO& ImGuiDrawer::GetIO() {
+@@ -487,6 +524,61 @@ ImGuiIO& ImGuiDrawer::GetIO() {
    return ImGui::GetIO();
  }
  
@@ -3009,11 +3148,34 @@ index 53b8c0b4..6d440af6 100644
  void AchievementToastDialog::OnDraw(ImGuiIO& io) {
    auto now = std::chrono::steady_clock::now();
  
+diff --git a/src/ui/overlay/rrxx_graphics.h b/src/ui/overlay/rrxx_graphics.h
+new file mode 100644
+index 00000000..3e6c5a90
+--- /dev/null
++++ b/src/ui/overlay/rrxx_graphics.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <string_view>
++
++namespace rrxx_settings {
++inline bool showBackend(bool native) { return !native; }
++inline bool clearsTemporal(std::string_view mode) { return mode == "fsr"; }
++inline std::string_view next(std::string_view current, int direction, bool nr) {
++  if (current == "off") return direction > 0 || !nr ? "dlaa" : "nr";
++  if (current == "dlaa") return direction > 0 && nr ? "nr" : "off";
++  if (current == "nr" && direction < 0) return "dlaa";
++  return "off";
++}
++}
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..93d7fe3e 100644
+index 4ede1074..95f97ebd 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
-@@ -14,18 +14,73 @@
+@@ -11,21 +11,77 @@
+  */
+ #include <rex/ui/overlay/settings_overlay.h>
+ #include <rex/cvar.h>
++#include "rrxx_graphics.h"
  #include <rex/string.h>
  #include <rex/string/numeric.h>
  #include <rex/ui/keybinds.h>
@@ -3089,19 +3251,29 @@ index 4ede1074..93d7fe3e 100644
  
  SettingsDialog::~SettingsDialog() {}
  
-@@ -156,12 +211,291 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
+@@ -156,12 +212,529 @@ static rex::ui::VirtualKey ImGuiKeyToVirtualKey(ImGuiKey key) {
    }
  }
  
 -void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
++// DisplaySize and pointer coordinates are already in logical units. Honor the
++// larger of Windows DPI and the height-based target, without multiplying them.
++static float SettingsScale(ImVec2 logical_size, float dpi, int percent) {
++  const float automatic = std::max({1.f, dpi, logical_size.y * dpi / 1080.f});
++  const float requested = (percent ? percent / 100.f : automatic) / dpi;
++  return std::min({requested, 0.95f * logical_size.x / 680.f, 0.95f * logical_size.y / 620.f});
++}
++
 +// Plain-language controls for the few settings players actually change. Every
 +// change is saved to the config file right away.
-+void SettingsDialog::DrawQuickSettings() {
++void SettingsDialog::DrawQuickSettings(float scale, int percent) {
 +  struct Choice {
 +    const char* label;
 +    int value;
++    const char* preview = nullptr;
 +  };
-+  const float value_x = 220.0f;
++  const float value_x = 220.f * scale;
++  const float value_width = 230.f * scale;
 +
 +  auto set = [this](const char* name, const std::string& value) {
 +    rex::cvar::SetFlagByName(name, value);
@@ -3111,34 +3283,45 @@ index 4ede1074..93d7fe3e 100644
 +    auto* info = rex::cvar::GetFlagInfo(name);
 +    if (info && info->lifecycle == rex::cvar::Lifecycle::kRequiresRestart) {
 +      ImGui::SameLine();
-+      ImGui::TextDisabled("(applies next time you start)");
++      ImGui::TextDisabled("(applies on restart)");
 +    }
 +  };
-+  auto combo = [&](const char* label, const char* name, std::initializer_list<Choice> choices) {
++  // Popups swallow pad input. Keep the button ID stable as its label changes.
++  auto pad_step = [&](const std::string& preview) {
++    bool clicked = ImGui::Button((preview + "  >###cyc").c_str(), ImVec2(value_width, 0));
++    if (ImGui::IsItemFocused()) {
++      if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
++        return 1;
++      if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
++        return -1;
++    }
++    return clicked ? 1 : 0;
++  };
++  auto combo = [&](const char* label, const char* name,
++                   std::initializer_list<Choice> choices, int cur = -1, bool compact = false) {
 +    if (!rex::cvar::GetFlagInfo(name))
 +      return;
-+    int cur = std::atoi(rex::cvar::GetFlagByName(name).c_str());
++    if (cur == -1)
++      cur = rex::cvar::Query<int32_t>(name);
 +    const char* preview = "custom";
 +    for (auto& c : choices) {
 +      if (c.value == cur)
-+        preview = c.label;
++        preview = c.preview ? c.preview : c.label;
 +    }
 +    ImGui::PushID(name);
-+    ImGui::TextUnformatted(label);
-+    ImGui::SameLine(value_x);
-+    ImGui::SetNextItemWidth(230.0f);
++    if (!compact || !pad_mode_) {
++      if (compact)
++        ImGui::AlignTextToFramePadding();
++      ImGui::TextUnformatted(label);
++      ImGui::SameLine(compact ? 0.f : value_x);
++    }
++    const float width = compact ? ImGui::GetContentRegionAvail().x : value_width;
++    ImGui::SetNextItemWidth(width);
 +    if (pad_mode_) {
-+      // Pad navigation: popups swallow pad input, so A cycles to the next value.
-+      std::string text = std::string(preview) + "  >";
-+      bool clicked = ImGui::Button((text + "##cyc").c_str(), ImVec2(230.0f, 0));
-+      // D-pad right / A = next value, D-pad left = previous.
-+      int step = clicked ? 1 : 0;
-+      if (ImGui::IsItemFocused()) {
-+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
-+          step = 1;
-+        else if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
-+          step = -1;
-+      }
++      // In team columns, left/right moves between players without changing either value.
++      const int step = compact
++          ? ImGui::Button((std::string(label) + "  " + preview + "###cyc").c_str(), ImVec2(width, 0))
++          : pad_step(preview);
 +      if (step != 0) {
 +        int idx = 0, n = 0;
 +        for (auto& c : choices) {
@@ -3162,14 +3345,18 @@ index 4ede1074..93d7fe3e 100644
 +    restart_note(name);
 +    ImGui::PopID();
 +  };
-+  auto checkbox = [&](const char* label, const char* name) {
++  auto checkbox = [&](const char* label, const char* name, bool compact = false) {
 +    if (!rex::cvar::GetFlagInfo(name))
 +      return;
 +    bool v = rex::string::from_string<bool>(rex::cvar::GetFlagByName(name), false);
 +    ImGui::PushID(name);
-+    ImGui::TextUnformatted(label);
-+    ImGui::SameLine(value_x);
-+    if (ImGui::Checkbox("##q", &v))
++    if (!compact) {
++      ImGui::PushTextWrapPos(value_x - ImGui::GetStyle().ItemSpacing.x);
++      ImGui::TextUnformatted(label);
++      ImGui::PopTextWrapPos();
++      ImGui::SameLine(value_x);
++    }
++    if (ImGui::Checkbox(compact ? label : "##q", &v))
 +      set(name, v ? "true" : "false");
 +    restart_note(name);
 +    ImGui::PopID();
@@ -3178,22 +3365,31 @@ index 4ede1074..93d7fe3e 100644
 +  ImGui::TextColored(imgui_drawer()->style().settings.warning, "Quick settings");
 +  ImGui::TextDisabled("Changes save automatically.");
 +  ImGui::Spacing();
++  combo("Menu scale", "rrxx_menu_scale",
++        {{"Auto", 0}, {"100%", 100}, {"125%", 125}, {"150%", 150},
++         {"200%", 200}, {"250%", 250}, {"300%", 300}}, percent);
 +  combo("Render resolution", "resolution_scale",
 +        {{"720p (original)", 1},
 +         {"1440p", 2},
 +         {"4K (2160p)", 3},
 +         {"5K (2880p)", 4},
 +         {"6K (3600p)", 5},
-+         {"8K (4320p), sharpest on a 4K screen", 6}});
-+  {
++         {"8K (4320p), sharpest on a 4K screen", 6, "8K (4320p)"}});
++  const bool native = rex::cvar::GetFlagInfo("rrxx_native_upscale") &&
++                      rex::cvar::GetFlagByName("rrxx_renderer") == "native";
++  if (rrxx_settings::showBackend(native)) {
 +    auto* info = rex::cvar::GetFlagInfo("gpu_backend");
 +    if (info) {
 +      const std::string cur = rex::cvar::GetFlagByName("gpu_backend");
 +      ImGui::PushID("gpu_backend");
 +      ImGui::TextUnformatted("Graphics backend");
 +      ImGui::SameLine(value_x);
-+      ImGui::SetNextItemWidth(230.0f);
-+      if (ImGui::BeginCombo("##q", cur == "vulkan" ? "Vulkan" : "Direct3D 12 (experimental, untested)")) {
++      ImGui::SetNextItemWidth(value_width);
++      const char* preview = cur == "vulkan" ? "Vulkan" : "D3D12 (experimental)";
++      if (pad_mode_) {
++        if (pad_step(preview) != 0)
++          set("gpu_backend", cur == "vulkan" ? "d3d12" : "vulkan");
++      } else if (ImGui::BeginCombo("##q", preview)) {
 +        if (ImGui::Selectable("Direct3D 12 (experimental, untested)", cur != "vulkan"))
 +          set("gpu_backend", "d3d12");
 +        if (ImGui::Selectable("Vulkan", cur == "vulkan"))
@@ -3204,7 +3400,118 @@ index 4ede1074..93d7fe3e 100644
 +      ImGui::PopID();
 +    }
 +  }
-+  if (rex::cvar::GetFlagInfo("present_effect") &&
++  if (native) {
++    auto cycle = [&](const char* label, const std::string& preview, auto apply) {
++      ImGui::PushID(label);
++      ImGui::TextUnformatted(label);
++      ImGui::SameLine(value_x);
++      int delta = pad_step(preview);
++      if (delta) apply(delta);
++      ImGui::PopID();
++    };
++    auto scale = rex::cvar::GetFlagByName("rrxx_native_upscale");
++    cycle("Native scaling", scale == "fsr" ? "FSR 1" : scale, [&](int d) {
++      int i = scale == "auto" ? 0 : scale == "bilinear" ? 1 : 2;
++      const char* modes[] = {"auto","bilinear","fsr"};
++      scale = modes[(i+d+3)%3];
++      if (rrxx_settings::clearsTemporal(scale) && rex::cvar::GetFlagInfo("rrxx_temporal")) {
++        rex::cvar::SetFlagByName("rrxx_dlss5", "false");
++        rex::cvar::SetFlagByName("rrxx_temporal", "off");
++      }
++      set("rrxx_native_upscale", scale);
++    });
++    double sharp = std::atof(rex::cvar::GetFlagByName("rrxx_native_sharpness").c_str());
++    cycle("FSR sharpness (stops)",std::to_string(sharp).substr(0,3),[&](int d) {
++      int i = std::clamp(int(std::round(sharp*2)),0,4);
++      set("rrxx_native_sharpness",std::to_string(((i+d+5)%5)*0.5));
++    });
++#ifdef _WIN32
++    if (rex::cvar::GetFlagInfo("rrxx_temporal") &&
++        GetProcAddress(GetModuleHandleW(nullptr),"RRXX_GRAPHICS_V1")) {
++      auto dir = rex::filesystem::GetExecutableFolder().parent_path() / "rrxx-graphics";
++      std::error_code ec;
++      bool installed = std::filesystem::is_regular_file(dir / "manifest.txt",ec);
++      bool has_nr = std::filesystem::is_regular_file(dir / "models/fp16/nvngx_dlssnr.dll",ec) ||
++                    std::filesystem::is_regular_file(dir / "models/nvngx_dlssnr.dll",ec);
++      bool aa = rex::cvar::GetFlagByName("rrxx_temporal") == "dlaa";
++      bool nr = aa && rex::cvar::GetFlagByName("rrxx_dlss5") == "true";
++      cycle("Temporal", nr ? "DLAA + DLSS 5" : aa ? "DLAA" : "Off", [&](int d) {
++        auto next = rrxx_settings::next(nr ? "nr" : aa ? "dlaa" : "off",d,has_nr);
++        if (!installed || scale == "fsr") next = "off";
++        rex::cvar::SetFlagByName("rrxx_dlss5", next == "nr" ? "true" : "false");
++        set("rrxx_temporal", next == "off" ? "off" : "dlaa");
++      });
++      auto addon = GetModuleHandleW(L"rrxx_graphics.addon64");
++      auto status = addon ? reinterpret_cast<const char* (*)()>(
++          GetProcAddress(addon,"RRXXTemporalStatus")) : nullptr;
++      const char* output = !installed ? "Install graphics components in the launcher." :
++          !status ? "Graphics unavailable. Repair in launcher." :
++          scale == "fsr" ? "FSR disables Temporal. Choose Auto or Bilinear." : !has_nr && !aa ? "DLSS 5 requires a model in the launcher." : status();
++      if (aa || scale == "fsr") {
++        const bool live = std::string_view(output) == (nr ? "DLAA + DLSS 5 active" : "DLAA active");
++        ImGui::TextColored(live ? ImVec4(0.45f,1,0.45f,1) : ImVec4(1,0.82f,0.3f,1),
++                           "%s%s", live ? "LIVE   " : "", output);
++      } else {
++        ImGui::TextDisabled("%s", output);
++      }
++      if (aa && installed && status && scale != "fsr" && rex::cvar::GetFlagInfo("rrxx_nr_strength")) {
++        auto slider = [&](const char* label, const char* key, int limit, bool rebuild = false) {
++          int value = std::atoi(rex::cvar::GetFlagByName(key).c_str());
++          ImGui::PushID(key);
++          ImGui::TextUnformatted(label);
++          ImGui::SameLine(value_x);
++          ImGui::SetNextItemWidth(value_width);
++          // NGX rebuilds a model profile. Commit those sliders once on release.
++          auto* storage = ImGui::GetStateStorage();
++          const auto id = ImGui::GetID("pending");
++          if (rebuild && storage->GetInt(id, -1) >= 0) value = storage->GetInt(id);
++          bool changed = ImGui::SliderInt("##percent", &value, 0, limit, "%d%%", ImGuiSliderFlags_AlwaysClamp);
++          if (changed && !rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++          if (ImGui::IsItemDeactivatedAfterEdit()) {
++            if (rebuild) rex::cvar::SetFlagByName(key, std::to_string(value));
++            rex::cvar::SaveConfig(config_path_);
++          }
++          if (rebuild) storage->SetInt(id, ImGui::IsItemActive() ? value : -1);
++          ImGui::PopID();
++        };
++        combo("DLAA model preset", "rrxx_nr_preset",
++              {{"Auto",0},{"J",10},{"K",11},{"L",12},{"M",13}});
++        slider("DLAA sharpness", "rrxx_nr_sharpness", 100);
++        if (nr) {
++          ImGui::Separator();
++          ImGui::TextUnformatted("DLSS 5     Release model sliders to apply");
++          combo("Style", "rrxx_nr_style", {{"Standard",0},{"Natural",1},{"Cinematic",2}});
++          slider("Strength", "rrxx_nr_strength", 200);
++          slider("Intensity", "rrxx_nr_intensity", 200, true);
++          slider("Tone", "rrxx_nr_tone", 200, true);
++          slider("Detail", "rrxx_nr_detail", 200, true);
++          slider("Skin detail", "rrxx_nr_skin", 200, true);
++          slider("Colour", "rrxx_nr_colour", 100);
++          checkbox("Skin protection", "rrxx_nr_protect");
++          ImGui::SameLine();
++          ImGui::TextDisabled("Halves changes on skin-like colours");
++          combo("Model resolution", "rrxx_nr_scale",
++                {{"25%",25},{"50%",50},{"67%",67},{"75%",75},{"100%",100}});
++        }
++        if (ImGui::SmallButton(nr ? "Reset DLAA and DLSS 5 defaults" : "Reset DLAA defaults")) {
++          auto reset = [](const char* name) {
++            if (auto* flag = rex::cvar::GetFlagInfo(name))
++              rex::cvar::SetFlagByName(name, flag->default_value);
++          };
++          reset("rrxx_nr_preset");
++          reset("rrxx_nr_sharpness");
++          if (nr)
++            for (auto name : {"rrxx_nr_style","rrxx_nr_strength","rrxx_nr_intensity","rrxx_nr_tone",
++                              "rrxx_nr_detail","rrxx_nr_skin","rrxx_nr_colour","rrxx_nr_protect","rrxx_nr_scale"})
++              reset(name);
++          rex::cvar::SaveConfig(config_path_);
++        }
++        ImGui::Separator();
++      }
++    }
++#endif
++  }
++  if (!native && rex::cvar::GetFlagInfo("present_effect") &&
 +      rex::cvar::GetFlagInfo("present_cas_additional_sharpness")) {
 +    const std::string eff = rex::cvar::GetFlagByName("present_effect");
 +    const double cur = std::atof(rex::cvar::GetFlagByName("present_cas_additional_sharpness").c_str());
@@ -3226,7 +3533,7 @@ index 4ede1074..93d7fe3e 100644
 +    ImGui::PushID("sharpening");
 +    ImGui::TextUnformatted("Sharpening (CAS)");
 +    ImGui::SameLine(value_x);
-+    ImGui::SetNextItemWidth(230.0f);
++    ImGui::SetNextItemWidth(value_width);
 +    auto entry_label = [&](int e) -> std::string {
 +      return e == 0 ? "Off" : std::string("CAS, ") + levels[e - 1].label;
 +    };
@@ -3240,14 +3547,7 @@ index 4ede1074..93d7fe3e 100644
 +      rex::cvar::SaveConfig(config_path_);
 +    };
 +    if (pad_mode_) {
-+      bool clicked = ImGui::Button((entry_label(cur_entry) + "  >##cyc").c_str(), ImVec2(230.0f, 0));
-+      int step = clicked ? 1 : 0;
-+      if (ImGui::IsItemFocused()) {
-+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight))
-+          step = 1;
-+        else if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft))
-+          step = -1;
-+      }
++      const int step = pad_step(entry_label(cur_entry));
 +      if (step != 0)
 +        apply((cur_entry + step + 5) % 5);
 +    } else if (ImGui::BeginCombo("##q", entry_label(cur_entry).c_str())) {
@@ -3265,10 +3565,101 @@ index 4ede1074..93d7fe3e 100644
 +  combo("Texture sharpness", "anisotropic_override",
 +        {{"Off", 0}, {"4x", 3}, {"8x", 4}, {"16x (best)", 5}});
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
++  checkbox("Background blur", "blur");
 +  checkbox("Mute and ignore pad when unfocused", "pause_on_focus_loss");
 +  checkbox("Load mods folder", "mods_enabled");
-+  checkbox("Unlock everything", "unlock_all");
-+  checkbox("Infinite money", "infinite_money");
++  if (rex::cvar::GetFlagInfo("rrxx_subdivision") &&
++      rex::cvar::GetFlagByName("rrxx_renderer") == "native") {
++    ImGui::Separator();
++    const auto key = rex::cvar::GetFlagByName("bind_subdivision");
++    const auto label = key.empty() ? "Subdivision" : "Subdivision (" + key + ")";
++    checkbox(label.c_str(), "rrxx_subdivision");
++    checkbox("Body", "rrxx_body_subdivision");
++    checkbox("Clothing", "rrxx_clothing_subdivision");
++    combo("Edge divisions", "rrxx_subdivision_level",
++          {{"2x (recommended)", 2}, {"3x", 3}, {"4x", 4}});
++    combo("Wireframe", "rrxx_wireframe", {{"Off", 0}, {"Wireframe only", 1}, {"Overlay", 2}});
++    combo("Wireframe scope", "rrxx_wireframe_scope", {{"Wrestlers", 0}, {"Entire scene", 1}});
++    combo("Statistics", "rrxx_stats", {{"Off", 0}, {"FPS", 1}, {"Full", 2}});
++    ImGui::Separator();
++  }
++  if (rex::cvar::GetFlagInfo("free_camera_screenshots")) {
++    checkbox("Save PNG screenshots", "free_camera_screenshots");
++    ImGui::PushTextWrapPos(0.0f);
++    ImGui::TextDisabled("In free camera, A always saves to Game Snapshot. Enable this to also save "
++                        "a full-resolution PNG in the screenshots folder.");
++    ImGui::PopTextWrapPos();
++  }
++  if (ImGui::CollapsingHeader("Cheats")) {
++    checkbox("Unlock everything", "unlock_all");
++    checkbox("Infinite money", "infinite_money");
++    checkbox("Infinite time", "infinite_time");
++    checkbox("Enable cheats", "team_cheats_enabled");
++    ImGui::TextWrapped("Applies only to Player 1 and Player 2, including CPU wrestlers and tag partners.");
++    auto draw_team = [&](const char* title, const char* prefix) {
++      ImGui::TableNextColumn();
++      ImGui::AlignTextToFramePadding();
++      ImGui::TextColored(imgui_drawer()->style().settings.warning, "%s", title);
++      auto option = [&](const char* label, const char* suffix) {
++        checkbox(label, (std::string(prefix) + suffix).c_str(), true);
++      };
++      option("Infinite health", "infinite_health");
++      option("Infinite finishing moves", "infinite_finishing_moves");
++      option("Infinite submission endurance", "infinite_submission_endurance");
++      combo("Humiliation gain", (std::string(prefix) + "humiliation_gain").c_str(),
++            {{"Off", 0}, {"x2", 1}, {"x4", 2}, {"Max", 3}}, -1, true);
++      option("Prevent humiliation", "prevent_humiliation");
++      option("Prevent KO", "prevent_ko");
++      option("Prevent pinfall", "prevent_pinfall");
++      option("Prevent submission", "prevent_submission");
++      option("Instant pin escape", "instant_pin_escape");
++      option("Instant submission escape", "instant_submission_escape");
++      option("Auto reversal", "auto_reversal");
++      option("Prevent reversals", "prevent_reversals");
++      option("Prevent grapple escape", "prevent_grapple_escape");
++      option("Prevent pin escape", "prevent_pin_escape");
++      option("Prevent submission escape", "prevent_submission_escape");
++    };
++    const float team_width = ImGui::CalcTextSize("Infinite submission endurance").x +
++                             ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x +
++                             2 * ImGui::GetStyle().CellPadding.x;
++    const int columns = ImGui::GetContentRegionAvail().x >= 2 * team_width ? 2 : 1;
++    if (ImGui::BeginTable("##teams", columns, ImGuiTableFlags_BordersInnerV)) {
++      draw_team("Player 1", "p1_");
++      draw_team("Player 2", "p2_");
++      ImGui::EndTable();
++    }
++  }
++
++  if (ImGui::CollapsingHeader("Game options")) {
++    checkbox("Skip entrances", "skip_entrances");
++    ImGui::TextDisabled("Press START during each entrance to skip it.");
++    checkbox("Swap entrances", "swap_entrances");
++    ImGui::TextDisabled("Hold LT and press A to confirm the match.");
++    checkbox("Fantasia entrance", "fantasia_entrance");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Queen's Match)");
++    ImGui::TextDisabled("Hold RT and press A to confirm the match.");
++    checkbox("Non-Non", "select_non_non");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Black Belt Demon)");
++    ImGui::TextDisabled("Hold LT and press A to select Black Belt Demon.");
++    checkbox("Sebastian", "select_sebastian");
++    ImGui::SameLine();
++    ImGui::TextDisabled("(Mistress)");
++    ImGui::TextDisabled("Hold LT and press A to select Mistress.");
++    ImGui::TextWrapped("Unlock the corresponding wrestler first, or enable \"Unlock everything\".");
++    if (rex::cvar::GetFlagInfo("unlock_sliders")) {
++      checkbox("Unlock sliders", "unlock_sliders");
++      ImGui::TextWrapped("Enable locked tabs and wrestler height. Standard range is 0 to 100%% and 165 to 180 cm.");
++      checkbox("Unlock range", "extended_sliders");
++      ImGui::TextWrapped("Body and muscle sliders have no percentage limits. Height is 155 to 190 cm. "
++                         "Reopen Customize to apply. Extreme edits can distort models, affect abilities and persist in saves.");
++      checkbox("Unlock visual clamping", "unlock_visual_clamping");
++      ImGui::TextWrapped("Show values below 0%% and above 100%% the next time the character loads. "
++                         "This option only changes appearance.");
++    }
++  }
 +
 +  {
 +    ImGui::Spacing();
@@ -3334,17 +3725,26 @@ index 4ede1074..93d7fe3e 100644
 +            confirm_restore_ = false;
 +        }
 +      }
-+      if (!save_status_.empty())
++      if (!save_status_.empty()) {
++        ImGui::PushTextWrapPos();
 +        ImGui::TextDisabled("%s", save_status_.c_str());
++        ImGui::PopTextWrapPos();
++      }
 +    }
 +  }
 +
-+  if (on_quit_) {
-+    ImGui::Spacing();
-+    if (ImGui::Button("Quit game", ImVec2(140.0f, 0)))
-+      on_quit_();
++  ImGui::Spacing();
++  if (on_close_) {
++    if (ImGui::Button("Close menu", ImVec2(140.0f * scale, 0)))
++      on_close_();
++    if (on_quit_)
++      ImGui::SameLine();
++  }
++  if (on_quit_ && ImGui::Button("Quit game", ImVec2(140.0f * scale, 0)))
++    on_quit_();
++  if (on_close_) {
 +    ImGui::SameLine();
-+    ImGui::TextDisabled("F4 closes this menu");
++    ImGui::TextDisabled("F4 or Back + Start closes this menu");
 +  }
 +  ImGui::Spacing();
 +}
@@ -3376,25 +3776,58 @@ index 4ede1074..93d7fe3e 100644
    // Collect sorted unique category paths.
    std::set<std::string> category_set;
    for (auto& entry : registry) {
-+    // Debug-only flags (developer / test switches) are hidden from players (RR-NR-12).
-+    if (entry.is_debug_only)
++    // Hide developer flags and keep menu scale in its autosaving Quick settings combo.
++    if (entry.is_debug_only || entry.name == "rrxx_menu_scale")
 +      continue;
      category_set.insert(entry.category);
    }
  
-@@ -199,13 +533,19 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+@@ -199,13 +772,52 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
    const std::string search(search_buf_);
    const bool searching = !search.empty();
  
 -  ImGui::SetNextWindowSize(ImVec2(620, 480), ImGuiCond_FirstUseEver);
-+  ImGui::SetNextWindowSize(ImVec2(680, 620), ImGuiCond_FirstUseEver);
++  const ImVec2 display = io.DisplaySize;
++  if (display.x <= 0 || display.y <= 0)
++    return;
++  // Command-line and environment overrides can bypass cvar validation.
++  int percent = 0;
++  if (const auto* flag = rex::cvar::GetFlagInfo("rrxx_menu_scale")) {
++    const auto value = flag->getter();
++    const auto& valid = flag->constraints.allowed_values;
++    if (std::find(valid.begin(), valid.end(), value) != valid.end())
++      percent = std::atoi(value.c_str());
++  }
++  const float dpi = imgui_drawer()->WindowDpiScale();
++  const float scale = SettingsScale(display, dpi, percent);
++
++  // F4 shares the context with the debug overlay and achievement toasts.
++  struct ScopedStyle {
++    ImGuiStyle original = ImGui::GetStyle();
++    ~ScopedStyle() {
++      ImGui::PopFont();
++      ImGui::GetStyle() = original;
++    }
++  } scoped_style;
++  ImGui::GetStyle().ScaleAllSizes(scale);
++  ImGui::PushFont(imgui_drawer()->SettingsFont(14.f * scale * dpi), 14.f * scale);
++
++  if (last_scale_ != scale || last_dpi_ != dpi ||
++      last_display_size_.x != display.x || last_display_size_.y != display.y) {
++    ImGui::SetNextWindowSize(ImVec2(680.f * scale, 620.f * scale));
++    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), 0, ImVec2(0.5f, 0.5f));
++    last_scale_ = scale;
++    last_dpi_ = dpi;
++    last_display_size_ = display;
++  }
++  ImGui::SetNextWindowSizeConstraints(ImVec2(680.f * scale, 300.f * scale), display);
    ImGui::SetNextWindowBgAlpha(0.85f);
    if (!ImGui::Begin("Settings##rex", nullptr, ImGuiWindowFlags_NoCollapse)) {
      ImGui::End();
      return;
    }
  
-+  DrawQuickSettings();
++  DrawQuickSettings(scale, percent);
 +  if (!ImGui::CollapsingHeader("All engine settings (advanced)")) {
 +    ImGui::End();
 +    return;
@@ -3403,17 +3836,87 @@ index 4ede1074..93d7fe3e 100644
    // Search bar at the top (full width).
    ImGui::SetNextItemWidth(-1.0f);
    ImGui::InputText("##search", search_buf_, sizeof(search_buf_));
-@@ -291,6 +631,8 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
- 
-   ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
+@@ -214,8 +826,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+
+   ImGui::Separator();
+
+-  const float panel_width = 160.0f;
+-  ImGui::BeginChild("##cats", ImVec2(panel_width, -30.0f), true);
++  const float panel_width = 160.0f * scale;
++  const float available = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2;
++  const float panel_height = std::max(180.f * scale, available);
++  ImGui::BeginChild("##cats", ImVec2(panel_width, panel_height), true);
+
+   // Recursive lambda to draw the category tree.
+   std::function<void(const std::map<std::string, CatNode>&, int)> draw_tree;
+@@ -225,12 +839,12 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+         // Leaf node - selectable
+         bool selected = (selected_category_ == node.full_path);
+         if (depth > 0)
+-          ImGui::Indent(8.0f);
++          ImGui::Indent(8.0f * scale);
+         if (ImGui::Selectable(node.label.c_str(), selected)) {
+           selected_category_ = node.full_path;
+         }
+         if (depth > 0)
+-          ImGui::Unindent(8.0f);
++          ImGui::Unindent(8.0f * scale);
+       } else {
+         // Parent node with children - use tree node
+         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow;
+@@ -289,8 +903,11 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+            (cat.size() > 15 && cat.compare(0, 15, "Input/Keybinds/") == 0);
+   };
+
+-  ImGui::BeginChild("##cvars", ImVec2(0, -30.0f), false);
++  ImGui::BeginChild("##cvars", ImVec2(0, panel_height), false,
++                    ImGuiWindowFlags_HorizontalScrollbar);
    for (auto& entry : registry) {
-+    if (entry.is_debug_only)
++    if (entry.is_debug_only || entry.name == "rrxx_menu_scale")
 +      continue;
      // Filter by category (unless searching).
      if (!searching) {
        if (!category_matches(entry.category)) {
+@@ -334,12 +951,13 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+
+       // Show description as label (e.g. "A button"), not the raw CVAR name
+       ImGui::Text("%-20s", entry.description.c_str());
+-      ImGui::SameLine(240.0f);
++      if (ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x < 240.f * scale)
++        ImGui::SameLine(240.f * scale);
+
+       bool is_capturing = (capturing_bind_name_ == entry.name);
+
+       if (is_capturing) {
+-        ImGui::Button("Press any key...##v", ImVec2(140.0f, 0));
++        ImGui::Button("Press any key...##v", ImVec2(140.0f * scale, 0));
+
+         if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+           capturing_bind_name_.clear();
+@@ -368,7 +986,7 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+           }
+         }
+       } else {
+-        ImGui::SetNextItemWidth(80.0f);
++        ImGui::SetNextItemWidth(80.0f * scale);
+         ImGui::Text("%-10s", current_val.c_str());
+         ImGui::SameLine();
+         if (ImGui::SmallButton("Rebind##v")) {
+@@ -429,9 +1047,10 @@ void SettingsDialog::OnDraw(ImGuiIO& /*io*/) {
+           ImGui::SetTooltip("[%s]", lifecycle_label);
+         }
+       }
+-      ImGui::SameLine(240.0f);
++      if (ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x < 240.f * scale)
++        ImGui::SameLine(240.f * scale);
+
+-      ImGui::SetNextItemWidth(160.0f);
++      ImGui::SetNextItemWidth(160.0f * scale);
+       if (entry.type == rex::cvar::FlagType::Boolean) {
+         bool v = rex::string::from_string<bool>(current_val, false);
+         if (ImGui::Checkbox("##v", &v)) {
 diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
-index b94fe9e4..cb448751 100644
+index b94fe9e4..fd883e69 100644
 --- a/src/ui/rex_app.cpp
 +++ b/src/ui/rex_app.cpp
 @@ -105,6 +105,13 @@ bool ReXApp::OnInitialize() {
@@ -3454,7 +3957,13 @@ index b94fe9e4..cb448751 100644
    }
  
    rex::InitLogging(log_config);
-@@ -256,6 +269,26 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+@@ -252,10 +265,37 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+     auto* input_sys = static_cast<rex::input::InputSystem*>(runtime_->input_system());
+     if (input_sys) {
+       input_sys->SetActiveCallback([this]() {
+-        if (!debug_overlay_ && !console_overlay_ && !settings_overlay_ && !achievements_overlay_)
++        // F4 needs live pad input even when the pointer is over the menu. The pad hook consumes it.
++        if (!debug_overlay_ && !console_overlay_ && !achievements_overlay_)
            return true;
          return !imgui_drawer_->GetIO().WantCaptureMouse;
        });
@@ -3464,24 +3973,30 @@ index b94fe9e4..cb448751 100644
 +        const uint16_t b = pad.buttons;
 +        constexpr uint16_t kCombo =
 +            rex::input::X_INPUT_GAMEPAD_BACK | rex::input::X_INPUT_GAMEPAD_START;
-+        const bool combo = (b & kCombo) == kCombo;
-+        const bool was_combo = pad_combo_down_.exchange(combo);
-+        if (combo && !was_combo && toggle_settings_) {
++        // Keep the shortcut captured until both buttons are up so releasing
++        // Back first doesn't send Start to the game as the menu closes.
++        const uint16_t pressed = b & kCombo;
++        if (pressed == 0) {
++          pad_combo_down_.store(false);
++        } else if (pressed == kCombo && !pad_combo_down_.exchange(true) && toggle_settings_) {
 +          REXLOG_INFO("Pad: Back+Start toggles settings overlay");
-+          app_context().CallInUIThreadDeferred([this] { toggle_settings_(); });
++          app_context().CallInUIThreadDeferred([this] {
++            toggle_settings_();
++            if (settings_overlay_)
++              settings_overlay_->set_pad_mode(true);
++          });
 +        }
++        const bool combo = pad_combo_down_.load();
 +        const bool open = settings_overlay_ != nullptr;
 +        if (open) {
 +          imgui_drawer_->SetGamepadInput(true, combo ? 0 : b, pad.thumb_lx, pad.thumb_ly);
 +        }
-+        // Hide the pad while open and while the combo is held (so the game
-+        // never sees Back/Start of the toggle press).
 +        return open || combo;
 +      });
      }
    }
  
-@@ -370,9 +403,10 @@ bool ReXApp::SetupPresentation() {
+@@ -370,9 +410,10 @@ bool ReXApp::SetupPresentation() {
        }
      }
      window_->SetPresenter(presenter);
@@ -3494,7 +4009,7 @@ index b94fe9e4..cb448751 100644
      immediate_drawer_ = OnCreateImmediateDrawer();
      if (immediate_drawer_) {
        SetupOverlays(/*presenter=*/nullptr, immediate_drawer_.get());
-@@ -409,12 +443,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
+@@ -409,12 +450,37 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
        console_overlay_ = std::make_unique<ui::ConsoleDialog>(imgui_drawer_.get(), log_sink_);
      }
    });
@@ -3518,7 +4033,7 @@ index b94fe9e4..cb448751 100644
 +        // Deferred: the dialog must not be destroyed while it is drawing.
 +        app_context().CallInUIThreadDeferred([this] {
 +          if (settings_overlay_) {
-+            REXLOG_INFO("Pad: B closes settings overlay");
++            REXLOG_INFO("Closing settings overlay");
 +            settings_overlay_.reset();
 +            imgui_drawer_->SetGamepadInput(false, 0, 0, 0);
 +          }
@@ -3534,7 +4049,7 @@ index b94fe9e4..cb448751 100644
    });
    rex::ui::RegisterBind("bind_achievements", "F7", "Toggle achievements overlay", [this] {
      if (achievements_overlay_) {
-@@ -561,6 +620,7 @@ void ReXApp::OnDestroy() {
+@@ -561,6 +627,7 @@ void ReXApp::OnDestroy() {
    rex::ui::UnregisterBind("bind_debug_overlay");
    rex::ui::UnregisterBind("bind_console");
    rex::ui::UnregisterBind("bind_settings");
@@ -3542,3 +4057,32 @@ index b94fe9e4..cb448751 100644
    rex::ui::UnregisterBind("bind_achievements");
  
    // ImGui cleanup (reverse of setup)
+diff --git a/tests/unit/core/cvar_test.cpp b/tests/unit/core/cvar_test.cpp
+index 03a12cb3..16b5de37 100644
+--- a/tests/unit/core/cvar_test.cpp
++++ b/tests/unit/core/cvar_test.cpp
+@@ -700,6 +700,24 @@ TEST_CASE("cvar SaveConfig", "[cvar]") {
+     std::filesystem::remove(save_path);
+   }
+
++  SECTION("Explicit defaults survive reload and an unrelated save") {
++    REQUIRE(rex::cvar::SetFlagByName("test_int32_flag", "777"));
++    rex::cvar::SaveConfig(save_path);
++    REQUIRE(rex::cvar::SetFlagByName("test_int32_flag", "42"));
++    rex::cvar::SaveConfig(save_path);
++
++    rex::cvar::testing::ResetAllForTesting();
++    rex::cvar::LoadConfig(save_path);
++    REQUIRE(REXCVAR_GET(test_int32_flag) == 42);
++    REQUIRE(rex::cvar::SetFlagByName("test_bool_flag", "true"));
++    rex::cvar::SaveConfig(save_path);
++
++    std::ifstream file(save_path);
++    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
++    CHECK(content.find("test_int32_flag = 42") != std::string::npos);
++    CHECK(content.find("test_string_flag") == std::string::npos);
++  }
++
+   SECTION("SaveConfig with no modifications creates no file or empty") {
+     rex::cvar::testing::ResetAllForTesting();
+     rex::cvar::SaveConfig(save_path);

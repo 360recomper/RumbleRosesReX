@@ -4,7 +4,7 @@ using System.Text;
 namespace RRXXLauncher;
 
 /// <summary>The native renderer (rrxx_renderer in game\RumbleRosesReX.toml), RR-NR-11. USER 11-08: Native is the
-/// default (no key = native), Emulated is the fallback. Only builds made with the native hooks have it; the launcher looks for its startup log line in rumble_roses_xx.exe. Ported from
+/// default (no key = native), Emulated is the fallback. Only builds made with the native hooks have it; the launcher looks for its startup log line in the selected executable. Ported from
 /// UFC-native launcher/NativeRenderer.cs.</summary>
 public static class NativeRenderer
 {
@@ -26,24 +26,28 @@ public static class NativeRenderer
     static string? stamp;
     static bool available;
 
-    /// <summary>True when rumble_roses_xx.exe has the native renderer compiled in. Scans the exe once per size + date.</summary>
-    public static bool Available
+    internal static string ActiveGameExe => TitleUpdate.IsInstalled ? Paths.Tu2Exe : Paths.GameExe;
+
+    /// <summary>True when the active game executable has native hooks.</summary>
+    public static bool Available => SupportsNative(ActiveGameExe);
+
+    internal static bool SupportsNative(string gameExe)
     {
-        get
+        try
         {
-            try
-            {
-                var fi = new FileInfo(Paths.GameExe);
-                if (!fi.Exists) return false;
-                var s = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
-                if (s != stamp) { available = ExeHasMarker(fi.FullName); stamp = s; }
-                return available;
-            }
-            catch { return false; }
+            if (!Paths.InstalledRegion.HasValue) return false;
+            var fi = new FileInfo(gameExe);
+            if (!fi.Exists) return false;
+            var s = $"{fi.FullName}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
+            if (s != stamp) { available = ExeHasMarker(fi.FullName); stamp = s; }
+            return available;
         }
+        catch { return false; }
     }
 
-    public static bool ExeHasMarker(string exe)
+    public static bool ExeHasMarker(string exe) => ExeHasMarker(exe, Marker);
+
+    public static bool ExeHasMarker(string exe, byte[] marker)
     {
         using var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16);
         var buf = new byte[4 << 20];
@@ -51,9 +55,9 @@ public static class NativeRenderer
         while ((n = f.Read(buf, keep, buf.Length - keep)) > 0)
         {
             int len = keep + n;
-            if (buf.AsSpan(0, len).IndexOf(Marker) >= 0) return true;
+            if (buf.AsSpan(0, len).IndexOf(marker) >= 0) return true;
             // Keep the tail so a marker split across two reads is still found.
-            keep = Math.Min(Marker.Length - 1, len);
+            keep = Math.Min(marker.Length - 1, len);
             Array.Copy(buf, len - keep, buf, 0, keep);
         }
         return false;
@@ -110,17 +114,17 @@ public static class NativeRenderer
         "Use Emulated from now on? (Yes = Settings go back to Emulated. No = try Native again next time.)";
 
     /// <summary>Starts a build that has native code on the emulated renderer, whatever the toml says.</summary>
-    public static Process LaunchEmulated()
+    public static Process LaunchEmulated(string? gameExe = null)
     {
-        var psi = new ProcessStartInfo(Paths.GameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false };
+        var psi = new ProcessStartInfo(gameExe ?? Paths.GameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false };
         psi.ArgumentList.Add(EmulatedArg);
-        return Process.Start(psi) ?? throw new InvalidOperationException("rumble_roses_xx.exe did not start");
+        return Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} did not start");
     }
 
     /// <summary>Starts the game as the toml says (no arguments).</summary>
-    public static Process Launch() =>
-        Process.Start(new ProcessStartInfo(Paths.GameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false })
-        ?? throw new InvalidOperationException("rumble_roses_xx.exe did not start");
+    public static Process Launch(string gameExe) =>
+        Process.Start(new ProcessStartInfo(gameExe) { WorkingDirectory = Paths.Game, UseShellExecute = false })
+        ?? throw new InvalidOperationException($"{Path.GetFileName(gameExe)} did not start");
 
     /// <summary>Waits for a native run. On <see cref="DeviceFailedExitCode"/> the game is started again on the emulated
     /// renderer; <paramref name="keepEmulated"/> (null = headless: toml untouched) decides whether the toml goes back to
@@ -133,7 +137,7 @@ public static class NativeRenderer
             if (game.ExitCode != DeviceFailedExitCode) return null;
             Log("native device failed (exit code 0x52520003): restarting on the emulated renderer");
             if (keepEmulated != null && keepEmulated()) UseEmulated();
-            return LaunchEmulated();
+            return LaunchEmulated(game.StartInfo.FileName);
         }
         catch (Exception ex) { Log("ERROR: " + ex.Message); return null; }
     }

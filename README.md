@@ -1,5 +1,7 @@
 # Rumble Roses XX Recomp
 
+[Download the latest release](https://github.com/fjdiazt/RumbleRosesReX/releases/latest) · [Fork changelog](https://github.com/fjdiazt/RumbleRosesReX/blob/main/CHANGELOG.md) · [Installation](#install) · [Controls](#controls)
+
 A native Windows PC port of **Rumble Roses XX** (Xbox 360), made by static recompilation.
 It runs the original game code natively. It is not an emulator.
 
@@ -9,32 +11,92 @@ It runs the original game code natively. It is not an emulator.
 ## Features
 
 - Runs natively at any resolution (up to 8K internal render scale)
+- [USA and Japanese discs, Japanese voices and Title Update 2](#install)
+- Faster file reads, batched character and costume loading, and native decompression run automatically on supported base game and Title Update 2 images.
 - **Native renderer (v1.5c, default):** a native D3D12/Vulkan renderer, steady 60 fps in matches even on integrated GPUs
   like the Radeon 760M; the original emulated renderer stays as an automatic fallback. Source (GPL-3):
   https://github.com/360recomper/rrxx-native
-- Bloom setting (off / reduced / original) and an option to turn off the background blur
-- **F4 in game:** quick settings menu and Quit
+- Bloom setting (off / reduced / original) and live background blur control in F4
+- [Quick settings](#quick-settings) with mouse and controller support
+- [Free camera and HUD-free snapshots](#free-camera-base-game) in the base game
+- [Game options](#game-options-base-game) for customization, entrances and Exhibition
+- [Wrestler subdivision and render statistics](#wrestler-subdivision) and [experimental DLAA and DLSS 5](#experimental-d3d12-graphics) in Native D3D12
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
 - **Mods folder:** drop in replacement files without touching your game files
 - **Custom costume slots:** add community costumes as *new* costumes instead of replacing official ones
-- Optional cheats: unlock everything, infinite money (off by default)
+- Optional [cheats](#cheats) for unlocks, money, match time and each team
 
 ## Install
 
 1. Unzip anywhere, for example `C:\Games\Rumble Roses XX Recomp\`.
 2. Run **RRXX Launcher.exe**.
 3. First-time setup (the **Setup** tab opens by itself):
-   - **Game:** choose your `Rumble Roses XX.iso`. The launcher checks it's the right version and copies the game files (about 3.6 GB).
+   - **Game** — Choose your USA or Japanese ISO. Setup checks the disc version and copies the game files (about 3.6 GB). Use a separate installation for each base.
+   - **Game update (optional):** choose the folder with your Xbox 360 Title Update 2 files or ZIPs. One ZIP can contain several regions. Setup scans subfolders and installs only the package matching your disc (USA `1A6D4362`, Japan `638D2D9F`).
+   - **Use Japanese voices** — On USA, check this box and choose your Japanese ISO or its extracted folder containing `pac` and `movies`. Setup keeps the voice bank, opening and credits locally (about 327 MB). You can switch back and forth offline. Clearing the box restores the USA voices and movies.
+   - **Japanese base** — English menus and Japanese voices are the default. Clear the box for English voices. Both choices keep the Japanese opening and credits.
+   - **Renderer** — Native D3D12 builds use your own disc's startup pack. Keep the Japanese and USA installations separate. Changing voices leaves the shader cache intact. If the cache build fails, Play falls back to Emulated. Install the matching game, launcher and shader tools together before selecting Native again.
    - **DLC (optional):** choose the folder with your Xbox 360 DLC packages.
 4. Pick your settings in the **Settings** tab (press **Save settings**), then press **Play**.
 
 Tick **"Skip the launcher next time"** to go straight into the game from then on. To get the launcher back,
 hold **Shift** while starting, or double-click **Launcher Settings.bat** (created next to the launcher when you tick the box).
 
+On both discs, **Play** uses the renderer selected in **Settings** with or without Title Update 2.
+Native D3D12 is the default
+on supported builds. If shader preparation or device startup fails, the launcher keeps TU2 active and falls back
+to Emulated. Older emulated-only TU2 builds keep your saved preference. **Remove update** in Setup returns Play
+to the base game with the current renderer setting.
+
+### Launcher updates
+
+Use **Play → Check now** to look for a new game release from this fork. Enable automatic update checks on the Play tab to check when the launcher opens.
+
 ## Controls
 
-An Xbox controller is recommended. Press **F4** at any time for quick settings and Quit.
+An Xbox controller is recommended. With Title Update 2 installed, buy the **Digital Camera** in the Shop. Pause a match, then press **Back** and **A** to save a photo.
+
+### Quick settings
+
+Press **F4** to open Quick settings with mouse dropdowns. Press **Back + Start** to open it in controller mode. Press the chord again or select **Close menu** next to **Quit game** to return. Use **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan in controller mode. Focus stays in the menu when a setting changes, even with the mouse pointer over it.
+
+**Menu scale** defaults to **Auto**, which fits the F4 menu to your game window and Windows display scale.
+At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit smaller windows without
+forgetting your choice. Changes in F4 take effect immediately. You can also restore **Auto** under
+**Settings → F4 menu scale** in the launcher before starting the game.
+
+### Free camera (base game)
+
+[![Free camera controls in a match, including vertical orbit, zoom, frame stepping and a HUD-free snapshot](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.webp)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
+
+[Watch the 30-second free camera demo (720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
+
+Press **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
+
+| Controller | Action |
+|---|---|
+| R3 | Toggle camera control without changing freeze |
+| Back | Freeze or resume gameplay, with either camera |
+| L3 | Toggle the HUD in the current camera mode |
+| A | Save a HUD-free Game Snapshot, even while frozen, with an optional PNG copy |
+| Y / B | Hold to zoom in / out by changing the field of view |
+| X | Reset to the game's current shot and return to free flight |
+| Left stick | Fly in free flight. In orbit, move closer or farther and frame left or right |
+| Right stick | Look around in free flight or rotate around the selected wrestler |
+| LT / RT | Lower / raise the camera or orbit center |
+| LB / RB | Hold for slow / fast movement |
+| D-pad Left / Right | Orbit the previous / next wrestler |
+| D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
+| D-pad Up | Leave orbit and keep the current view |
+
+Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
+
+**A** always saves a 1280×720 photo to **Game Snapshot**. By default, it also saves a lossless PNG in `screenshots\` beside `saves\` at the internal render resolution. For example, 3× rendering produces a 3840×2160 PNG even in a smaller window. To keep only the in-game photo, uncheck **Save PNG screenshots** in **F4**. Both copies exclude the HUD.
+
+A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
+
+Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
 
 ## Settings
 
@@ -42,12 +104,86 @@ An Xbox controller is recommended. Press **F4** at any time for quick settings a
 |---|---|
 | Render scale | Internal resolution. 1 = 720p, 3 = 4K-class, 6 = 8K. Higher is sharper but slower. |
 | Bloom | 0 = off, 1 = reduced, 2 = original glow |
-| Background blur | Off makes the arena sharp; on matches the original |
+| Background blur | Off by default for a sharper arena. Turn on in F4 or the launcher for the original look. |
 | Anisotropic filtering | Texture sharpness at angles |
-| Unlock all | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
+| Unlock everything | Unlocks costumes, items and characters while on. Anything already saved stays unlocked. |
 | Infinite money | Keeps money at 9,999,999 |
+| Infinite time | Removes the match time limit. Elapsed time keeps running. |
 
-Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu.
+Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu. Reset settings stay saved across restarts and later edits. When graphics settings are missing, the launcher and F4 both show 720p and 4× anisotropic filtering. Both preserve a saved 8× filtering setting.
+
+### Game options (base game)
+
+Open **F4 → Game options** for customization and offline match shortcuts. Each option starts off and saves independently.
+
+| Option | Effect |
+|---|---|
+| Unlock sliders | Opens locked Customize tabs and lets you edit height. |
+| Unlock range | Extends body and muscle sliders below 0% and above 100%. Height runs from 155 to 190 cm. |
+| Unlock visual clamping | Shows extended values, including saved values, the next time the wrestler model loads. |
+| Skip entrances | Skips the match entrance while preserving the saved match rule. |
+| Swap entrances | Requests the LT entrance shortcut. With both switches on, Skip takes priority. |
+| Fantasia entrance | Requests the RT entrance shortcut in Queen’s Match. |
+| Non-Non / Sebastian | Requests the LT shortcut when confirming Black Belt Demon or Mistress in Exhibition. Unlock the corresponding wrestler first or enable **Unlock everything**. |
+
+Reopen Customize after changing slider access or range. Extreme edits can distort models, affect abilities and persist in saves. The match shortcuts show their controller inputs in F4.
+
+### Wrestler subdivision
+
+In builds with subdivision support, press **F5** to toggle smoothing for supported wrestler meshes in the native D3D12 renderer. Subdivision starts off. Rebind the shortcut under **Input → Keybinds → System**.
+
+- **Layers and edge divisions.** Select Body, Clothing or both in F4. Both layers start selected and keep their selection when you toggle subdivision. Choose 2×, 3× or 4× to split each triangle into 4, 9 or 16. Start at 2× for gameplay.
+- **Wireframe.** Show edges alone or over textures for Wrestlers or the Entire scene. White marks original edges. Green marks new interior edges. Turn wireframe off before taking photos because the lines appear in saved pictures.
+- **Statistics.** Choose Off, FPS or Full. Full adds original and drawn triangle counts for each layer, excluding shadows. “No matching mesh” means the current frame has no supported geometry for that layer.
+
+The renderer checks each wrestler’s model materials and skeleton regardless of player slot. Unknown materials, rigid accessories and unsupported geometry keep their original triangles. Custom outfits need compatible material names, bones and skinning. Higher levels can slow gameplay.
+
+#### Subdivision showcase
+
+Reiko Hinomoto’s entrance with both layers enabled at 4×. The selected meshes go from 15,834 to 253,344 triangles. Captures use the same entrance cues across separate runs, with slight animation differences. Select any preview to open the original 4K PNG.
+
+| 4× body and clothing | Original geometry | 4× wireframe over textures |
+|:---:|:---:|:---:|
+| [![Reiko Hinomoto, entrance 2460, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-4x.png) | [![Reiko Hinomoto, entrance 2460, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-off.png) | [![Reiko Hinomoto, entrance 2460, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2460-wireframe.png) |
+| [![Reiko Hinomoto, entrance 1768, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-4x.png) | [![Reiko Hinomoto, entrance 1768, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-off.png) | [![Reiko Hinomoto, entrance 1768, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1768-wireframe.png) |
+| [![Reiko Hinomoto, entrance 1914, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-4x.png) | [![Reiko Hinomoto, entrance 1914, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-off.png) | [![Reiko Hinomoto, entrance 1914, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-1914-wireframe.png) |
+| [![Reiko Hinomoto, entrance 2226, 4× subdivision](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-4x.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-4x.png) | [![Reiko Hinomoto, entrance 2226, original geometry](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-off.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-off.png) | [![Reiko Hinomoto, entrance 2226, 4× wireframe overlay](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-wireframe.jpg)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/1af0854a67541f9efa2ad141d2c16351219ab48d/reiko-2226-wireframe.png) |
+
+### Experimental D3D12 graphics
+
+For either disc with or without Title Update 2, choose Native and open **DLSS → Install or repair**. Temporal starts **Off**. Select DLAA or DLAA + DLSS 5 in Settings or F4. Use Auto or Bilinear with matching render and output sizes.
+
+DLAA works without a model. For DLSS 5, supply the RTX 4090 FP16 DLL or the NVIDIA-signed 310.9.16 DLL for RTX 5090. The 4090 path has been tested. RTX 5090 remains unverified. See [graphics support](docs/graphics-support.md) and [setup and fallback](dlss5/README-DLSS5.txt).
+
+### Cheats
+
+Open **Cheats** in launcher Settings or press **F4** in game. Changes save immediately. **Enable cheats** starts on. Turn it off to pause both teams’ cheats while keeping their selections visible and editable.
+
+**Unlock everything**, **Infinite money**, **Infinite time** and **Keep Super Star unlocked** work independently of this switch. Turning Infinite time off after the original time limit can end the match immediately.
+
+Super Star is on by default in launcher Settings. When you enable it and at startup, the launcher backs up valid saves before setting every wrestler’s popularity to 100%.
+
+All cheats work with or without Title Update 2. **Player 1** and **Player 2** appear side by side and each control a whole team, including tag partners and CPU wrestlers. In F4, use D-pad Left/Right to switch teams and **A** to cycle Humiliation gain.
+
+| Team cheat | What it does |
+|---|---|
+| Infinite health | Refills overall and body-part health. With both teams protected, neither can win by knockout in Street Fight. |
+| Infinite finishing moves | Keeps four charges for Killer, Lethal and H-Moves. Normal move conditions still apply. |
+| Infinite submission endurance | Keeps the submission timer from expiring. You can still mash buttons to escape unless your opponent enables Prevent submission escape. |
+| Humiliation gain | **Off** keeps normal gain. **x2** and **x4** multiply only the amount added to the opponent’s H-gauge. **Max** fills it on the first move that raises it. |
+| Prevent humiliation | Keeps your H-gauge empty, even against Max. With both teams protected, neither can win a Pure Humiliation Match. |
+| Prevent KO | Prevents a knockout without restoring health. If both teams use it, neither can win by KO. |
+| Prevent pinfall | Lets the referee count one and two, then kicks out if the pin would win. You can still escape earlier. |
+| Prevent submission | Escapes when the timer runs out. Infinite submission endurance keeps it from reaching that point. |
+| Instant pin escape | Kicks out at the first opportunity, before Prevent pinfall takes effect. |
+| Instant submission escape | Escapes at the first hold check, even with the other submission cheats on. |
+| Auto reversal | Automatically counters eligible attacks, even against Prevent reversals. |
+| Prevent reversals | Stops opponents from reversing your attacks. |
+| Prevent grapple escape | Stops standing grapples from timing out. Use a follow-up move as usual. Prevent reversals is separate. |
+| Prevent pin escape | Stops opponents from kicking out of your pins. Instant pin escape and Prevent pinfall still work. |
+| Prevent submission escape | Stops opponents from struggling free. To hold until you choose to release, enable Infinite submission endurance on the opposing team and leave their Instant submission escape off. |
+
+The old `infinite_special` setting is retired. Select **Infinite finishing moves** for each team you want to use it.
 
 ## Mods
 
@@ -76,6 +212,7 @@ game\                 the game program and your copied game files
 mods\                 your mods
 modpacks\             installed mod packs (what they changed, for Uninstall)
 saves\                saves, installed DLC and the shader cache
+screenshots\          full-resolution PNGs from free camera
 save-backups\         backups made by the launcher or F4
 ```
 
@@ -84,21 +221,22 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 ## Troubleshooting
 
 - **Game won't start:** open the launcher and run setup again. The logs are in `game\logs\`.
-- **Wrong game version:** the recomp is built for one specific release. A different disc version won't work.
+- **Wrong game version** — Use an original supported USA or Japanese disc. Repair with the original region.
+- **Japanese voices** — Changes apply on the next launch. A mod replacing the English voice bank or either redirected movie takes priority and skips the whole override. Disable the conflicting mod to restore Japanese media. If Setup reports damaged media, clear and recheck the box to import again. Original files, mods and saves stay in place.
 - **A costume doesn't show:** check the Mods tab. Costumes must contain a `cos.dat` file.
 
 ## For developers
 
-This repository is a fork of [wowjinxy/RumbleRosesReX](https://github.com/wowjinxy/RumbleRosesReX) (the ReXGlue
+This repository is a fork of [360recomper/RumbleRosesReX](https://github.com/360recomper/RumbleRosesReX) (the ReXGlue
 recompilation project for Rumble Roses XX). It contains the project, the title hooks, the launcher source and an
 SDK patch. It does not contain game files, generated recompiled code or build products.
-Build instructions: [BUILDING.md](BUILDING.md).
+[Build instructions](BUILDING.md) cover the local build command that packages the base game, Title Update 2 and launcher from one commit and verifies the ZIP and DLLs. Publishing uses a separate command, a matching version tag and passing checks. GitHub Actions checks the launcher, free camera and SDK patch on fork main.
+
+The local match probe has input scripts for Tag, Street Fight and Pure Humiliation Match. The virtual controller helper supports live F4 checks. See [contributor instructions](AGENTS.md) for setup and isolated gameplay probes.
 
 ## Credits
 
 See [CREDITS.md](CREDITS.md). Third-party licences are in [licenses](licenses).
-
-The optional DLSS 5 add-on (setup and launch scripts, no DLLs) is in [dlss5/](dlss5/README-DLSS5.txt).
 
 ## Legal
 

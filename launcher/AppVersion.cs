@@ -4,7 +4,7 @@ namespace RRXXLauncher;
 public static class AppVersion
 {
     /// <summary>The release this launcher ships with.</summary>
-    public const string Launcher = "1.5";
+    public const string Launcher = "1.7.0";
 
     /// <summary>version.txt next to the launcher: written by the updater (it may keep a newer launcher than the release
     /// it installed). Without it the install is the launcher's own release.</summary>

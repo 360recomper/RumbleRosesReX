@@ -3,6 +3,5 @@
 // The hooks and the plume device come in RR-NR-5/6.
 
 #include "rr_d3d.h"
-#include "rr_d3d_names.h"
 
 static_assert(rrxx::d3d::kDeviceSize == 0x5080, "RR XDK 2.0.2500 D3DDevice size");

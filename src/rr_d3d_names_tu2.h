@@ -1,0 +1,61 @@
+#pragma once
+
+// USA TU2 (media 1A6D4362, version 0.0.2.3). Keep aliases paired with rrxx-native/src/rr_d3d_names.h.
+#define D3DDevice_Present                            sub_82080C08
+#define D3DDevice_Swap                               sub_82080628
+#define D3DDevice_SynchronizeToPresentationInterval  sub_820804B8
+#define D3DDevice_Resolve                            sub_82071088
+#define D3DDevice_Clear                              sub_82070620
+#define D3DDevice_ClearF                             sub_8206FEF0
+#define D3DDevice_SetRenderTarget                    sub_82075DB8
+#define D3DDevice_SetDepthStencilSurface             sub_82076120
+#define D3DDevice_SetScissorRect                     sub_82075460
+#define D3DDevice_SetViewport                        sub_82075528
+#define D3DDevice_BeginVertices                      sub_822E0F38
+#define D3DDevice_EndVertices                        sub_822E11D8
+#define D3DDevice_DrawVertices                       sub_822E11F8
+#define D3DDevice_DrawIndexedVertices                sub_822E1438
+#define D3DVertexBuffer_Unlock                       sub_8206DAD8
+#define D3DIndexBuffer_Unlock                        sub_8206DC00
+#define D3DDevice_CreateVertexDeclaration            sub_8207BBD0
+#define D3DDevice_CreateVertexShader                 sub_8207BE70
+#define D3DDevice_CreatePixelShader                  sub_8207BD80
+#define D3DDevice_SetTexture                         sub_8206D1F8
+#define D3DDevice_SetVertexShader                    sub_8207BB68
+#define D3DDevice_SetPixelShader                     sub_8207B7F8
+#define D3DDevice_SetVertexDeclaration               sub_8207BF48
+#define D3DDevice_SetStreamSource                    sub_82075798
+#define D3DDevice_SetIndices                         sub_82075898
+#define D3DDevice_SetVertexShaderConstantF           sub_8207B2A8
+#define D3DDevice_SetPixelShaderConstantF            sub_8207B3F0
+
+// Original bodies for emulated rendering and native call-through.
+#define __imp__D3DDevice_Present                     __imp__sub_82080C08
+#define __imp__D3DDevice_Swap                        __imp__sub_82080628
+#define __imp__D3DDevice_Resolve                     __imp__sub_82071088
+#define __imp__D3DDevice_Clear                       __imp__sub_82070620
+#define __imp__D3DDevice_ClearF                      __imp__sub_8206FEF0
+#define __imp__D3DDevice_SetTexture                  __imp__sub_8206D1F8
+#define __imp__D3DDevice_SetRenderTarget             __imp__sub_82075DB8
+#define __imp__D3DDevice_SetDepthStencilSurface      __imp__sub_82076120
+#define __imp__D3DDevice_SetScissorRect              __imp__sub_82075460
+#define __imp__D3DDevice_SetViewport                 __imp__sub_82075528
+#define __imp__D3DDevice_BeginVertices               __imp__sub_822E0F38
+#define __imp__D3DDevice_EndVertices                 __imp__sub_822E11D8
+#define __imp__D3DDevice_DrawVertices                __imp__sub_822E11F8
+#define __imp__D3DDevice_DrawIndexedVertices         __imp__sub_822E1438
+#define __imp__D3DDevice_CreateVertexDeclaration     __imp__sub_8207BBD0
+#define __imp__D3DDevice_CreateVertexShader          __imp__sub_8207BE70
+#define __imp__D3DDevice_CreatePixelShader           __imp__sub_8207BD80
+#define __imp__D3DDevice_SetVertexShader             __imp__sub_8207BB68
+#define __imp__D3DDevice_SetPixelShader              __imp__sub_8207B7F8
+#define __imp__D3DDevice_SetVertexDeclaration        __imp__sub_8207BF48
+#define __imp__D3DDevice_SetStreamSource             __imp__sub_82075798
+#define __imp__D3DDevice_SetIndices                  __imp__sub_82075898
+#define __imp__D3DDevice_SetVertexShaderConstantF    __imp__sub_8207B2A8
+#define __imp__D3DDevice_SetPixelShaderConstantF     __imp__sub_8207B3F0
+#define __imp__D3DVertexBuffer_Unlock                __imp__sub_8206DAD8
+#define __imp__D3DIndexBuffer_Unlock                 __imp__sub_8206DC00
+#define __imp__D3DSurface_GetDesc                    __imp__sub_8206D110
+#define __imp__D3DTexture_GetLevelDesc               __imp__sub_8206CAB8
+#define __imp__D3DVolumeTexture_GetLevelDesc         __imp__sub_8206CC30

@@ -4,7 +4,6 @@ public class SavesTab : ILauncherTab
 {
     readonly Panel root = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg };
     readonly Label info = Ui.Text("");
-    readonly CheckBox autoSs = new DarkCheck { Text = "Keep Super Star unlocked (popularity 100) - on by default", AutoSize = true, Margin = new Padding(0, Theme.S(4), 0, Theme.S(4)) };
 
     public string Title => "Saves";
     public Control View => root;
@@ -13,7 +12,7 @@ public class SavesTab : ILauncherTab
     {
         var col = Ui.Column();
         col.Controls.Add(Ui.Text("Your saves, installed DLC and shader cache live in the saves folder next to the launcher."));
-        col.Controls.Add(Ui.Text("First time? Start the game, save once in the game, then quit. Mod pack names and Super Star apply only to a save the game has written. "
+        col.Controls.Add(Ui.Text("First time? Start the game, save once in the game, then quit. Mod pack names and Super Star (Settings → Cheats) apply only to a save the game has written. "
             + "Your save: saves\\<profile>\\4B4E07D1\\00000001\\Game Play Data\\savegame.txt (the 0000000000000000 folder is DLC). "
             + "To use an old save, close the game and replace that file; a save anywhere else is not read."));
         var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, MaximumSize = new Size(Theme.S(620), 0),
@@ -23,17 +22,6 @@ public class SavesTab : ILauncherTab
         row.Controls.Add(Ui.AutoBtn("Open backups folder", (_, _) => Ui.OpenFolder(Paths.Backups)));
         row.Controls.Add(Ui.AutoBtn("Check / fix my save", (_, _) => CheckSaves()));
         col.Controls.Add(row);
-        col.Controls.Add(Ui.Head("Super Star"));
-        col.Controls.Add(Ui.Text("Super Star form unlocks at 80% popularity. With the box ticked, the launcher keeps every wrestler at 100% "
-            + "each time it starts (your saves are backed up first). In character select, press left/right on \"Normal\" for \"Superstar\"."));
-        autoSs.Checked = Config.Load().AutoSuperStar;
-        autoSs.CheckedChanged += (_, _) =>
-        {
-            try { var c = Config.Load(); c.AutoSuperStar = autoSs.Checked; c.Save(); }
-            catch (Exception ex) { info.Text = "Could not save the launcher settings: " + ex.Message; return; }
-            if (autoSs.Checked) info.Text = ApplySuperStar();
-        };
-        col.Controls.Add(autoSs);
         info.ForeColor = Theme.PinkText;
         col.Controls.Add(info);
         col.Controls.Add(new Panel { Width = 1, Height = Theme.S(40), Margin = new Padding(0) }); // scroll area ignores bottom padding
@@ -133,8 +121,6 @@ public class SavesTab : ILauncherTab
         catch (Exception ex) { info.Text = "Error: " + ex.Message; }
     }
 
-    /// <summary>Sets popularity to 100 for blocks 0-19 and their Super Star mirror 30-49 (tools/superstar/superstar_unlock.py), fixes the checksum.</summary>
-
     /// <summary>Runs at launcher start while AutoSuperStar is on; quiet, never throws.</summary>
     public static void AutoApply()
     {
@@ -147,7 +133,7 @@ public class SavesTab : ILauncherTab
     {
         try
         {
-            if (System.Diagnostics.Process.GetProcessesByName("rumble_roses_xx").Length > 0) return "Close the game first.";
+            if (Paths.GameProcessNames.Any(name => System.Diagnostics.Process.GetProcessesByName(name).Length > 0)) return "Close the game first.";
             var files = ModPack.FindSaves();
             if (files.Count == 0) return "No savegame.txt found. Start the game once and save.";
             string? dest = null;

@@ -173,6 +173,24 @@ name = "sub_8238F0E8"
 [entrypoint.functions."824628D8"]  # vtable ref @ 824628FC, 82046154
 name = "sub_824628D8"
 
+# Index buffer creation can recycle a guest address from a previous model.
+[[entrypoint.midasm_hook]]
+address = 0x8206DA44
+name = "RRXX_ForgetSurface"
+registers = ["r31"]
+
+# JBOY section setup, immediately after both buffers have been installed.
+[[entrypoint.midasm_hook]]
+address = 0x82163998
+name = "RRXX_RegisterSurface"
+registers = ["r24", "r29", "r22"]
+
+# Release bindings before the loader queues this model's index buffers for deletion.
+[[entrypoint.midasm_hook]]
+address = 0x82162A7C
+name = "RRXX_ReleaseSurfaces"
+registers = ["r4", "r5"]
+
 # Bloom passes. sub_8226BB90 queues post-process passes via sub_821E96A8 with
 # r6 = enabled. These are the two bloom passes from the community xenia patch
 # ("Bloom Slight Off 1/2"); the hooks clear r6 when the bloom setting asks.
@@ -585,10 +603,17 @@ address = 0x821ABA40  # loc_821ABA40: lwz r10,64(r31) (r31 referee, r29 wrestler
 name = "RRXX_PinRefLog"
 registers = ["r6", "r29", "r31"]
 
+# After the referee's pin eligibility checks, r7 is the pinned wrestler.
 [[entrypoint.midasm_hook]]
-address = 0x821ABA68  # cmplwi cr6,r6,0 after lwz r6,608(r7) (r7 pinned wrestler, r11 table entry)
+address = 0x821ABA64  # lwz r6,608(r7)
+name = "RRXX_InstantPinEscape"
+registers = ["r7"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
+[[entrypoint.midasm_hook]]
+address = 0x821ABA68  # cmplwi cr6,r6,0 after lwz r6,608(r7) (r7 pinned wrestler, r11 pinner)
 name = "RRXX_PinKickoutLatch"
-registers = ["r6", "r7", "r31"]
+registers = ["r6", "r7", "r11", "r31"]
 
 # R3-FACECAM-HOOK: minimum in-match camera distance (+780 of the mode-0 camera, src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
@@ -669,6 +694,90 @@ registers = ["r3", "r12", "r31"]
 after_instruction = true
 return_on_true = true
 
+# Infinite time uses the game’s no-limit rule without changing the saved rules or elapsed frames.
+[[entrypoint.midasm_hook]]
+address = 0x821AC98C  # match timeout
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228DF0C  # remaining time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8228E0A4  # elapsed time display
+name = "RRXX_InfiniteTime"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208C194  # final countdown calls
+name = "RRXX_InfiniteTime"
+registers = ["r8"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208AB48  # midpoint cue
+name = "RRXX_InfiniteTime"
+registers = ["r4"]
+
+# H-gauge gain before stfs f0,0(r31). The caller at 0x821AE2AC keeps the attacker in r29.
+[[entrypoint.midasm_hook]]
+address = 0x821CD234
+name = "RRXX_HumiliationGain"
+registers = ["r31", "r29", "f12", "f0", "f13"]
+
+# Knockout event, before recording a defeat for the wrestler in r3.
+[[entrypoint.midasm_hook]]
+address = 0x82201620
+name = "RRXX_PreventKO"
+registers = ["r3"]
+return_on_true = true
+
+# Reversal result before restoring the defender (r30) and attacker (r29).
+[[entrypoint.midasm_hook]]
+address = 0x82205148
+name = "RRXX_Reversal"
+registers = ["r3", "r30", "r29"]
+
+# Grapple timeout: skip the new act and variant stores, then restart the paired animation.
+[[entrypoint.midasm_hook]]
+address = 0x820D2F10
+name = "RRXX_PreventGrappleEscape"
+registers = ["r28", "r11"]
+jump_address_on_true = 0x820D2F24
+
+# Skip only the pinned wrestler's meter check. Still honor the referee's decision.
+[[entrypoint.midasm_hook]]
+address = 0x821C04C0
+name = "RRXX_PreventPinEscape"
+registers = ["r31", "r11"]
+jump_address_on_true = 0x821C04CC
+
+# The deciding count has loaded the pinned wrestler into r3.
+[[entrypoint.midasm_hook]]
+address = 0x821ABB00  # bl sub_821AB678
+name = "RRXX_PreventPinfall"
+registers = ["r3"]
+jump_address_on_true = 0x821ABA94  # normal kick-out
+
+# Submission check, r3 = hold state before the timer and escape checks.
+[[entrypoint.midasm_hook]]
+address = 0x821C4880
+name = "RRXX_SubmissionCheats"
+registers = ["r3"]
+
+# Defender input result before decrementing the remaining escape presses.
+[[entrypoint.midasm_hook]]
+address = 0x821C48F4
+name = "RRXX_PreventSubmissionEscape"
+registers = ["r3", "r28"]
+
+# Only the timeout path sets result 2 here. r28 still holds the attacker.
+[[entrypoint.midasm_hook]]
+address = 0x821C49E8  # addi r1,r1,128
+name = "RRXX_PreventSubmission"
+registers = ["r3", "r28"]
+
 # R7-SELFTEST-ACT: dev-exe self-test, P1 plays `selftest_act` on its foe without a controller (src/title_hooks.cpp).
 [[entrypoint.midasm_hook]]
 address = 0x821C2E40  # mflr r12 (sub_821C2E40 entry: pad controller update, r3 = controller, wrestler = +20)
@@ -681,6 +790,31 @@ address = 0x820D3C34  # stw r8,76(r10)
 name = "RRXX_PropParticipant"
 registers = ["r8", "r9", "r18", "r20", "r27"]
 
+[[entrypoint.midasm_hook]]
+address = 0x8214AF10  # Copy the entrance setting into this match
+name = "RRXX_SkipEntrances"
+registers = ["r8"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821493C0  # Test LT after RT, before participant restrictions
+name = "RRXX_SwapEntrances"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821493AC  # Test RT before LT
+name = "RRXX_FantasiaEntrance"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214F86C  # Test LT for Black Belt Demon before eligibility and ownership
+name = "RRXX_SelectNonNon"
+registers = ["r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214F828  # Test LT for Mistress before eligibility and ownership
+name = "RRXX_SelectSebastian"
+registers = ["r29"]
+
 # POST-REL-PROPS-2P: entrance step object asks for queue entry r4 of manager r3 (bl sub_821A0FA0): remember it.
 [[entrypoint.midasm_hook]]
 address = 0x821D0578  # bl 0x821a0fa0
@@ -692,3 +826,239 @@ registers = ["r3", "r4"]
 address = 0x822A9B4C  # mr r11,r3
 name = "RRXX_EventStart"
 registers = ["r3"]
+
+
+# Controller camera. The SDK handles overlay input before the title sees the pad.
+[[entrypoint.midasm_hook]]
+address = 0x822DD6D8
+name = "RRXX_FreeCamPad"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E208 # Begin scheduler pass, before input polling.
+name = "RRXX_FreeCamFrame"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E260 # After pad polling, before scene updates.
+name = "RRXX_FreeCamFreeze"
+registers = ["r3", "r29"]
+jump_address_on_true = 0x8208E324 # Keep render callbacks and cleanup.
+
+[[entrypoint.midasm_hook]]
+address = 0x821D3D50 # Main view selected, before reading the matrix.
+name = "RRXX_FreeCamView"
+registers = ["r11", "r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821D3E44 # Restore the game's view buffer after publishing the camera.
+name = "RRXX_FreeCamRestore"
+registers = ["r30"]
+
+# Locker Room builds its view on the stack, outside the match director.
+[[entrypoint.midasm_hook]]
+address = 0x82127F74
+name = "RRXX_FreeCamRoomRedraw"
+registers = ["r31"]
+jump_address_on_true = 0x82127F84 # Rebuild without advancing camera animation.
+
+[[entrypoint.midasm_hook]]
+address = 0x82127FC8
+name = "RRXX_FreeCamRoomView"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208D690 # Render group dispatcher. Match HUD draws in group 19.
+name = "RRXX_FreeCamDraw"
+registers = ["r3", "r4"]
+return_on_true = true
+
+# Customize commit, roster and Lambda. Floor stat inputs before clrlwi.
+[[entrypoint.midasm_hook]]
+address = 0x82215240
+name = "RRXX_SliderStats"
+registers = ["r9", "r10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221527C
+name = "RRXX_SliderStats"
+registers = ["r6", "r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82217DA0
+name = "RRXX_SliderBegin"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822243F8
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x82224404
+
+[[entrypoint.midasm_hook]]
+address = 0x82224540
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x8222454C
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E74C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E790
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E7D4
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E818
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E85C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F2D8
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F31C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F360
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221CE84
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221CEB4
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221E6C4
+name = "RRXX_SliderHeight"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82215CCC
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8222649C
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82224410
+name = "RRXX_SliderHeightLayout"
+registers = ["r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822264D4
+name = "RRXX_SliderHeightLayout"
+registers = ["r10"]
+
+# Model visuals. Bind the signed record to the composite at load and update
+# individual channels during live editing. The body part is composite slot 1.
+
+[[entrypoint.midasm_hook]]
+address = 0x82180A9C
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82216F30
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221A0BC
+name = "RRXX_SliderMusclePreview"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82215E00
+name = "RRXX_SliderBodyPreview"
+registers = ["r8", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82212B70
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82212B84
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82213918
+name = "RRXX_SliderBodySource"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220A754
+name = "RRXX_SliderMuscleCapture"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220A7C8
+name = "RRXX_SliderMuscleRestore"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277B44
+name = "RRXX_SliderBodyCapture"
+registers = ["r1"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277BE0
+name = "RRXX_SliderBodyRestore"
+registers = ["r1", "f8", "f0", "f7", "f12", "f10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82277F34
+name = "RRXX_SliderBodyRemap"
+registers = ["r1", "r30", "f30"]
+jump_address_on_true = 0x82277F50
+
+[[entrypoint.midasm_hook]]
+address = 0x8220DF50
+name = "RRXX_SliderBake"
+registers = ["r3", "r5", "f1"]
+jump_address_on_true = 0x8220DF54
+
+[[entrypoint.midasm_hook]]
+address = 0x8220DF3C
+name = "RRXX_SliderBakeSource"
+registers = ["r4", "r11", "f1"]
+
+[[entrypoint.midasm_hook]]
+address = 0x820654F0  # Worker sleep before the next file request step
+name = "RRXX_LoadingWait"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82096D04  # BPE call. A handled request supplies the result and resumes at the epilogue.
+name = "RRXX_FastBpeDecompress"
+registers = ["r3", "r4", "r30", "r31"]
+jump_address_on_true = 0x82096D0C

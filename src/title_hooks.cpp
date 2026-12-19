@@ -1,7 +1,25 @@
 // RumbleRosesReX - title-specific runtime hooks
 
-#include "generated/default/rumble_roses_xx_init.h"
+#include "rumble_roses_xx_init.h"
+#include "fast_loading.h"
+#include "bpe.h"
 
+#if defined(RRXX_NATIVE_HOOKS)
+#include "subdivision/surface.h"
+#include "ufc_native.h"
+#endif
+
+#include "customization_sliders.h"
+#include "free_camera.h"
+#include "screenshot.h"
+#include "japanese_media.h"
+
+#include <array>
+#include <bit>
+#include <charconv>
+#include <numbers>
+#include <rex/input/input_system.h>
+#include <rex/runtime.h>
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/memory.h>
@@ -27,6 +45,12 @@
 #include <type_traits>
 #include <vector>
 
+#ifdef RRXX_TU2
+#define RRXX_IMAGE_VALUE(base, tu2) tu2
+#else
+#define RRXX_IMAGE_VALUE(base, tu2) base
+#endif
+
 namespace {
 
 std::atomic_bool g_warned_null_cleanup_slot{false};
@@ -37,46 +61,76 @@ constexpr uint32_t kMinimumGuestPointer = 0x10000;
 
 // Upper bound leaves room for the small field offsets the hooks add (no wrap past 4 GiB).
 constexpr uint32_t kMaximumGuestPointer = 0xFFFF0000;
+constexpr uint32_t kWrestlers = RRXX_IMAGE_VALUE(0x82720D8C, 0x82721F7C);
 
 bool IsLikelyGuestPointer(uint32_t address) {
   return address >= kMinimumGuestPointer && address < kMaximumGuestPointer;
 }
 
-// R7-FIX-EXE #4: the data addresses below (game data, heap table, stage id, music manager) are
-// fixed to the base XEX. A different default.xex (title update) keeps the game running but turns
-// off every hook that writes guest data (cheats, heaps, stages, music); one log line says so.
-constexpr uint64_t kBaseXexFnv1a = 0xDBC7BBD7F5A11762ull;  // assets/default.xex, 5124096 bytes
-std::atomic_bool g_xex_matches{true};
+// Both regions use the same code within a given build. The mounted disc XEX is unpatched.
+constexpr uint64_t kUsaXexFnv1a = 0xDBC7BBD7F5A11762ull;
+constexpr uint64_t kJapanXexFnv1a = 0x858C6F4D4DF081F5ull;
+enum class XexStatus { Unknown, Base, Mismatch };
+std::atomic<XexStatus> g_xex_status{XexStatus::Unknown};
 
-bool XexMatches() {
-  return g_xex_matches.load(std::memory_order_relaxed);
+bool XexMatches(bool allow_unknown = true) {
+  const auto status = g_xex_status.load(std::memory_order_relaxed);
+  return status == XexStatus::Base || (allow_unknown && status == XexStatus::Unknown);
 }
 
 }  // namespace
 
-void RRXX_CheckXexImage(const std::filesystem::path& xex_host) {
-  std::ifstream in(xex_host, std::ios::binary);
-  if (!in) {
-    REXLOG_WARN("XEX check: cannot read {}, data hooks stay on", xex_host.string());
+void RRXX_ForgetSurface(PPCRegister& ib) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::forgetSurface(ib.u32);
+#endif
+}
+
+void RRXX_ReleaseSurfaces(PPCRegister& table, PPCRegister& count) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::releaseSurfaces(table.u32, count.u32);
+#endif
+}
+
+void RRXX_RegisterSurface(PPCRegister& object, PPCRegister& model, PPCRegister& section) {
+#if defined(RRXX_NATIVE_HOOKS)
+  if (g_rrxx_native && XexMatches())
+    rrxx::subdivision::registerSurface(object.u32, model.u32, section.u32);
+#endif
+}
+
+void RRXX_CheckXexImage(const std::filesystem::path& assets, rex::filesystem::VirtualFileSystem& vfs) {
+  // Use the loader's mounted image, including a possible mods/default.xex overlay.
+  constexpr auto path = RRXX_IMAGE_VALUE("game:\\default.xex", "game:\\tu2\\default.xex");
+  auto* entry = vfs.ResolvePath(path);
+  auto image = entry && entry->can_map() ? entry->OpenMapped(rex::memory::MappedMemory::Mode::kRead) : nullptr;
+  if (!image) {
+    g_xex_status = XexStatus::Unknown;
+    REXLOG_WARN("XEX check: cannot read {}, team cheats disabled", path);
     return;
   }
   uint64_t hash = 0xCBF29CE484222325ull;
-  char buffer[1 << 16];
-  while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0) {
-    for (std::streamsize i = 0; i < in.gcount(); ++i) {
-      hash = (hash ^ uint8_t(buffer[i])) * 0x100000001B3ull;
-    }
+  for (size_t i = 0; i < image->size(); ++i) {
+    hash = (hash ^ image->data()[i]) * 0x100000001B3ull;
   }
-  if (hash == kBaseXexFnv1a) {
+  if (hash == kUsaXexFnv1a || hash == kJapanXexFnv1a) {
+    g_xex_status = XexStatus::Base;
+    // The assets directory may be a junction. Keep the selection beside the launcher-installed game.
+    const auto exe = rex::filesystem::GetExecutableFolder();
+    std::error_code ec;
+    auto game = std::filesystem::equivalent(exe / "assets", assets, ec) ? exe : assets.parent_path();
+    rrxx::ConfigureJapaneseMedia(vfs, assets, game, hash == kJapanXexFnv1a);
     REXLOG_INFO("XEX check: base default.xex ({:016X}), data hooks on", hash);
     return;
   }
-  g_xex_matches = false;
-  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not the base XEX ({:016X}, title update?): "
-               "cheats, heap, stage and music hooks are off", hash, kBaseXexFnv1a);
+  g_xex_status = XexStatus::Mismatch;
+  REXLOG_ERROR("XEX check: default.xex hash {:016X} is not a supported base XEX: "
+               "cheats, heap, stage and music hooks are off", hash);
 }
 
-extern "C" REX_FUNC(sub_823074B0) {
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_823074B0, sub_82307E38)) {
   uint32_t ea{};
 
   // Original function body with a guard for the final cleanup callback slot.
@@ -106,7 +160,7 @@ extern "C" REX_FUNC(sub_823074B0) {
 
       if (ctx.r11.u32 != 0) {
         ctx.ctr.u64 = ctx.r11.u64;
-        ctx.lr = 0x823074DC;
+        ctx.lr = RRXX_IMAGE_VALUE(0x823074DC, 0x82307E64);
         REX_CALL_INDIRECT_FUNC(ctx.ctr.u32);
       } else if (!g_warned_null_cleanup_slot.exchange(true)) {
         REXLOG_WARN("Skipping null Rumble Roses XX cleanup callback at 0x823074B0");
@@ -182,7 +236,7 @@ REXCVAR_DECLARE(bool, infinite_money);
 
 namespace {
 
-constexpr uint32_t kGameData = 0x8275AF78;
+constexpr uint32_t kGameData = RRXX_IMAGE_VALUE(0x8275AF78, 0x8275C168);
 constexpr uint32_t kMoneyBase = kGameData + 0x33A28;       // BE u32 RR cash, slot 0
 constexpr uint32_t kMoneyStride = 0x2F00;
 constexpr uint32_t kMoneySlots = 55;
@@ -304,8 +358,8 @@ REXCVAR_DECLARE(bool, log_lambda_parts);
 
 namespace {
 
-constexpr uint32_t kCharBuilderPtr = 0x82A8BCDC;  // global builder G (record at G+8600)
-constexpr uint32_t kEditCompositePtr = 0x82A859C8;  // edit-mode composite
+constexpr uint32_t kCharBuilderPtr = RRXX_IMAGE_VALUE(0x82A8BCDC, 0x82A8CECC);
+constexpr uint32_t kEditCompositePtr = RRXX_IMAGE_VALUE(0x82A859C8, 0x82A86BB8);
 
 uint32_t GuestU32(uint32_t address) {
   if (!IsLikelyGuestPointer(address)) {
@@ -357,8 +411,8 @@ REXCVAR_DECLARE(std::string, lambda_model_overrides);
 namespace {
 
 constexpr int kLambdaSlots = 30;
-constexpr uint32_t kEditLoaderBegin = 0x82180920;  // sub_82180920 (select / Locker Room)
-constexpr uint32_t kEditLoaderEnd = 0x821816A0;
+constexpr uint32_t kEditLoaderBegin = RRXX_IMAGE_VALUE(0x82180920, 0x82180DA0);
+constexpr uint32_t kEditLoaderEnd = RRXX_IMAGE_VALUE(0x821816A0, 0x82181B08);
 constexpr int32_t kFacePartId = 5000;              // EDFC face models
 constexpr int32_t kDlcKindHair = 4;                // bs_hair (DLC part kinds:
 constexpr int32_t kDlcKindFace = 5;                //   0 arm 1 trunk 2 waist 3 leg
@@ -703,6 +757,79 @@ void DumpEditComposite(const std::string& why) {
 
 }  // namespace
 
+void RRXX_LoadingWait(PPCRegister& r3) {
+  // Only inspect the worker's active request, never walk the pending queue here.
+  const bool enabled = rrxx::loading::fast_io_worker && XexMatches(false);
+  r3.u64 = rrxx::loading::workerDelay(r3.u32, enabled, enabled && GuestU32(RRXX_IMAGE_VALUE(0x8270C980, 0x8270DB70)) != 0);
+}
+
+namespace {
+
+bool FastLoader(uint32_t object, uint32_t last_offset) {
+  return rrxx::loading::fast_locker_load && XexMatches(false) &&
+         IsLikelyGuestPointer(object) && object <= UINT32_MAX - last_offset - 3;
+}
+
+template <class Ready>
+void AdvanceLoader(PPCContext& ctx, uint8_t* base, void (*tick)(PPCContext&, uint8_t*),
+                   uint32_t offset, unsigned limit, Ready ready) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, offset)) {
+    tick(ctx, base);
+    return;
+  }
+  const auto lr = ctx.lr;
+  rrxx::loading::drain(limit, [&] {
+    const uint32_t before = REX_LOAD_U32(object.u32 + offset);
+    ctx.r3 = object;
+    ctx.lr = lr;
+    tick(ctx, base);
+    if (ctx.r3.s32 != 0) return false;
+    return ready(before, REX_LOAD_U32(object.u32 + offset));
+  });
+}
+
+}  // namespace
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82279460, sub_82279C98)) {
+  const auto object = ctx.r3;
+  if (!FastLoader(object.u32, 0x33450)) {
+    RRXX_IMAGE_VALUE(__imp__sub_82279460, __imp__sub_82279C98)(ctx, base);
+    return;
+  }
+  const auto r4 = ctx.r4, r5 = ctx.r5, r6 = ctx.r6, r7 = ctx.r7;
+  const auto lr = ctx.lr;
+  auto progress = [&] {
+    return std::array<uint32_t, 3>{REX_LOAD_U32(object.u32 + 0x33440),
+                                   REX_LOAD_U32(object.u32 + 0x33444),
+                                   REX_LOAD_U32(object.u32 + 0x33448)};
+  };
+  rrxx::loading::drain(64, [&] {
+    const auto before = progress();
+    ctx.r3 = object;
+    ctx.r4 = r4;
+    ctx.r5 = r5;
+    ctx.r6 = r6;
+    ctx.r7 = r7;
+    ctx.lr = lr;
+    RRXX_IMAGE_VALUE(__imp__sub_82279460, __imp__sub_82279C98)(ctx, base);
+    return ctx.r3.s32 == 0 && before != progress();
+  });
+}
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8220AB48, sub_8220AFA0)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_8220AB48, __imp__sub_8220AFA0), 1096, 24, rrxx::loading::partReady);
+}
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82209730, sub_82209B88)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_82209730, __imp__sub_82209B88), 1100, 4,
+                [](uint32_t from, uint32_t to) { return from == 23 && to == 28; });
+}
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82180920, sub_82180DA0)) {
+  AdvanceLoader(ctx, base, RRXX_IMAGE_VALUE(__imp__sub_82180920, __imp__sub_82180DA0), 8, 12, rrxx::loading::coordinatorReady);
+}
+
 void RRXX_LogLockerTick(PPCRegister& r3) {
   if (!REXCVAR_GET(log_lambda_parts) || !IsLikelyGuestPointer(r3.u32)) {
     return;
@@ -720,6 +847,32 @@ void RRXX_LogLockerTick(PPCRegister& r3) {
   REXLOG_INFO("RRXX lambda: loader {:08X} state {} mode={} idx={}", r3.u32, state,
               GuestU32(r3.u32 + 12), GuestU32(r3.u32 + 16));
   DumpEditComposite(fmt::format("s{}", state));
+}
+
+// Character texture adjustment normally yields after each phase of each texture.
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8220DDB0, sub_8220E228)) {
+  const auto archive = ctx.r3, settings = ctx.r4, index = ctx.r5, phase = ctx.r6;
+  const auto lr = ctx.lr;
+  if (lr != RRXX_IMAGE_VALUE(0x8220C93C, 0x8220CDB4) ||
+      !FastLoader(index.u32, 4) || phase.u32 != index.u32 + 4) {
+    RRXX_IMAGE_VALUE(__imp__sub_8220DDB0, __imp__sub_8220E228)(ctx, base);
+    return;
+  }
+
+  using Clock = std::chrono::steady_clock;
+  const auto deadline = Clock::now() + std::chrono::milliseconds(2);
+  rrxx::loading::drain(24, [&] {
+    const auto before = REX_LOAD_U32(index.u32);
+    const auto step = REX_LOAD_U32(phase.u32);
+    ctx.r3 = archive;
+    ctx.r4 = settings;
+    ctx.r5 = index;
+    ctx.r6 = phase;
+    ctx.lr = lr;
+    RRXX_IMAGE_VALUE(__imp__sub_8220DDB0, __imp__sub_8220E228)(ctx, base);
+    if (ctx.r3.u32 || Clock::now() >= deadline) return false;
+    return rrxx::loading::textureReady(before, step, REX_LOAD_U32(index.u32), REX_LOAD_U32(phase.u32));
+  });
 }
 
 // sub_8227A4E0 (CEditDLLoader file read) right after it allocated the buffer.
@@ -800,7 +953,7 @@ uint8_t* GuestBase() {
 }  // namespace
 
 namespace {
-constexpr uint32_t kStageIdAddress = 0x828302A8 + 0x160;
+constexpr uint32_t kStageIdAddress = RRXX_IMAGE_VALUE(0x828302A8, 0x82831498) + 0x160;
 constexpr int32_t kFirstImportedStage = 12;
 int32_t g_imported_stage = -1;  // real id while the byte holds a stand-in 0
 }  // namespace
@@ -937,16 +1090,16 @@ namespace {
 constexpr uint32_t kHeapSizeTable = 0x82000BB8;
 constexpr uint32_t kHeapCount = 31;
 constexpr uint32_t kMotHeap = 7;
-constexpr uint32_t kHeapBlockSize = 0xDA00000;
+constexpr uint32_t kHeapBlockSize = RRXX_IMAGE_VALUE(0xDA00000, 0xC900000);
 constexpr uint32_t kMinDefaultHeapKiB = 16 * 1024;
-constexpr uint32_t kHeapDescs = 0x8270C6F0;  // -> 24-byte {start, end, ...} per heap
+constexpr uint32_t kHeapDescs = RRXX_IMAGE_VALUE(0x8270C6F0, 0x8270D8D8);
 // Lowest physical address the block may start at: 0x0-0x1000000 is GPU writeback.
 constexpr uint32_t kLowestBlockPhys = 0x1000000;
 uint32_t g_heap_block_extra = 0;  // bytes added to the block (set by RRXX_HeapBlockAlloc)
 // R4-HEAP30-FREEZE: with default_heap_extra_mb the moved heap 30 gets its original size
 // back on top, so the block leaves out most of the old heap 30 (it stays ~1 MiB) and that
 // low memory is free for D3D overflow (RRXX_D3DAllocSpill).
-constexpr uint32_t kHeap30Reclaim = 31u << 20;
+constexpr uint32_t kHeap30Reclaim = RRXX_IMAGE_VALUE(31u, 29u) << 20;
 uint32_t g_heap_block_shrink = 0;
 // R7-MEM-ENGINE: heap 3 (28 MiB) held at most ~10 MiB (log_heaps: 7.4 MiB in the 10-16 FINAL
 // session, 10.2 MiB + a refused 2 MiB request with 12 MiB in a select-sweep soak); heap3_trim_mb
@@ -960,13 +1113,13 @@ uint32_t HeapBlockSize() {
 uint32_t g_heap_block = 0;        // the block's address (RRXX_HeapBlockGot)
 // The game's allocator table (sub_82062F48) gives D3D (ids 128/129) and id 0 the
 // physical range 0x11300000-0x1FC00000; the moved default heap comes off its top.
-constexpr uint32_t kD3DRangeLow = 0x11300000;
+constexpr uint32_t kD3DRangeLow = RRXX_IMAGE_VALUE(0x11300000, 0x10100000);
 constexpr uint32_t kD3DRangeHigh = 0x1FC00000;
 constexpr uint32_t kPhysView64K = 0xA0000000;  // 64 KiB page view of physical memory
 constexpr uint32_t kMiscRangeLow = 0x10900000;  // XMemAlloc ids without their own range
 // R7-MEM-ENGINE: the misc range (10 MiB, filled top-down) peaked at ~1.2 MiB in a two-diva match;
 // D3D may spill into its bottom 6 MiB, the top 4 MiB stays for the misc ids (they have no spill).
-constexpr uint32_t kMiscSpillHigh = 0x10F00000;
+constexpr uint32_t kMiscSpillHigh = RRXX_IMAGE_VALUE(0x10F00000, 0x0FD00000);
 constexpr uint32_t kSpillLowPhys = 0x100000;    // keep physical 0 (= null to the GPU) unused
 }  // namespace
 
@@ -1286,15 +1439,86 @@ bool RRXX_D3DAllocSpill(PPCRegister& r3, PPCRegister& r29) {
   return true;
 }
 
+#ifdef RRXX_TU2
+bool RRXX_D3DAllocSpillTu2(PPCRegister& r3) {
+  // TU2 keeps the allocation size in r29 and the result in r3.
+  return r3.u32 == 0 && RRXX_D3DAllocSpill(r3, r3);
+}
+#endif
+
 namespace {
-struct HeapFree {
+
+bool Mapped(rex::memory::Memory& memory, uint32_t address, uint32_t size, uint32_t access) {
+  if (!address || !size || size - 1 > UINT32_MAX - address) return false;
+  auto* heap = memory.LookupHeap(address);
+  if (!heap || memory.LookupHeap(address + size - 1) != heap) return false;
+  rex::memory::HeapAllocationInfo info{};
+  // QueryRegionInfo counts whole pages, including the prefix before address.
+  const auto page = address & ~(heap->page_size() - 1);
+  return heap->QueryRegionInfo(page, &info) && (info.state & rex::memory::kMemoryAllocationCommit) &&
+         (info.protect & access) == access && uint64_t(address - page) + size <= info.region_size;
+}
+
+// The game's allocator returns the address following a 16-byte record.
+// Its first word stores the exclusive end in units relative to this heap.
+uint32_t LoadingCapacity(rex::memory::Memory& memory, uint32_t dst) {
+  if ((dst & 15) || dst < 16) return 0;
+  const uint32_t descs = GuestU32(kHeapDescs);
+  if (!Mapped(memory, descs, kHeapCount * 24, rex::memory::kMemoryProtectRead)) return 0;
+  auto table = memory.TranslateVirtual<const uint8_t*>(descs);
+  for (unsigned i = 0; i < kHeapCount; ++i, table += 24) {
+    const auto start = LoadBE32(table), end = LoadBE32(table + 4);
+    if (!start || dst - 16 < start || dst >= end) continue;
+    if (!Mapped(memory, dst - 16, 16, rex::memory::kMemoryProtectRead)) return 0;
+    auto record = memory.TranslateVirtual<const uint8_t*>(dst - 16);
+    const uint32_t next = LoadBE32(record) & 0x0fffffff;
+    if (LoadBE32(record + 8) || next > (end - start) / 16) return 0;
+    const auto stop = start + next * 16;
+    return stop > dst ? stop - dst : 0;
+  }
+  return 0;
+}
+
+}  // namespace
+
+bool RRXX_FastBpeDecompress(PPCRegister& r3, PPCRegister& r4, PPCRegister& r30, PPCRegister& r31) {
+  if (!rrxx::loading::fast_bpe || !XexMatches(false)) return false;
+  auto& memory = *rex::system::kernel_state()->memory();
+  const auto src = r3.u32, dst = r4.u32;
+  constexpr auto read = rex::memory::kMemoryProtectRead;
+  using namespace rrxx::loading;
+  auto reject = [&] { return finishAsset(r3.u64, Result::invalid); };
+  if (!Mapped(memory, r31.u32, 8, read)) return reject();
+  const auto archive = memory.TranslateVirtual<const uint8_t*>(r31.u32);
+  const auto data = LoadBE32(archive);
+  if (src < data || !Mapped(memory, src, 16, read)) return reject();
+  const auto available = LoadingCapacity(memory, data);
+  if (!available) return false;
+  if (!Mapped(memory, data, available, read)) return reject();
+  const auto entry = assetEntry({memory.TranslateVirtual<const uint8_t*>(data), available},
+                                LoadBE32(archive + 4), r30.u32, src - data);
+  if (entry.size() < 16) return reject();
+  const auto capacity = LoadingCapacity(memory, dst);
+  if (!capacity) return false;
+  if (!Mapped(memory, dst, capacity, rex::memory::kMemoryProtectWrite)) return reject();
+  auto physical = [&](uint32_t address) -> uint64_t {
+    const auto offset = memory.GetPhysicalAddress(address);
+    return offset == UINT32_MAX ? uint64_t(address) + (1ull << 32) : offset;
+  };
+  const auto from = physical(src), to = physical(dst);
+  if (from < to + capacity && to < from + entry.size()) return reject();
+  return finishAsset(r3.u64, decodeAsset(entry, {memory.TranslateVirtual<uint8_t*>(dst), capacity}));
+}
+
+namespace {
+struct HeapFreeStats {
   uint32_t total = 0, largest = 0;
 };
 
 // Free list: record 0 at the heap start, word 2 = first free 16-byte unit; a free
 // block at unit i has word 0 (low 28 bits) = its end unit and word 2 = next free unit.
-HeapFree WalkHeap(uint8_t* base, uint32_t heap) {
-  HeapFree f;
+HeapFreeStats WalkHeap(uint8_t* base, uint32_t heap) {
+  HeapFreeStats f;
   const uint32_t descs = LoadBE32(base + kHeapDescs);
   if (!descs) {
     return f;
@@ -1334,7 +1558,7 @@ void RRXX_LogHeaps() {
     std::fill(std::begin(g_heap_min_free), std::end(g_heap_min_free), UINT32_MAX);
     g_heap_min_init = true;
   }
-  HeapFree f[kHeapCount];
+  HeapFreeStats f[kHeapCount];
   for (uint32_t h = 0; h < kHeapCount; ++h) {
     f[h] = WalkHeap(base, h);
     g_heap_min_free[h] = std::min(g_heap_min_free[h], f[h].total);
@@ -1386,8 +1610,8 @@ void RRXX_HeapAllocFailed2(PPCRegister& r28, PPCRegister& r30) {
 // ENTRANCE_NNN in bank MUSIC_ENTRANCE; RRXX-tools/audio/add_tracks.py adds those cues
 // (and their waves) to the sound bank. A number without a cue plays nothing.
 namespace {
-constexpr uint32_t kMusicBankEntrance = 0x82003DF4;  // "MUSIC_ENTRANCE"
-constexpr uint32_t kMusicAlbum = 0x820057A0;         // "Alubum", as in every table entry
+constexpr uint32_t kMusicBankEntrance = RRXX_IMAGE_VALUE(0x82003DF4, 0x82003E04);
+constexpr uint32_t kMusicAlbum = RRXX_IMAGE_VALUE(0x820057A0, 0x820057B0);
 constexpr int kFirstExtraTrack = 63;
 constexpr int kExtraTrackCount = 64;                 // 63-126
 constexpr uint32_t kExtraEntrySize = 20;
@@ -1693,7 +1917,7 @@ void RRXX_LogMoveStart(PPCRegister& r3) {
               LogMovesMs(), o, GuestU32(o + 184), GuestU32(o + 188), GuestU32(o + 1056), GuestU8(o + 386),
               GuestU8(o + 387), GuestU32(o + 408), GuestU32(o + 412), partner,
               partner ? GuestU32(partner + 184) : 0, partner ? GuestU32(partner + 188) : 0,
-              GuestU32(GuestU32(0x82A8B0A4) + 556));
+              GuestU32(GuestU32(RRXX_IMAGE_VALUE(0x82A8B0A4, 0x82A8C294)) + 556));
 }
 
 // sub_821D3BD8 entry: camera director (0x82A8B0A4) switches mode r4 (param r5).
@@ -1803,7 +2027,7 @@ void RRXX_LogHoldCam(PPCRegister& r3) {
     if (idx < 0 || idx > 7) {
       continue;
     }
-    const uint32_t ch = GuestU32(0x82720D8C + 4 * idx);
+    const uint32_t ch = GuestU32(RRXX_IMAGE_VALUE(0x82720D8C, 0x82721F7C) + 4 * idx);
     if (!ch) {
       continue;
     }
@@ -1968,7 +2192,13 @@ void RRXX_PinRefLog(PPCRegister& r6, PPCRegister& r29, PPCRegister& r31) {
               g_kickout_latched);
 }
 
-void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r31) {
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned);
+
+void RRXX_PinKickoutLatch(PPCRegister& r6, PPCRegister& r7, PPCRegister& r11, PPCRegister& r31) {
+  if (RRXX_PreventPinEscape(r11, r7)) {
+    r6.u64 = 0;
+    return;
+  }
   const int32_t window = REXCVAR_GET(pin_kickout_latch_ms);
   if (window <= 0) {
     return;
@@ -2019,7 +2249,6 @@ void RRXX_MatchCamMinDist(PPCRegister& r31) {
   if (!REXCVAR_GET(log_moves)) {
     return;
   }
-  constexpr uint32_t kWrestlers = 0x82720D8C;
   static std::mutex mutex;
   static std::string last;
   std::string scales;
@@ -2047,7 +2276,7 @@ bool RRXX_TopRopeStandingStart(PPCRegister& r27, PPCRegister& r30) {
     return false;
   }
   uint8_t* base = GuestBase();
-  StoreBE32(base + r30.u32 + 244, LoadBE32(base + 0x82007E14u));
+  StoreBE32(base + r30.u32 + 244, LoadBE32(base + RRXX_IMAGE_VALUE(0x82007E14u, 0x82007E0Cu)));
   const uint32_t foe = GuestU32(r30.u32 + 1112);
   REXLOG_INFO("top-rope standing Lethal: act {} two-person start, foe act {}", act, foe ? GuestU32(foe + 184) : 0);
   return true;
@@ -2149,6 +2378,42 @@ REXCVAR_DECLARE(bool, log_sobj);
 
 static uint32_t LoadBE16(const uint8_t* p) {
   return (uint32_t(p[0]) << 8) | p[1];
+}
+
+// sub_8216DFB0 returns the match state. Its first word is zero for offline play.
+static bool OfflineMatch() {
+  return XexMatches() && GuestU32(0x828302A8) == 0;
+}
+
+void RRXX_SkipEntrances(PPCRegister& r8) {
+  if (REXCVAR_QUERY(bool, skip_entrances) && OfflineMatch()) {
+    r8.u64 = 0;
+  }
+}
+
+void RRXX_SwapEntrances(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, swap_entrances) && OfflineMatch()) {
+    r3.u64 = 1;
+  }
+}
+
+// sub_820E9C50 reads the match type. The stage byte can still refer to the previous match at VS.
+void RRXX_FantasiaEntrance(PPCRegister& r3) {
+  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
+    r3.u64 = 1;
+  }
+}
+
+void RRXX_SelectNonNon(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_non_non) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
+}
+
+void RRXX_SelectSebastian(PPCRegister& r29) {
+  if (REXCVAR_QUERY(bool, select_sebastian) && OfflineMatch()) {
+    r29.u64 = 1;
+  }
 }
 
 // POST-REL-PROPS-2P: event op 0x72 NN attaches an object to participant NN (r8 = table[NN], about to go to state+76;
@@ -2307,7 +2572,7 @@ void RRXX_RematchBGM(PPCRegister& r3) {
   ctx.r3.u64 = mgr;
   ctx.r4.u64 = 4;
   ctx.r5.u64 = 0;
-  sub_820828B8(ctx, base);
+  RRXX_IMAGE_VALUE(sub_820828B8, sub_820829F0)(ctx, base);
   ctx = saved;
   REXLOG_INFO("rematch: match BGM playlist reloaded (music scene 4 before 7)");
 }
@@ -2323,7 +2588,7 @@ void RRXX_LogMusicScene(PPCRegister& r3, PPCRegister& r4) {
   const uint32_t lr = (ctx && &ctx->r3 == &r3) ? static_cast<uint32_t>(ctx->lr) : 0;
   const uint32_t mgr = r3.u32;
   const uint32_t last = IsLikelyGuestPointer(mgr) ? GuestU32(mgr + 276) : 0xFFFFFFFF;
-  const uint32_t flag = GuestU32(0x82A8A6B0);
+  const uint32_t flag = GuestU32(RRXX_IMAGE_VALUE(0x82A8A6B0, 0x82A8B8A0));
   // BGM player mgr+108, state +28 (sub_8218E438; 3 = playing, what scene 7 checks).
   const uint32_t bgm = IsLikelyGuestPointer(mgr) ? GuestU32(mgr + 108) : 0;
   const int32_t bgm_state = IsLikelyGuestPointer(bgm) ? static_cast<int32_t>(GuestU32(bgm + 28)) : -1;
@@ -2362,7 +2627,7 @@ static bool GuardBgmCue(const char* what, uint32_t handle, uint32_t caller, uint
   if (!XexMatches() || handle == 0) {
     return false;
   }
-  const uint32_t mgr = GuestU32(0x8270C638);
+  const uint32_t mgr = GuestU32(RRXX_IMAGE_VALUE(0x8270C638, 0x8270D820));
   if (!IsLikelyGuestPointer(mgr)) {
     return false;
   }
@@ -2370,7 +2635,8 @@ static bool GuardBgmCue(const char* what, uint32_t handle, uint32_t caller, uint
   if (!IsLikelyGuestPointer(bgm) || GuestU32(bgm + 4) != handle) {
     return false;
   }
-  const bool own = caller >= 0x8218E2C8 && caller < 0x8218E7D0 && r31 == bgm;
+  const bool own = caller >= RRXX_IMAGE_VALUE(0x8218E2C8, 0x8218E748) &&
+                   caller < RRXX_IMAGE_VALUE(0x8218E7D0, 0x8218EC50) && r31 == bgm;
   if (own) {
     if (REXCVAR_GET(log_music_scenes)) {
       REXLOG_INFO("music cue {} on BGM handle {:08X} from {:08X} (BGM player, allowed)", what, handle, caller);
@@ -2414,9 +2680,38 @@ REXCVAR_DECLARE(double, selftest_down_near);
 REXCVAR_DECLARE(int32_t, selftest_down_act);
 REXCVAR_DECLARE(int32_t, selftest_corner);
 REXCVAR_DECLARE(double, selftest_run_gap);
-// infinite_special (same hook, human wrestlers only): finishing gauge kept full. fill code before loc_821B29E8: +756 =
-// partial (stock at 100), +748 = stocks (each Killer/Lethal/H-move does -1, Lethal trigger needs > 0), +760 = shown bars (cap 4).
-REXCVAR_DECLARE(bool, infinite_special);
+REXCVAR_DECLARE(bool, infinite_time);
+REXCVAR_DECLARE(bool, team_cheats_enabled);
+REXCVAR_DECLARE(bool, p1_prevent_ko);
+REXCVAR_DECLARE(bool, p2_prevent_ko);
+REXCVAR_DECLARE(bool, p1_auto_reversal);
+REXCVAR_DECLARE(bool, p2_auto_reversal);
+REXCVAR_DECLARE(bool, p1_prevent_reversals);
+REXCVAR_DECLARE(bool, p2_prevent_reversals);
+REXCVAR_DECLARE(bool, p1_prevent_grapple_escape);
+REXCVAR_DECLARE(bool, p2_prevent_grapple_escape);
+REXCVAR_DECLARE(bool, p1_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p2_prevent_pin_escape);
+REXCVAR_DECLARE(bool, p1_prevent_submission_escape);
+REXCVAR_DECLARE(bool, p2_prevent_submission_escape);
+REXCVAR_DECLARE(bool, p1_prevent_pinfall);
+REXCVAR_DECLARE(bool, p2_prevent_pinfall);
+REXCVAR_DECLARE(bool, p1_prevent_submission);
+REXCVAR_DECLARE(bool, p2_prevent_submission);
+REXCVAR_DECLARE(bool, p1_instant_pin_escape);
+REXCVAR_DECLARE(bool, p2_instant_pin_escape);
+REXCVAR_DECLARE(bool, p1_prevent_humiliation);
+REXCVAR_DECLARE(bool, p2_prevent_humiliation);
+REXCVAR_DECLARE(int32_t, p1_humiliation_gain);
+REXCVAR_DECLARE(int32_t, p2_humiliation_gain);
+REXCVAR_DECLARE(bool, p1_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p2_infinite_submission_endurance);
+REXCVAR_DECLARE(bool, p1_instant_submission_escape);
+REXCVAR_DECLARE(bool, p2_instant_submission_escape);
+REXCVAR_DECLARE(bool, p1_infinite_health);
+REXCVAR_DECLARE(bool, p2_infinite_health);
+REXCVAR_DECLARE(bool, p1_infinite_finishing_moves);
+REXCVAR_DECLARE(bool, p2_infinite_finishing_moves);
 // R7-BETH-GS-HOLD-f: per-frame pair log. char+84+4i = model matrix of joint i of the 33-name list at 0x82495138
 // (root, koshi, mune, ..), +48 = world translation. "PAIRN" names the joints once; "PAIR" = one line per wrestler.
 REXCVAR_DECLARE(int32_t, log_pair_act);
@@ -2460,7 +2755,7 @@ void LogPair(uint32_t att) {
     named = true;
     std::string n;
     for (uint32_t i = 0; i < 33; ++i) {
-      const uint32_t s = GuestU32(0x82495138 + 4 * i);
+      const uint32_t s = GuestU32(RRXX_IMAGE_VALUE(0x82495138, 0x82495148) + 4 * i);
       n += ' ';
       n += IsLikelyGuestPointer(s) ? std::string(reinterpret_cast<const char*>(GuestBase() + s)) : std::string("?");
     }
@@ -2471,24 +2766,240 @@ void LogPair(uint32_t att) {
   LogPairChar("att", att, frame_no);
   LogPairChar("foe", foe, frame_no);
 }
+
+// The match table includes both active wrestlers and tag partners. +680 is the
+// team used by the damage routine (sub_821AD3D8), independent of pad ownership.
+int WrestlerTeam(uint32_t wrestler) {
+  if (!IsLikelyGuestPointer(wrestler)) {
+    return -1;
+  }
+  const uint32_t team = GuestU32(wrestler + 680);
+  return team < 2 ? static_cast<int>(team) : -1;
+}
+
+int CheatSide(uint32_t wrestler) {
+  if (!REXCVAR_GET(team_cheats_enabled)) {
+    return -1;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    if (GuestU32(kWrestlers + 4 * i) == wrestler) {
+      return WrestlerTeam(wrestler);
+    }
+  }
+  return -1;
+}
+
+uint32_t WrestlerHealth(uint32_t wrestler) {
+  const uint32_t component = FindComponent(wrestler + 464, 0x434850);  // CHP
+  const uint32_t hp = component ? GuestU32(component + 20) : 0;
+  return IsLikelyGuestPointer(hp) && GuestU32(hp + 116) == wrestler ? hp : 0;
+}
+
+void ApplyTeamCheats(uint32_t controller, uint32_t active) {
+  const bool health[] = {REXCVAR_GET(p1_infinite_health), REXCVAR_GET(p2_infinite_health)};
+  const bool moves[] = {REXCVAR_GET(p1_infinite_finishing_moves), REXCVAR_GET(p2_infinite_finishing_moves)};
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  if (!(health[0] || health[1] || moves[0] || moves[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  // The hook runs before sub_821C2E40 checks for an inactive controller.
+  if (!GuestU32(controller - 20) || CheatSide(active) < 0) {
+    return;
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    const uint32_t wrestler = GuestU32(kWrestlers + 4 * i);
+    const int side = WrestlerTeam(wrestler);
+    if (side < 0 || !(health[side] || moves[side] || prevent[side])) {
+      continue;
+    }
+    const uint32_t hp = WrestlerHealth(wrestler);
+    if (!hp) {
+      continue;
+    }
+    if (health[side]) {
+      // sub_821AD0C8 initializes four body parts and overall HP from five BE shorts.
+      uint8_t* data = GuestBase() + hp;
+      std::memcpy(data + 28, data + 38, 10);
+    }
+    if (moves[side]) {
+      // +748 holds finishing charges and +760 is the displayed bar count.
+      StoreBE32(GuestBase() + wrestler + 748, 4);
+      StoreBE32(GuestBase() + wrestler + 760, 4);
+    }
+    if (prevent[side]) {
+      // H-gauge, vulnerability timer and pending trigger.
+      std::memset(GuestBase() + wrestler + 972, 0, 12);
+    }
+  }
+}
+
 }  // namespace
 
+void RRXX_InfiniteTime(PPCRegister& minutes) {
+  // Zero means no limit. Only override the loaded value so the original rule survives toggles.
+  if (REXCVAR_GET(infinite_time) && XexMatches(false)) {
+    minutes.u64 = 0;
+  }
+}
+
+void RRXX_HumiliationGain(PPCRegister& r31, PPCRegister& r29, PPCRegister& f12, PPCRegister& f0, PPCRegister& f13) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_humiliation), REXCVAR_GET(p2_prevent_humiliation)};
+  const int32_t gain[] = {REXCVAR_GET(p1_humiliation_gain), REXCVAR_GET(p2_humiliation_gain)};
+  if (!(prevent[0] || prevent[1] || gain[0] || gain[1]) || !XexMatches(false) || !IsLikelyGuestPointer(r31.u32)) {
+    return;
+  }
+  const int target = CheatSide(r31.u32 - 972);
+  if (target < 0) {
+    return;
+  }
+  if (prevent[target]) {
+    f0.f64 = 0.0;
+    return;
+  }
+  const int source = CheatSide(r29.u32);
+  if (source < 0 || source == target || f0.f64 <= f12.f64) {
+    return;
+  }
+  if (gain[source] == 3) {
+    f0.f64 = f13.f64;
+  } else if (gain[source] == 1 || gain[source] == 2) {
+    const double factor = gain[source] == 1 ? 2.0 : 4.0;
+    f0.f64 = std::min(f13.f64, f12.f64 + (f0.f64 - f12.f64) * factor);
+  }
+}
+
+bool RRXX_PreventKO(PPCRegister& r3) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_ko), REXCVAR_GET(p2_prevent_ko)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && prevent[side];
+}
+
+void RRXX_Reversal(PPCRegister& r3, PPCRegister& r30, PPCRegister& r29) {
+  const bool automatic[] = {REXCVAR_GET(p1_auto_reversal), REXCVAR_GET(p2_auto_reversal)};
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_reversals), REXCVAR_GET(p2_prevent_reversals)};
+  if (!(automatic[0] || automatic[1] || prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int defender = CheatSide(r30.u32);
+  const int attacker = CheatSide(r29.u32);
+  if (defender < 0 || attacker < 0 || defender == attacker) {
+    return;
+  }
+  // Keep the game's eligibility flag, bypass only the input timing and type.
+  if (automatic[defender] && (GuestU32(r30.u32 + 408) & 0x400)) {
+    r3.u64 = 1;
+  } else if (prevent[attacker]) {
+    r3.u64 = 0;
+  }
+}
+
+bool RRXX_PreventGrappleEscape(PPCRegister& attacker, PPCRegister& next) {
+  // Standing grapples loop in variant 250 before the script requests the matching break animation.
+  if (next.u32 != 10901 && next.u32 != 10911 && next.u32 != 10921) {
+    return false;
+  }
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_grapple_escape), REXCVAR_GET(p2_prevent_grapple_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(attacker.u32);
+  return side >= 0 && prevent[side] && GuestU32(attacker.u32 + 184) == next.u32 - 1 &&
+         GuestU32(attacker.u32 + 188) == 250 && CheatSide(GuestU32(attacker.u32 + 76)) == 1 - side;
+}
+
+// Both the referee's button check and the separate kick-out meter can end a pin.
+bool RRXX_PreventPinEscape(PPCRegister& pinner, PPCRegister& pinned) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_pin_escape), REXCVAR_GET(p2_prevent_pin_escape)};
+  if (!(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(pinner.u32);
+  return side >= 0 && prevent[side] && CheatSide(pinned.u32) == 1 - side;
+}
+
+void RRXX_PreventSubmissionEscape(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission_escape), REXCVAR_GET(p2_prevent_submission_escape)};
+  if (!r3.u32 || !(prevent[0] || prevent[1]) || !XexMatches(false)) {
+    return;
+  }
+  const int side = CheatSide(r28.u32);
+  if (side >= 0 && prevent[side] && CheatSide(GuestU32(r28.u32 + 76)) == 1 - side) {
+    r3.u64 = 0;  // Ignore the defender's press, leaving the timer and attacker release intact.
+  }
+}
+
+bool RRXX_PreventPinfall(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_prevent_pinfall), REXCVAR_GET(p2_prevent_pinfall)};
+  if (!(escape[0] || escape[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r3.u32);
+  return side >= 0 && escape[side];
+}
+
+bool RRXX_InstantPinEscape(PPCRegister& r7) {
+  const bool escape[] = {REXCVAR_GET(p1_instant_pin_escape), REXCVAR_GET(p2_instant_pin_escape)};
+  if (!(escape[0] || escape[1]) || !XexMatches(false)) {
+    return false;
+  }
+  const int side = CheatSide(r7.u32);
+  return side >= 0 && escape[side];
+}
+
+void RRXX_PreventSubmission(PPCRegister& r3, PPCRegister& r28) {
+  const bool prevent[] = {REXCVAR_GET(p1_prevent_submission), REXCVAR_GET(p2_prevent_submission)};
+  if (r3.u32 != 2 || !(prevent[0] || prevent[1]) || !XexMatches(false) || CheatSide(r28.u32) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(r28.u32 + 76));
+  if (side >= 0 && prevent[side]) {
+    r3.u64 = 1;  // Normal escape instead of a timeout.
+  }
+}
+
+void RRXX_SubmissionCheats(PPCRegister& r3) {
+  const bool escape[] = {REXCVAR_GET(p1_instant_submission_escape), REXCVAR_GET(p2_instant_submission_escape)};
+  const bool endure[] = {REXCVAR_GET(p1_infinite_submission_endurance), REXCVAR_GET(p2_infinite_submission_endurance)};
+  const uint32_t hold = r3.u32;
+  if (!(escape[0] || escape[1] || endure[0] || endure[1]) || !XexMatches(false) || !IsLikelyGuestPointer(hold)) {
+    return;
+  }
+  const uint32_t attacker = GuestU32(hold + 108);
+  if (CheatSide(attacker) < 0) {
+    return;
+  }
+  const int side = CheatSide(GuestU32(attacker + 76));
+  if (side < 0) {
+    return;
+  }
+  // Leave the game's escape and release branches intact.
+  if (escape[side]) {
+    StoreBE32(GuestBase() + hold + 136, 0);
+  } else if (endure[side] && GuestF32(hold + 144) < 30.0f) {
+    StoreBE32(GuestBase() + hold + 144, std::bit_cast<uint32_t>(30.0f));
+  }
+}
+
 void RRXX_SelfTestAct(PPCRegister& r3) {
+  if (!IsLikelyGuestPointer(r3.u32)) {
+    return;
+  }
   const uint32_t att = GuestU32(r3.u32 + 20);
+  if (!IsLikelyGuestPointer(att)) {
+    return;
+  }
   LogPair(att);
-  if (att && REXCVAR_GET(log_moves)) {
+  if (REXCVAR_GET(log_moves)) {
     TopRopeTrackChar(att);
     TopRopeTrackChar(GuestU32(att + 1112));
   }
-  if (!att || !(GuestU32(att + 408) & 0x80000000u)) {
+  if (!(GuestU32(att + 408) & 0x80000000u)) {
     return;
   }
-  if (REXCVAR_GET(infinite_special) && IsLikelyGuestPointer(att)) {
-    if (int32_t(GuestU32(att + 748)) < 4) {
-      StoreBE32(GuestBase() + att + 748, 4);
-    }
-    StoreBE32(GuestBase() + att + 760, 4);
-  }
+  ApplyTeamCheats(r3.u32, att);
   const int32_t act = REXCVAR_GET(selftest_act);
   if (act <= 0) {
     return;
@@ -2588,7 +3099,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
         ctx.r5.u64 = 0;
         ctx.r6.u64 = 0;
         ctx.f1.f64 = zero;
-        sub_820D50A8(ctx, base);
+        RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
         ctx = saved;
         REXLOG_INFO("selftest: down climb fallback P1 was act {} -> act 168 (now {}) at ({:.2f} {:.2f})", p1_act,
                     GuestU32(att + 184), ax, az);
@@ -2606,7 +3117,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
       ctx.r5.u64 = 0;
       ctx.r6.u64 = 0;
       ctx.f1.f64 = zero;
-      sub_820D50A8(ctx, base);
+      RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
       ctx = saved;
       REXLOG_INFO("selftest: down climb P1 {:08X} act 2452 at ({:.2f} {:.2f}) yaw {:.3f} -> now act {}", att, ax, az, yaw,
                   GuestU32(att + 184));
@@ -2622,7 +3133,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
     g_selftest_relay = g_selftest_relay_seen = true;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
     g_selftest_relay = false;
     ctx = saved;
     if (placed) {
@@ -2645,7 +3156,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r5.u64 = 3;
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
   }
   if (kind == "solo") {
     ctx.r3.u64 = att;
@@ -2653,7 +3164,7 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
     ctx.r5.u64 = 0;
     ctx.r6.u64 = 0;
     ctx.f1.f64 = zero;
-    sub_820D50A8(ctx, base);
+    RRXX_IMAGE_VALUE(sub_820D50A8, sub_820D5220)(ctx, base);
   } else {
     ctx.r3.u64 = att;
     ctx.r4.u64 = foe;
@@ -2700,11 +3211,11 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
       StoreBE32(base + foe + 228, v);
       REXLOG_INFO("selftest: run place foe {:08X} at ({:.2f} {:.2f}) yaw {:.3f}, att base ({:.2f} {:.2f}) yaw {:.3f} gap {:.1f}",
                   foe, pos[0], pos[1], fy, GuestF32(att + 240), GuestF32(att + 248), ay, gap);
-      sub_8219B668(ctx, base);
+      RRXX_IMAGE_VALUE(sub_8219B668, sub_8219BB20)(ctx, base);
     } else if (kind == "lethal") {
-      sub_82198AB0(ctx, base);
+      RRXX_IMAGE_VALUE(sub_82198AB0, sub_82198F68)(ctx, base);
     } else {
-      sub_821B4BF0(ctx, base);
+      RRXX_IMAGE_VALUE(sub_821B4BF0, sub_821B50C8)(ctx, base);
     }
   }
   ctx = saved;
@@ -2712,3 +3223,687 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
               att, GuestU32(att + 184), GuestU32(att + 188), foe, GuestU32(foe + 184), GuestU32(foe + 188),
               REXCVAR_GET(selftest_foe_down) ? " foe downed first" : "");
 }
+
+// The camera hooks and guest functions below use the base game manifest.
+#ifdef RRXX_TU2
+void RRXX_FreeCamFocus(bool) {}
+#else
+REXCVAR_DECLARE(bool, free_camera_screenshots);
+
+namespace {
+namespace fc = rrxx::freecam;
+using CameraClock = std::chrono::steady_clock;
+constexpr uint32_t kDirector = 0x82A8B0A4;
+constexpr uint32_t kRoster = 0x82720D8C;
+constexpr uint32_t kMatchPause = 0x8271FC48;
+constexpr float kStandingHeight = 17.f;  // Match skeleton from feet to crown in guest units.
+std::atomic_bool cameraFocused{true}, cameraLostFocus{false};
+
+// The scheduler owns this state. Other threads querying XInput use the stock wrapper.
+struct CameraFrame {
+  fc::Session session;
+  uint32_t director{}, room{}, owner{}, savedAddress{};
+  std::array<uint8_t, sizeof(fc::Matrix)> saved{};
+  bool seen{}, ready{}, polled{}, redraw{};
+  uint32_t managerType{};
+  bool LockerRoom() const { return managerType == 0x820094FC; }
+  CameraClock::time_point time{};
+  float elapsed{};
+
+  void End() {
+    session.EndScene();
+    ready = false;
+  }
+};
+thread_local CameraFrame frame;
+
+fc::Pad CameraPad(const rex::input::X_INPUT_GAMEPAD& p) {
+  using namespace rex::input;
+  auto down = [&](uint16_t mask) { return (p.buttons & mask) != 0; };
+  return {down(X_INPUT_GAMEPAD_BACK), down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
+          down(X_INPUT_GAMEPAD_A), down(X_INPUT_GAMEPAD_B), down(X_INPUT_GAMEPAD_X), down(X_INPUT_GAMEPAD_Y),
+          down(X_INPUT_GAMEPAD_LEFT_SHOULDER), down(X_INPUT_GAMEPAD_RIGHT_SHOULDER),
+          down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN),
+          down(X_INPUT_GAMEPAD_DPAD_LEFT), down(X_INPUT_GAMEPAD_DPAD_RIGHT),
+          p.thumb_lx / 32768.f, p.thumb_ly / 32768.f, p.thumb_rx / 32768.f, p.thumb_ry / 32768.f,
+          p.left_trigger / 255.f, p.right_trigger / 255.f};
+}
+
+fc::Targets CameraTargets() {
+  fc::Targets targets{};
+  if (!frame.session.WantsTargets()) return targets;
+  for (size_t slot = 0; slot < targets.size(); ++slot) {
+    const uint32_t wrestler = GuestU32(kRoster + 4 * slot);
+    if (!IsLikelyGuestPointer(wrestler)) continue;
+    const uint32_t root = GuestU32(wrestler + 84);
+    if (!IsLikelyGuestPointer(root)) continue;
+    fc::Vec3 point{GuestF32(root + 48), -GuestF32(root + 52), -GuestF32(root + 56)};
+    if (std::ranges::all_of(point, [](float v) { return std::isfinite(v) && std::abs(v) < 100000.f; }))
+      targets[slot] = point;
+  }
+  return targets;
+}
+}  // namespace
+
+void RRXX_FreeCamFocus(bool focused) {
+  if (!focused) cameraLostFocus = true;
+  cameraFocused = focused;
+}
+
+void RRXX_FreeCamFrame(PPCRegister& r3) {
+  if (!XexMatches()) return;
+  const auto now = CameraClock::now();
+  frame.elapsed = std::chrono::duration<float>(now - frame.time).count();
+  frame.time = now;
+  const auto owner = GuestU32(r3.u32 + 56);
+  const auto type = IsLikelyGuestPointer(owner) ? GuestU32(owner) : 0;
+  if (!frame.seen || frame.managerType != type || frame.owner != owner || frame.director != GuestU32(kDirector)) {
+    frame.End();
+    frame.elapsed = 0;
+  } else {
+    frame.ready = true;
+  }
+  frame.owner = owner;
+  frame.managerType = type;
+  frame.seen = frame.polled = false;
+}
+
+bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
+  if (r3.u32 || !IsLikelyGuestPointer(r4.u32) || !XexMatches() ||
+      (!frame.ready && !frame.session.Releasing())) return false;
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamPad");
+  if (!ctx) return false;
+  auto* base = GuestBase();
+  auto* state = reinterpret_cast<rex::input::X_INPUT_STATE*>(base + r4.u32);
+  ctx->r5.u64 = r4.u64;
+  r4.u64 = 0;
+  __imp__XamInputGetState(*ctx, base);
+  auto& session = frame.session;
+  // A focus-blocked pad can look disconnected. Discard pending gestures even
+  // if the window lost and regained focus between two controller polls.
+  if (!cameraFocused.load() || cameraLostFocus.exchange(false)) {
+    session.SuspendInput();
+    frame.polled = true;
+    if (!r3.u32 && session.BlockGameplay(false)) state->gamepad = {};
+    return true;
+  }
+  const bool available = !r3.u32 && rex::input::PadAvailable();
+  session.SetInputAvailable(available);
+  if (!available) return true;
+
+  auto& gamepad = state->gamepad;
+  auto pad = CameraPad(gamepad);
+  const bool paused = GuestU32(kMatchPause) != 0 && !session.Active();
+  if (paused) pad.back = false;
+  if (frame.ready) {
+    frame.polled = true;
+    session.Poll(pad, std::chrono::duration_cast<std::chrono::milliseconds>(
+                         frame.time.time_since_epoch()).count());
+  }
+  const bool held = gamepad.buttons || pad.lt > .05f || pad.rt > .05f ||
+                    std::hypot(pad.lx, pad.ly) > .15f || std::hypot(pad.rx, pad.ry) > .15f;
+  using namespace rex::input;
+  if (session.BlockGameplay(held)) {
+    gamepad = {};
+  } else if (frame.ready) {
+    const uint16_t reserved = X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB |
+                              (paused ? 0 : X_INPUT_GAMEPAD_BACK);
+    gamepad.buttons = uint16_t(gamepad.buttons) & ~reserved;
+  }
+  return true;
+}
+
+bool RRXX_FreeCamFreeze(PPCRegister& r3, PPCRegister& r29) {
+  if (!frame.ready || !XexMatches()) return false;
+  const bool suspended = !cameraFocused.load() || cameraLostFocus.load();
+  if (suspended) frame.session.SuspendInput();
+  if ((!frame.polled && !suspended) || (!frame.director && !frame.room) ||
+      frame.owner != GuestU32(r29.u32 + 56) || frame.director != GuestU32(kDirector)) {
+    frame.End();
+    return false;
+  }
+  if (frame.session.AllowTick()) return false;
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamFreeze");
+  if (!ctx) {
+    frame.End();
+    return false;
+  }
+  // Redraw the last stock view. Render callback 821A06D0 waits on YureMgr even
+  // when simulation is skipped, so retain its normal group 7 wakeup.
+  auto saved = *ctx;
+  if (frame.director) {
+    ctx->r3.u64 = frame.director;
+    sub_821D3D00(*ctx, GuestBase());
+  } else {
+    frame.redraw = true;
+    ctx->r3.u64 = frame.room;
+    sub_82127F60(*ctx, GuestBase());
+    frame.redraw = false;
+  }
+  sub_821A07C8(*ctx, GuestBase());
+  *ctx = saved;
+  return true;
+}
+
+void RRXX_FreeCamView(PPCRegister& r11, PPCRegister& r30) {
+  const auto address = r11.u32;
+  if (!XexMatches() || !IsLikelyGuestPointer(address) || !IsLikelyGuestPointer(r30.u32) ||
+      r30.u32 != GuestU32(kDirector) || GuestU32(r30.u32 + 24)) return;
+  if (frame.director != r30.u32) frame.End();
+  frame.room = 0;
+  frame.director = r30.u32;
+  frame.seen = true;
+  if (!frame.session.Active() && !frame.session.Frozen()) return;
+
+  fc::Matrix matrix;
+  for (size_t i = 0; i < matrix.size(); ++i) matrix[i] = GuestF32(address + i * 4);
+  auto pose = fc::Decode(matrix);
+  // A cut can select a new camera without changing the director.
+  const auto mode = GuestU32(r30.u32 + 556);
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, mode, CameraTargets())) return;
+  auto* data = GuestBase() + address;
+  std::memcpy(frame.saved.data(), data, frame.saved.size());
+  frame.savedAddress = address;
+  matrix = fc::Encode(pose);
+  for (size_t i = 0; i < matrix.size(); ++i) StoreBE32(data + i * 4, std::bit_cast<uint32_t>(matrix[i]));
+}
+
+void RRXX_FreeCamRestore(PPCRegister&) {
+  if (!frame.savedAddress) return;
+  std::memcpy(GuestBase() + frame.savedAddress, frame.saved.data(), frame.saved.size());
+  frame.savedAddress = 0;
+}
+
+bool RRXX_FreeCamRoomRedraw(PPCRegister& r31) {
+  return frame.redraw && frame.room == r31.u32;
+}
+
+void RRXX_FreeCamRoomView(PPCRegister& r3, PPCRegister& r31) {
+  if (!XexMatches() || GuestU32(kDirector) || !frame.LockerRoom() ||
+      !IsLikelyGuestPointer(r31.u32)) return;
+  if (frame.room != r31.u32 || frame.director) frame.End();
+  frame.director = 0;
+  frame.room = r31.u32;
+  frame.seen = true;
+  if (!frame.session.Active()) return;
+
+  // This view lives only until the function copies it into the render camera.
+  auto* ctx = ContextFromR3(r3, "RRXX_FreeCamRoomView");
+  if (!ctx) return;
+  const auto address = ctx->r1.u32 + 0x50;
+  constexpr float degree = std::numbers::pi_v<float> / 180;
+  fc::Matrix matrix;
+  for (int i = 0; i < 16; ++i) matrix[i] = GuestF32(address + i * 4);
+  matrix[16] = float(ctx->f1.f64) / degree;
+  auto pose = fc::Decode(matrix);
+  if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, 0, CameraTargets())) return;
+  matrix = fc::Encode(pose);
+  for (int i = 0; i < 16; ++i) StoreBE32(GuestBase() + address + i * 4, std::bit_cast<uint32_t>(matrix[i]));
+  ctx->f1.f64 = pose.verticalFovDeg * degree;
+}
+
+namespace {
+// Game Snapshot files contain a big-endian FILETIME, two character IDs,
+// participant count, two 260-byte name fields and the game's JPEG.
+using PhotoHeader = std::array<uint8_t, 540>;
+
+PhotoHeader PhotoInfo(PPCContext& ctx, uint8_t* base) {
+  PhotoHeader header{};
+  uint32_t count = 0;
+  sub_82130AA0(ctx, base);  // Photo Shoot selection, null during a match.
+  const uint32_t selection = ctx.r3.u32;
+  for (uint32_t i = 0; i < 2; ++i) {
+    const uint32_t wrestler = GuestU32(kRoster + 4 * i);
+    uint32_t id = 0x100;
+    if (IsLikelyGuestPointer(selection)) {
+      ctx.r3.u64 = GuestU32(selection + 4 + 4 * i);
+      sub_820E5B30(ctx, base);
+      id = ctx.r3.u32;
+    } else if (IsLikelyGuestPointer(wrestler)) {
+      // Match slots store a costume ID (character * 100 + costume).
+      id = LoadBE16(base + 0x828302A8 + 0x6A + 32 * i) / 100;
+      if (id >= 20) id = (id >= 30 && id <= 55) ? id - 30 : 100;
+    }
+    if (IsLikelyGuestPointer(wrestler)) {
+      ++count;
+      ctx.r3.u64 = wrestler + 464;
+      ctx.r4.u64 = 0x4350524F;  // CPRO
+      sub_820974A0(ctx, base);
+      const auto profile = ctx.r3.u32 ? GuestU32(ctx.r3.u32 + 20) : 0;
+      if (IsLikelyGuestPointer(profile)) {
+        const char* name = reinterpret_cast<const char*>(base + profile + 0x2B4 + 0x1E2);
+        std::memcpy(header.data() + 20 + 260 * i, name, strnlen(name, 0x294 - 0x1E2));
+      }
+    }
+    StoreBE32(header.data() + 8 + 4 * i, id);
+  }
+  StoreBE32(header.data() + 16, IsLikelyGuestPointer(selection) ? GuestU32(selection) : count);
+  return header;
+}
+
+bool SavePhoto(PhotoHeader& header, const uint8_t* jpeg, uint32_t length) {
+  namespace fs = std::filesystem;
+  using namespace std::chrono;
+  auto* kernel = rex::system::kernel_state();
+  const auto& root = kernel->emulator()->user_data_root();
+  if (root.empty() || !kernel->user_profile()) return false;
+  const auto folder = root / fmt::format("{:016X}", kernel->user_profile()->xuid()) /
+                      fmt::format("{:08X}", kernel->title_id()) / "00000001" / "TakeAPhoto";
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  if (ec) return false;
+  int number = 1;
+  for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+    const auto name = rex::path_to_utf8(it->path().filename());
+    if (name.size() != 32 || name.compare(14, 7, "_PHOTO_") || !name.ends_with(".photo")) continue;
+    int index = 0;
+    const auto parsed = std::from_chars(name.data() + 21, name.data() + 26, index);
+    if (parsed.ec == std::errc{} && parsed.ptr == name.data() + 26) number = std::max(number, index + 1);
+  }
+  if (ec || number > 99999) return false;
+  const auto now = system_clock::now();
+  const uint64_t ticks = duration_cast<duration<int64_t, std::ratio<1, 10000000>>>(now.time_since_epoch()).count()
+                         + 116444736000000000ULL;
+  StoreBE32(header.data(), uint32_t(ticks >> 32));
+  StoreBE32(header.data() + 4, uint32_t(ticks));
+  const auto day = floor<days>(now);
+  const year_month_day date{day};
+  const hh_mm_ss time{floor<seconds>(now - day)};
+  const auto file = folder / fmt::format("{:04}{:02}{:02}{:02}{:02}{:02}_PHOTO_{:05}.photo",
+      int(date.year()), unsigned(date.month()), unsigned(date.day()), time.hours().count(),
+      time.minutes().count(), time.seconds().count(), number);
+  std::ofstream out(file, std::ios::binary | std::ios::noreplace);
+  if (!out) return false;
+  out.write(reinterpret_cast<const char*>(header.data()), header.size());
+  out.write(reinterpret_cast<const char*>(jpeg), length);
+  out.close();
+  if (!out) {
+    fs::remove(file, ec);
+    return false;
+  }
+  REXLOG_INFO("Game Snapshot saved: {}", file.filename().string());
+  return true;
+}
+
+// Photo Shoot queues texture creation and resolve on the render thread.
+// Keep guest storage alive across frames, independently of simulation ticks.
+struct Shutter {
+  uint32_t scratch{};
+  int wait{};
+  bool savePng{};
+  PhotoHeader header{};
+
+  void Update(PPCContext& ctx, uint8_t* base) {
+    const auto surface = scratch;
+    const auto encoder = scratch + 64;
+    if (!wait) {
+      const auto device = GuestU32(0x82A81318);
+      if (!IsLikelyGuestPointer(device)) return;
+      savePng = REXCVAR_GET(free_camera_screenshots);
+      header = PhotoInfo(ctx, base);
+      std::memset(base + scratch, 0, 256);
+      // Same texture descriptor as the game's sub_821D36C8.
+      ctx.r3.u64 = scratch + 128;
+      ctx.r4.u64 = GuestU32(device + 0xD8);
+      ctx.r5.u64 = GuestU32(device + 0xDC);
+      ctx.r6.u64 = 1;
+      ctx.r7.u64 = 0;
+      ctx.r8.u64 = 0x18280186;
+      ctx.r9.u64 = surface + 24;
+      sub_821EA7B8(ctx, base);
+      wait = 1;
+      return;
+    }
+    const auto texture = GuestU32(surface + 24);
+    if (!IsLikelyGuestPointer(texture)) return;
+    if (wait == 1) {
+      StoreBE32(base + surface + 28, 1);
+      ctx.r3.u64 = surface;
+      sub_821D3520(ctx, base);
+      wait = 2;
+      return;
+    }
+    // The presenter reads the latest displayed guest frame. Keep the HUD out
+    // of the queued frames until readback. Native uses the gallery texture.
+    ++wait;
+    if (savePng && wait == 4 && fc::CaptureFromPresenter()) fc::SaveScreenshot(texture);
+    if (wait < 7) return;
+    StoreBE32(base + encoder + 48, surface);
+    ctx.r3.u64 = encoder;
+    sub_82154598(ctx, base);
+    if (savePng && !fc::CaptureFromPresenter()) fc::SaveScreenshot(texture);
+    const auto addr = GuestU32(encoder + 52);
+    const auto size = GuestU32(encoder + 56);
+    if (!IsLikelyGuestPointer(addr) || size < 4 || size > 4 * 1024 * 1024 || addr > UINT32_MAX - size ||
+        LoadBE16(base + addr) != 0xFFD8 || LoadBE16(base + addr + size - 2) != 0xFFD9 ||
+        !SavePhoto(header, base + addr, size))
+      REXLOG_ERROR("Game Snapshot capture failed");
+    ctx.r3.u64 = encoder;
+    sub_821544D0(ctx, base);
+    ctx.r3.u64 = GuestU32(0x82A81314);
+    ctx.r4.u64 = texture;
+    sub_82174AF0(ctx, base);
+    wait = 0;
+  }
+};
+}  // namespace
+
+bool RRXX_FreeCamDraw(PPCRegister& r3, PPCRegister& r4) {
+  if (r4.u32 != 19 || !XexMatches()) return false;
+  static thread_local Shutter shutter;
+  if (frame.session.TakePhoto() || shutter.wait) {
+    auto* ctx = ContextFromR3(r3, "RRXX_FreeCamDraw");
+    if (ctx) {
+      if (!shutter.scratch) shutter.scratch = rex::system::kernel_state()->memory()->SystemHeapAlloc(256);
+      if (shutter.scratch) {
+        auto saved = *ctx;
+        shutter.Update(*ctx, GuestBase());
+        *ctx = saved;
+      }
+    }
+  }
+  const bool cleanFrame = shutter.savePng && shutter.wait >= 2 && shutter.wait < 4 &&
+                          fc::CaptureFromPresenter();
+  return frame.ready && (frame.session.Hidden() || cleanFrame) && !GuestU32(kMatchPause);
+}
+#endif  // RRXX_TU2
+
+#ifndef RRXX_TU2
+// The title already copied the signed record. Only the stat arguments narrow to bytes.
+void RRXX_SliderStats(PPCRegister& kg, PPCRegister& mean) {
+  if (OfflineMatch()) {
+    const auto stats = rrxx::sliders::ForStats(kg.s32, mean.s32);
+    kg.s32 = stats.kg;
+    mean.s32 = stats.mean;
+  }
+}
+
+namespace {
+struct SliderSession {
+  uint32_t builder = 0;
+  uint32_t height_widget = 0;
+  bool unlock = false;
+  std::optional<rrxx::sliders::Range> limits, height;
+  std::array<uint32_t, 9> widgets{};
+
+  bool active() const {
+    return builder && OfflineMatch() && builder == GuestU32(kCharBuilderPtr);
+  }
+};
+
+thread_local SliderSession sliders;
+
+void WriteSliderBounds(uint8_t* p, rrxx::sliders::Range limits) {
+  StoreBE32(p + 0x34, limits.low);
+  StoreBE32(p + 0x38, limits.high);
+  StoreBE32(p + 0x44, limits.low);
+  StoreBE32(p + 0x48, limits.high);
+}
+
+void SetSliderBounds(uint32_t widget, std::optional<rrxx::sliders::Range> limits) {
+  if (!sliders.active() || !IsLikelyGuestPointer(widget) || (widget & 3) ||
+      widget > kMaximumGuestPointer - 0x4C) {
+    return;
+  }
+  for (auto& address : sliders.widgets) {
+    if (!address || address == widget) {
+      address = widget;
+      break;
+    }
+  }
+  if (limits) {
+    auto* p = GuestBase() + widget;
+    if (*limits == rrxx::sliders::Unbounded) {
+      limits = rrxx::sliders::Expand({0, 100}, int32_t(LoadBE32(p + 0x3C)));
+    }
+    WriteSliderBounds(p, *limits);
+  }
+}
+}  // namespace
+
+void RRXX_SliderBegin(PPCRegister& builder) {
+  sliders = {};
+  if (OfflineMatch() && IsLikelyGuestPointer(builder.u32)) {
+    sliders.builder = builder.u32;
+    const bool unlock = REXCVAR_QUERY(bool, unlock_sliders);
+    const bool extended = REXCVAR_QUERY(bool, extended_sliders);
+    sliders.unlock = unlock;
+    sliders.limits = rrxx::sliders::Limits(unlock, extended);
+    sliders.height = rrxx::sliders::HeightLimits(unlock, extended);
+  }
+}
+
+bool RRXX_SliderUnlocked() {
+  return sliders.unlock && sliders.active();
+}
+
+void RRXX_SliderBounds(PPCRegister& widget) {
+  SetSliderBounds(widget.u32, sliders.limits);
+}
+
+void RRXX_SliderHeight(PPCRegister& widget) {
+  sliders.height_widget = widget.u32;
+  SetSliderBounds(widget.u32, sliders.height);
+}
+
+// Select the existing Lambda layout only in the body page's temporary comparisons.
+void RRXX_SliderHeightLayout(PPCRegister& mode) {
+  if (mode.u32 == 1 && RRXX_SliderUnlocked()) {
+    mode.u32 = 0;
+  }
+}
+
+void RRXX_SliderStep(PPCRegister& widget, PPCRegister& value) {
+  const auto& known = sliders.widgets;
+  if (widget.u32 && std::find(known.begin(), known.end(), widget.u32) != known.end() &&
+      sliders.active()) {
+    auto* p = GuestBase() + widget.u32;
+    const int32_t current = int32_t(LoadBE32(p + 0x3C));
+    const rrxx::sliders::Range bar{int32_t(LoadBE32(p + 0x44)), int32_t(LoadBE32(p + 0x48))};
+    const bool unbounded = sliders.limits == rrxx::sliders::Unbounded &&
+                           widget.u32 != sliders.height_widget;
+    value.s32 = rrxx::sliders::Step(current, value.s32, unbounded ? rrxx::sliders::Unbounded : bar);
+    if (unbounded) {
+      const auto expanded = rrxx::sliders::Expand(bar, value.s32);
+      if (expanded != bar) WriteSliderBounds(p, expanded);
+    }
+  }
+}
+
+// Model visuals. The title builds a composite before its parts load. Copy only
+// eligibility, never pointers into the temporary record or the editor page.
+namespace {
+struct SliderModel {
+  uint32_t composite = 0;
+  uint32_t part = 0;
+  std::array<bool, 5> body{};
+  std::array<bool, 3> muscle{};
+};
+
+std::mutex slider_mutex;
+std::array<SliderModel, 16> slider_models{};
+size_t next_slider_model = 0;
+
+SliderModel* FindSliderModel(uint32_t composite) {
+  for (auto& model : slider_models) {
+    if (model.composite == composite) return &model;
+  }
+  return nullptr;
+}
+
+template <size_t N>
+void ReadSliderMask(std::array<bool, N>& mask, uint32_t first) {
+  for (size_t i = 0; i < N; ++i) {
+    mask[i] = rrxx::sliders::Extrapolate(true, int32_t(GuestU32(first + 4 * i)));
+  }
+}
+
+// The curve and its clamp execute synchronously within each part load.
+template <size_t N>
+struct SliderCurve {
+  std::array<bool, N> mask{};
+  std::array<float, N> values{};
+  uint32_t source = 0;
+
+  void Capture(uint32_t p) {
+    source = 0;
+    if (!IsLikelyGuestPointer(p) || !OfflineMatch()) return;
+    for (size_t i = 0; i < N; ++i) {
+      if (!mask[i]) continue;
+      const float v = GuestF32(p + 4 * i);
+      if (std::isfinite(v) && (v < 0 || v > 1)) {
+        source = p;
+        values[i] = v;
+      } else {
+        mask[i] = false;
+      }
+    }
+  }
+
+  void Restore(uint32_t p, const std::array<PPCRegister*, N>& regs = {}) {
+    if (p == source && source) {
+      for (size_t i = 0; i < N; ++i) {
+        if (!mask[i]) continue;
+        StoreBE32(GuestBase() + p + 4 * i, std::bit_cast<uint32_t>(values[i]));
+        if (regs[i]) regs[i]->f64 = values[i];
+      }
+    }
+    mask = {};
+    source = 0;
+  }
+};
+
+thread_local SliderCurve<3> muscle_curve;
+thread_local SliderCurve<5> body_curve;
+thread_local uint32_t body_remap_stack = 0;
+thread_local bool slider_bake = false;
+}  // namespace
+
+void RRXX_SliderModel(PPCRegister& composite, PPCRegister& record) {
+  if (!IsLikelyGuestPointer(composite.u32)) return;
+  const auto p = record.u32;
+  const bool enabled = OfflineMatch() && REXCVAR_QUERY(bool, unlock_visual_clamping) &&
+                       IsLikelyGuestPointer(p) && GuestU32(p) <= 1 && GuestU32(p + 4) < 30;
+  std::lock_guard lock(slider_mutex);
+  auto* model = FindSliderModel(composite.u32);
+  if (!enabled) {
+    if (model) *model = {};
+    return;
+  }
+  if (!model) model = &slider_models[next_slider_model++ % slider_models.size()];
+  model->composite = composite.u32;
+  model->part = 0;
+  ReadSliderMask(model->body, p + 16);
+  ReadSliderMask(model->muscle, p + 100);
+}
+
+void RRXX_SliderMusclePreview(PPCRegister& composite, PPCRegister& page) {
+  if (!sliders.active() || !IsLikelyGuestPointer(page.u32)) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    ReadSliderMask(model->muscle, page.u32 + 0x124);
+  }
+}
+
+void RRXX_SliderMuscleSource(PPCRegister& composite, PPCRegister& slot) {
+  muscle_curve = {};
+  if (slot.u32 != 1) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    model->part = GuestU32(composite.u32 + 8);
+    muscle_curve.mask = model->muscle;
+  }
+}
+
+void RRXX_SliderMuscleCapture(PPCRegister& part) {
+  muscle_curve.Capture(part.u32 + 0x33C);
+}
+
+void RRXX_SliderMuscleRestore(PPCRegister& part) {
+  muscle_curve.Restore(part.u32 + 0x33C);
+}
+
+void RRXX_SliderBodySource(PPCRegister& composite) {
+  body_curve = {};
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) body_curve.mask = model->body;
+}
+
+void RRXX_SliderBodyPreview(PPCRegister& composite, PPCRegister& page) {
+  body_curve = {};
+  if (!sliders.active() || !IsLikelyGuestPointer(page.u32)) return;
+  std::lock_guard lock(slider_mutex);
+  if (auto* model = FindSliderModel(composite.u32)) {
+    ReadSliderMask(model->body, page.u32 + 0x128);
+    body_curve.mask = model->body;
+  }
+}
+
+void RRXX_SliderBodyCapture(PPCRegister& stack) {
+  body_curve.Capture(stack.u32 + 0x74);
+}
+
+void RRXX_SliderBodyRestore(PPCRegister& stack, PPCRegister& bust, PPCRegister& body,
+                            PPCRegister& hip, PPCRegister& arms, PPCRegister& legs) {
+  body_remap_stack = body_curve.source == stack.u32 + 0x74 ? stack.u32 : 0;
+  body_curve.Restore(stack.u32 + 0x74, {&bust, &body, &hip, &arms, &legs});
+}
+
+// Roster models clamp again after applying each bone's character-specific curve.
+// Use the same channel table as 0x82277E5C. Channel zero belongs to height.
+bool RRXX_SliderBodyRemap(PPCRegister& stack, PPCRegister& offset, PPCRegister& factor) {
+  if (!body_remap_stack || body_remap_stack != stack.u32 || offset.u32 >= 22 * 4 ||
+      (offset.u32 & 3) || !OfflineMatch()) {
+    return false;
+  }
+  return rrxx::sliders::ExtrapolateRemap(GuestU32(0x824B0F68 + offset.u32), factor.f64);
+}
+
+// At this point r4 still names the part's muscle tuple. The following
+// instructions replace it with the DDS address before the bake call.
+void RRXX_SliderBakeSource(PPCRegister& tuple, PPCRegister& kind, PPCRegister& factor) {
+  slider_bake = false;
+  if ((factor.f64 >= 0 && factor.f64 <= 1) || !OfflineMatch()) return;
+  const unsigned channel = kind.u32 == 'a' ? 0 : kind.u32 == 's' ? 1 : kind.u32 == 't' ? 2 : 3;
+  if (channel >= 3) return;
+  std::lock_guard lock(slider_mutex);
+  for (const auto& model : slider_models) {
+    if (model.part && model.muscle[channel] && model.part + 0x338 == tuple.u32) {
+      slider_bake = true;
+      break;
+    }
+  }
+}
+
+// This call bakes an in-place muscle normal map. The title truncates RGB
+// to bytes, causing wrap on extrapolation. Keep alpha and all other bakes native.
+bool RRXX_SliderBake(PPCRegister& texture, PPCRegister& size, PPCRegister& factor) {
+  if (!slider_bake) return false;
+  slider_bake = false;
+  const float v = float(factor.f64);
+  if ((v >= 0 && v <= 1) || !std::isfinite(v) || !OfflineMatch()) return false;
+  const auto p = texture.u32;
+  const auto n = size.u32;
+  auto* base = GuestBase();
+  if (!IsLikelyGuestPointer(p) || n <= 128 || n > 0x1000000 || n % 4 ||
+      n > kMaximumGuestPointer - p || REX_LOAD_U32(p) != 0x20534444 ||
+      REX_LOAD_U32(p + 80) != 65 || REX_LOAD_U32(p + 88) != 32) {
+    factor.f64 = std::clamp(v, 0.0f, 1.0f);
+    return false;
+  }
+  // Same interpolation as sub_8227FE88, with saturation before packing.
+  uint8_t xy[256], z[256];
+  for (int i = 0; i < 256; ++i) {
+    xy[i] = rrxx::sliders::Channel(std::fma(128.f - i, v, float(i)));
+    z[i] = rrxx::sliders::Channel(std::fma(255.f - i, v, float(i)));
+  }
+  auto* data = REX_RAW_ADDR(p);
+  for (uint32_t i = 128; i < n; i += 4) {
+    data[i + 1] = xy[data[i + 1]];
+    data[i + 2] = xy[data[i + 2]];
+    data[i + 3] = z[data[i + 3]];
+  }
+  texture.u32 = 0;
+  return true;
+}
+#endif  // RRXX_TU2

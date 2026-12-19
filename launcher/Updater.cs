@@ -14,9 +14,10 @@ namespace RRXXLauncher;
 /// </summary>
 public static class Updater
 {
-    public const string Repo = "360recomper/RumbleRosesReX";
+    public const string Repo = "fjdiazt/RumbleRosesReX";
+    const string AddonRepo = "360recomper/RumbleRosesReX";
+    public const string AddonPage = "https://github.com/" + AddonRepo + "/releases/latest";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
-    const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
     public const string LauncherName = "RRXX Launcher.exe";
     public static string BackupRoot => Path.Combine(Paths.Root, "update-backups");
     static string DownloadDir => Path.Combine(Paths.Root, "update-download");
@@ -24,6 +25,7 @@ public static class Updater
     public record Asset(string Name, long Size, string Url, string? Sha256);
     public record Release(string Tag, string Name, string Page, Asset? Game)
     {
+        public Asset? Dlss5Addon { get; init; }
         public string Version => Tag.TrimStart('v', 'V');
         public bool IsNewer => AppVersion.Newer(Tag, AppVersion.Installed);
     }
@@ -38,6 +40,7 @@ public static class Updater
     }
 
     static readonly Regex GameZip = new(@"^RRXX-Recomp-[\w.\-]+\.zip$", RegexOptions.IgnoreCase);
+    static readonly Regex Dlss5Zip = new(@"^RRXX-DLSS5-Addon-[\w.\-]+\.zip$", RegexOptions.IgnoreCase);
 
     static HttpClient Http(TimeSpan timeout)
     {
@@ -46,13 +49,21 @@ public static class Updater
         return h;
     }
 
-    public static async Task<Release> FetchLatest(CancellationToken ct = default)
+    public static Task<Release> FetchLatest(CancellationToken ct = default) => Fetch(Repo, ct);
+    public static Task<Release> FetchLatestAddon(CancellationToken ct = default) => Fetch(AddonRepo, ct);
+
+    static async Task<Release> Fetch(string repo, CancellationToken ct)
     {
         using var http = Http(TimeSpan.FromSeconds(15));
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(Api, ct));
+        using var response = await http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
+        // GitHub returns 404 until the fork publishes its first release.
+        if (repo == Repo && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return new Release(AppVersion.Installed, "No releases yet", ReleasesPage, null);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var r = doc.RootElement;
-        Asset? game = null;
+        Asset? game = null, dlss5Addon = null;
         foreach (var a in r.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
@@ -60,9 +71,10 @@ public static class Updater
             var sha = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
             var asset = new Asset(name, a.GetProperty("size").GetInt64(), a.GetProperty("browser_download_url").GetString() ?? "", sha);
             if (GameZip.IsMatch(name)) game = asset;
+            if (Dlss5Zip.IsMatch(name)) dlss5Addon = asset;
         }
         return new Release(r.GetProperty("tag_name").GetString() ?? "", r.GetProperty("name").GetString() ?? "",
-            r.GetProperty("html_url").GetString() ?? ReleasesPage, game);
+            r.GetProperty("html_url").GetString() ?? ReleasesPage, game) { Dlss5Addon = dlss5Addon };
     }
 
     /// <summary>Downloads an asset into update-download\ and checks it against the release's SHA-256 digest.</summary>
@@ -118,7 +130,7 @@ public static class Updater
     public static bool GameRunning()
     {
         var root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\";
-        foreach (var p in Process.GetProcessesByName("rumble_roses_xx"))
+        foreach (var p in Paths.GameProcessNames.SelectMany(name => Process.GetProcessesByName(name)))
         {
             try { if (p.MainModule?.FileName is { } f && !f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; }
             catch { }
