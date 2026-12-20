@@ -1,3 +1,73 @@
+diff --git a/src/native/ufc_geometry.cpp b/src/native/ufc_geometry.cpp
+--- a/src/native/ufc_geometry.cpp
++++ b/src/native/ufc_geometry.cpp
+@@ -565,9 +565,9 @@
+ }
+
+-void SvrBindDrawGeometry(u32 device_guest, bool indexed) {
++const GuestVertexDeclaration *SvrBindDrawGeometry(u32 device_guest, bool indexed) {
+   SvrZone zone(SvrZoneId::kBindGeometry);
+   const auto *device = bd::mem::at<const D3DDevice>(device_guest);
+   if (!device)
+-    return;
++    return nullptr;
+   const u64 frame = SvrFrameIndex();
+   const GuestVertexDeclaration *decl = SvrLookupVertexDeclaration(u32(device->vertexDeclaration));
+@@ -606,4 +606,5 @@
+   if (indexed)
+     Video::SetIndexBufferRef(indices.ref, have_indices ? indices.size : 0u, indices.format);
++  return decl;
+ }
+
+diff --git a/src/native/ufc_geometry.h b/src/native/ufc_geometry.h
+--- a/src/native/ufc_geometry.h
++++ b/src/native/ufc_geometry.h
+@@ -27,8 +27,10 @@
+ }
+
++struct GuestVertexDeclaration;
++
+ // Binds the vertex streams the current vertex declaration reads and, for an indexed draw, the index
+ // buffer, as SvR's D3D left them in the device for the draw about to run. Call before taking
+ // state().mutex (the Video setters take it).
+-void SvrBindDrawGeometry(u32 device_guest, bool indexed);
++const GuestVertexDeclaration *SvrBindDrawGeometry(u32 device_guest, bool indexed);
+
+ // Draw log: stream 0's fetch constant and first vertices as guest memory holds them right now.
+diff --git a/src/reblue/gpu/hooks/draw.cpp b/src/reblue/gpu/hooks/draw.cpp
+--- a/src/reblue/gpu/hooks/draw.cpp
++++ b/src/reblue/gpu/hooks/draw.cpp
+@@ -588,11 +588,8 @@
+ // or 3, so every channel landed in 0). Stream 0 is converted into the upload ring per draw, which
+ // is what UploadAndBindUpVertices does for UP data. Call after SvrBindDrawGeometry.
+-void BindConvertedStream0(u32 device_guest) {
++void BindConvertedStream0(u32 device_guest, const bd::gpu::GuestVertexDeclaration *decl) {
+   constexpr u32 kMaxConvertBytes = 1u << 20;
+   if (REXCVAR_GET(rrxx_native_off) & 128)
+     return;
+-  const auto *device = bd::mem::at<const bd::gpu::D3DDevice>(device_guest);
+-  const auto *decl =
+-      device ? bd::gpu::SvrLookupVertexDeclaration(u32(device->vertexDeclaration)) : nullptr;
+   if (!decl || !decl->cpuConvertCount)
+     return;
+@@ -1110,6 +1107,6 @@
+   // Streams and indices exactly as SvR's D3D left them in the device for this draw (its own
+   // SetStreamSource/SetIndices are not observed any more).
+-  bd::gpu::SvrBindDrawGeometry(device_guest, /*indexed=*/true);
+-  BindConvertedStream0(device_guest);
++  const auto *decl = bd::gpu::SvrBindDrawGeometry(device_guest, /*indexed=*/true);
++  BindConvertedStream0(device_guest, decl);
+   if (primitiveType == kPrimRectList && indexCount >= 3) {
+     // Gather the rectangles' vertices in index order, then rebuild them as triangles.
+@@ -1254,6 +1251,6 @@
+   if (UfcCbCaptureDraw(device_guest, false, primitiveType, 0, startVertex, vertexCount))
+     return 0;
+-  bd::gpu::SvrBindDrawGeometry(device_guest, /*indexed=*/false);
+-  BindConvertedStream0(device_guest);
++  const auto *decl = bd::gpu::SvrBindDrawGeometry(device_guest, /*indexed=*/false);
++  BindConvertedStream0(device_guest, decl);
+   if (primitiveType == kPrimRectList && vertexCount >= 3) {
+     std::vector<u8> verts;
 diff --git a/src/reblue/gpu/present.cpp b/src/reblue/gpu/present.cpp
 index 988fa6d..f69aa79 100644
 --- a/src/reblue/gpu/present.cpp
