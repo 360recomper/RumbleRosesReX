@@ -3394,7 +3394,7 @@ void RRXX_FreeCamView(PPCRegister& r11, PPCRegister& r30) {
   frame.room = 0;
   frame.director = r30.u32;
   frame.seen = true;
-  if (!frame.session.Active() && !frame.session.Frozen()) return;
+  if (!frame.session.OverridesView() && !frame.session.Frozen()) return;
 
   fc::Matrix matrix;
   for (size_t i = 0; i < matrix.size(); ++i) matrix[i] = GuestF32(address + i * 4);
@@ -3426,7 +3426,7 @@ void RRXX_FreeCamRoomView(PPCRegister& r3, PPCRegister& r31) {
   frame.director = 0;
   frame.room = r31.u32;
   frame.seen = true;
-  if (!frame.session.Active()) return;
+  if (!frame.session.OverridesView()) return;
 
   // This view lives only until the function copies it into the render camera.
   auto* ctx = ContextFromR3(r3, "RRXX_FreeCamRoomView");

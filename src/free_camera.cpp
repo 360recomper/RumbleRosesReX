@@ -35,6 +35,8 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
     if (frozen_ && cameraOnFreeze && !active_) {
       active_ = true;
       cameraHudHidden_ = true;
+    } else if (!frozen_ && cameraOnFreeze) {
+      active_ = false;
     }
     step_ = back_ = false;
     repeatAt_ = 0;
@@ -188,20 +190,26 @@ void Session::EndScene() {
   target_ = -1;
   cycle_ = 0;
   pad_ = {};
-  capture_ = move_ = false;
+  capture_ = move_ = parked_ = false;
 }
 
 void Session::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   if (!inputAvailable_) return;
   const bool wasActive = Active();
-  const bool owned = wasActive || Frozen();
+  const bool wasFrozen = Frozen();
   pad_ = pad;
   controls_.Poll(pad, nowMs, cameraOnFreeze);
-  if (owned && !Active() && !Frozen()) releasing_ = true;
+  if ((wasActive || wasFrozen) && !Active() && !Frozen()) releasing_ = true;
   if (const int cycle = controls_.TakeCycle()) cycle_ = cycle;
-  const bool reset = controls_.TakeReset() || wasActive != Active();
-  if (reset) capture_ = Active();
-  if (controls_.TakeDetach() || reset) {
+  const bool reset = controls_.TakeReset();
+  if (wasActive && !Active()) {
+    parked_ = cameraOnFreeze && wasFrozen && !Frozen() && !capture_;
+    capture_ = false;
+  } else if (Active() && (!wasActive || reset)) {
+    capture_ = reset || !parked_;
+    parked_ = false;
+  }
+  if (controls_.TakeDetach() || reset || wasActive != Active()) {
     target_ = -1;
     cycle_ = 0;
   }
@@ -226,6 +234,11 @@ bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, 
         stock.verticalFovDeg > 0 && stock.verticalFovDeg < 180)) {
     EndScene();
     return false;
+  }
+  if (parked_) {
+    stock = camera_.View();
+    mode_ = mode;
+    return true;
   }
   if (!Active()) return false;
   if (target_ >= 0 && !targets[target_]) target_ = -1;

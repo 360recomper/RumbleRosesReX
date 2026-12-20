@@ -64,6 +64,7 @@ class Session {
   void EndScene();
   void Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze = false);
   bool Active() const { return controls_.Active(); }
+  bool OverridesView() const { return Active() || parked_; }
   bool Frozen() const { return controls_.Frozen(); }
   bool AllowTick();
   bool Hidden() const { return controls_.Hidden(); }
@@ -80,6 +81,6 @@ class Session {
   Pad pad_{};
   uint32_t mode_{};
   int target_{-1}, cycle_{};
-  bool inputAvailable_{true}, capture_{}, move_{}, releasing_{};
+  bool inputAvailable_{true}, capture_{}, move_{}, releasing_{}, parked_{};
 };
 }  // namespace rrxx::freecam

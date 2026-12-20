@@ -124,18 +124,29 @@ void TestFreeCameraOnFreeze() {
   assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
   const auto moved = view.eye;
   assert(moved != stock.eye);
-  tap({.l3 = true});
-  for (bool frozen : {false, true}) {
-    tap({.back = true});
-    assert(s.Active() && !s.Hidden() && s.Frozen() == frozen);
-    view = stock;
-    assert(s.AllowTick() == !frozen);
-    assert(s.OverrideView(view, .05f, 1) && view.eye == moved);
-  }
+  tap({.back = true});
+  assert(!s.Active() && !s.Frozen() && !s.Hidden() && s.AllowTick());
+  assert(s.BlockGameplay(true) && !s.BlockGameplay(false));
+  s.Poll({.a = true, .lx = 1}, time++, true);
+  assert(!s.BlockGameplay(true) && !s.TakePhoto());
+  view = stock;
+  assert(s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
+  tap({.back = true});
+  assert(s.Active() && s.Hidden() && s.Frozen());
+  view = stock;
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
   tap({.r3 = true});
   assert(!s.Active() && s.Frozen());
   tap({.back = true});
   assert(!s.Active() && !s.Frozen());
+  assert(!s.OverrideView(view, .05f, 1));
+
+  tap({.back = true});
+  assert(s.OverrideView(view, .05f, 1));
+  tap({.back = true});
+  assert(!s.Active() && s.OverrideView(view, .05f, 1));
+  s.EndScene();
+  assert(!s.OverrideView(view, .05f, 1));
 }
 
 void TestCameraHud() {
