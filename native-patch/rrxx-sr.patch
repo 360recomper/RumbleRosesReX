@@ -1,5 +1,5 @@
 diff --git a/src/reblue/gpu/present.cpp b/src/reblue/gpu/present.cpp
-index 988fa6d..f69aa79 100644
+index 988fa6d..4c4db56 100644
 --- a/src/reblue/gpu/present.cpp
 +++ b/src/reblue/gpu/present.cpp
 @@ -13,2 +13,5 @@
@@ -8,7 +8,16 @@ index 988fa6d..f69aa79 100644
 +extern "C" void RRXXRecordPresent(unsigned, unsigned, unsigned, unsigned, bool);
 +#endif
  #include "ufc_frame_diag.h"
-@@ -370,2 +373,5 @@ void RecordPresentPass(VideoState &s, GuestTexture *rt,
+@@ -69,5 +72,7 @@ namespace {
+ void ApplyVsync(VideoState &s) {
+   if (s.swap_chain) {
+-    s.swap_chain->setVsyncEnabled(Settings::Get().Vsync());
++    // RRXX does not initialize Reblue's settings cache. Read the live display
++    // flag under the cvar lock so F4 never changes the guest's vblank rate.
++    s.swap_chain->setVsyncEnabled(REXCVAR_QUERY(bool, bd_vsync));
+   }
+ }
+@@ -370,2 +375,5 @@ void RecordPresentPass(VideoState &s, GuestTexture *rt,
                     EnsureFsrSurfaceLocked(s, s.fsr_target, fit_w, fit_h, "fsr-target");
 +#ifdef RRXX_GRAPHICS
 +  RRXXRecordPresent(rt->width, rt->height, fit_w, fit_h, fsr);

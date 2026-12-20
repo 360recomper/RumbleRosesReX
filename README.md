@@ -61,6 +61,8 @@ An Xbox controller is recommended. With Title Update 2 installed, buy the **Digi
 
 Press **F4** to open Quick settings with mouse dropdowns. Press **Back + Start** to open it in controller mode. Press the chord again or select **Close menu** next to **Quit game** to return. Use **A** or **D-pad Left/Right** to switch between D3D12 and Vulkan in controller mode. Focus stays in the menu when a setting changes, even with the mouse pointer over it.
 
+With the native renderer, **VSync** controls display synchronization (`bd_vsync`). Leave it enabled to prevent tearing. Turning it off leaves the game's 60 Hz timing unchanged. If an older build saved `vsync = false`, set it back to `true` in `game\RumbleRosesReX.toml` with the game closed to restore normal guest timing.
+
 **Menu scale** defaults to **Auto**, which fits the F4 menu to your game window and Windows display scale.
 At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit smaller windows without
 forgetting your choice. Changes in F4 take effect immediately. You can also restore **Auto** under
