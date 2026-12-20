@@ -102,6 +102,95 @@ void TestButtons() {
   assert(s.WantsTargets() && !s.AllowTick());
 }
 
+void TestFreeCameraOnFreeze() {
+  Session s;
+  int time = 0;
+  auto tap = [&](Pad pad) {
+    s.Poll(pad, time++, true);
+    s.Poll({}, time++, true);
+  };
+  s.Poll({.back = true}, time++, true);
+  assert(!s.Active() && !s.Frozen());
+  s.SuspendInput();
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
+  assert(!s.Active() && !s.Frozen());
+
+  tap({.back = true});
+  assert(s.Active() && s.Frozen() && s.Hidden());
+  Pose view = stock;
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  s.Poll({.lx = 1}, time++, true);
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  const auto moved = view.eye;
+  assert(moved != stock.eye);
+  s.SuspendInput();
+  view = stock;
+  assert(s.Active() && !s.AllowTick() && s.OverrideView(view, .05f, 1) && view.eye == moved);
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
+  tap({.back = true});
+  assert(!s.Active() && !s.Frozen() && !s.Hidden() && s.AllowTick());
+  assert(s.BlockGameplay(true) && !s.BlockGameplay(false));
+  s.Poll({.a = true, .lx = 1}, time++, true);
+  assert(!s.BlockGameplay(true) && !s.TakePhoto());
+  s.SuspendInput();
+  view = stock;
+  assert(s.AllowTick() && !s.Active() && s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
+  tap({.back = true});
+  assert(s.Active() && s.Hidden() && s.Frozen());
+  view = stock;
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
+  tap({.r3 = true});
+  assert(!s.Active() && s.Frozen());
+  tap({.back = true});
+  assert(!s.Active() && !s.Frozen());
+  assert(!s.OverrideView(view, .05f, 1));
+
+  tap({.back = true});
+  assert(s.OverrideView(view, .05f, 1));
+  tap({.back = true});
+  assert(!s.Active() && s.OverrideView(view, .05f, 1));
+  s.EndScene();
+  assert(!s.OverrideView(view, .05f, 1));
+}
+
+void TestParkedMovement() {
+  Session s;
+  using Stick = std::array<int16_t, 2>;
+  const Stick up{0, 16000}, right{16000, 0};
+  assert(s.Movement(0, 16000) == up);
+  s.Poll({.back = true}, 0, true);
+  s.Poll({}, 1, true);
+  Pose view = stock;
+  assert(s.OverrideView(view, .05f, 1));
+  for (int i = 0; i < 20; ++i) {
+    s.Poll({.rx = 1}, 2 + i, true);
+    view = stock;
+    assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  }
+  s.Poll({.back = true}, 22, true);
+  s.Poll({}, 23, true);
+  assert(!s.BlockGameplay(false));
+  assert(s.Movement(0, 16000) == right);
+  assert((s.Movement(16000, 0) == Stick{0, -16000}));
+  assert((s.Movement(-32768, 0) == Stick{0, 32767}));
+
+  // A stock camera cut changes the required input while the parked view stays put.
+  Pose diagonal{{}, {.707107f, 0, -.707107f}, {0, 1, 0}, 60};
+  assert(s.OverrideView(diagonal, .05f, 1, 1));
+  assert((s.Movement(32767, 32767) == Stick{32767, 0}));
+  Pose cut{{}, {-.8f, -.6f, 0}, {-.6f, .8f, 0}, 60};
+  assert(s.OverrideView(cut, .05f, 1, 2));
+  assert((s.Movement(0, 16000) == Stick{0, -16000}));
+  s.Poll({.r3 = true}, 24);
+  s.Poll({}, 25);
+  s.Poll({.r3 = true}, 26);
+  assert(!s.OverridesView() && s.Movement(0, 16000) == up);
+}
+
 void TestCameraHud() {
   for (bool hidden : {false, true}) {
     Session s;
@@ -315,10 +404,28 @@ void TestFocusChange() {
   }
 }
 
+void TestQuickSettings() {
+  for (Pad first : {Pad{}, Pad{.back = true}, Pad{.start = true}}) {
+    Session s;
+    s.Poll(first, 0, true);
+    assert(!s.TakeStart());
+    s.SuspendInput();  // F4 or the SDK captured Back + Start.
+    assert(s.AllowTick() && !s.Active());
+    s.SetInputAvailable(true);
+    s.Poll(first, 1, true);
+    s.Poll({}, 2, true);
+    assert(!s.TakeStart() && s.AllowTick() && !s.Active());
+    s.Poll({.start = true}, 3);
+    assert(!s.TakeStart());
+    s.Poll({}, 4);
+    assert(s.TakeStart() && !s.TakeStart());
+  }
+}
+
 void TestInputLoss() {
   Session s;
   s.Poll({.back = true}, 0);
-  s.SetInputAvailable(false);  // Overlay supplies a synthetic release.
+  s.SetInputAvailable(false);  // Disconnect during a pending Back press.
   s.Poll({}, 1);
   s.SetInputAvailable(true);
   s.Poll({.back = true}, 2);
@@ -370,8 +477,11 @@ void TestFollow() {
 }
 
 int main() {
+  TestFreeCameraOnFreeze();
+  TestParkedMovement();
   TestFollow();
   TestFocusChange();
+  TestQuickSettings();
   TestCameraCut();
   TestInputLoss();
   TestRelease();

@@ -25,22 +25,26 @@ int main() {
   auto p = std::make_unique<Pad>();
   auto& pad = *p;
   X_INPUT_STATE state{};
-  auto check = [&](bool visible) {
+  auto check = [&](PadStatus status) {
     auto result = input->GetState(0, &state);
     assert(!result);
-    assert(PadAvailable() == visible);
-    assert(state.gamepad.buttons == (visible ? X_INPUT_GAMEPAD_LEFT_THUMB : 0));
+    assert(LastPadStatus() == status);
+    assert(state.gamepad.buttons == (status == PadStatus::Available ? X_INPUT_GAMEPAD_LEFT_THUMB : 0));
   };
-  check(false);  // The NOP fallback reports success even with no controller.
+  check(PadStatus::Unavailable);  // The NOP fallback reports success even with no controller.
   input->AddDriver(std::move(p));
-  check(true);
+  check(PadStatus::Available);
   input->SetPadHook([](const X_INPUT_GAMEPAD&){ return true; });
-  check(false);
-  input->SetPadHook({});
-  check(true);
+  check(PadStatus::Captured);
   pad.connected = false;
-  check(false);
+  check(PadStatus::Unavailable);
+  pad.connected = true;
+  check(PadStatus::Captured);
+  input->SetPadHook({});
+  check(PadStatus::Available);
+  pad.connected = false;
+  check(PadStatus::Unavailable);
   pad.id = DeviceId{988};
   pad.connected = true;
-  check(true);
+  check(PadStatus::Available);
 }

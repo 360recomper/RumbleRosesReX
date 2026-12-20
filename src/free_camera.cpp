@@ -7,10 +7,10 @@
 
 namespace rrxx::freecam {
 void Controls::CancelInput() {
-  reset_ = detach_ = step_ = photo_ = back_ = false;
+  reset_ = detach_ = step_ = photo_ = back_ = start_ = false;
   repeatAt_ = cycle_ = 0;
   // Require release before rearming after an overlay or focus change.
-  previous_ = {.back = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true,
+  previous_ = {.back = true, .start = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true,
                .up = true, .down = true, .left = true, .right = true};
 }
 
@@ -19,7 +19,7 @@ void Controls::Clear() {
   CancelInput();
 }
 
-void Controls::Poll(const Pad& pad, uint64_t nowMs) {
+void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   if (pad.r3 && !previous_.r3) {
     active_ = !active_;
     if (active_) cameraHudHidden_ = true;
@@ -28,13 +28,21 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
     hidden = !hidden;
   }
 
-  // Wait for release so Back + Start still belongs to quick settings.
+  // Wait for either button's release so Quick settings can capture Back + Start in either order.
+  if (pad.start && !previous_.start) start_ = true;
   if (pad.back && !previous_.back) back_ = true;
   if (!pad.back && back_) {
     frozen_ = !frozen_;
+    if (frozen_ && cameraOnFreeze && !active_) {
+      active_ = true;
+      cameraHudHidden_ = true;
+    } else if (!frozen_ && cameraOnFreeze) {
+      active_ = false;
+    }
     step_ = back_ = false;
     repeatAt_ = 0;
   }
+  if (active_ || frozen_) start_ = false;
   if (active_) {
     if (pad.x && !previous_.x) reset_ = true;
     if (pad.a && !previous_.a) photo_ = true;
@@ -57,6 +65,7 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
   previous_ = pad;
 }
 
+bool Controls::TakeStart() { return !previous_.start && std::exchange(start_, false); }
 bool Controls::TakeDetach() { return std::exchange(detach_, false); }
 bool Controls::TakePhoto() { return std::exchange(photo_, false); }
 int Controls::TakeCycle() { return std::exchange(cycle_, 0); }
@@ -203,20 +212,26 @@ void Session::EndScene() {
   target_ = -1;
   cycle_ = 0;
   pad_ = {};
-  capture_ = move_ = false;
+  capture_ = move_ = parked_ = false;
 }
 
-void Session::Poll(const Pad& pad, uint64_t nowMs) {
+void Session::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   if (!inputAvailable_) return;
   const bool wasActive = Active();
-  const bool owned = wasActive || Frozen();
+  const bool wasFrozen = Frozen();
   pad_ = pad;
-  controls_.Poll(pad, nowMs);
-  if (owned && !Active() && !Frozen()) releasing_ = true;
+  controls_.Poll(pad, nowMs, cameraOnFreeze);
+  if ((wasActive || wasFrozen) && !Active() && !Frozen()) releasing_ = true;
   if (const int cycle = controls_.TakeCycle()) cycle_ = cycle;
-  const bool reset = controls_.TakeReset() || wasActive != Active();
-  if (reset) capture_ = Active();
-  if (controls_.TakeDetach() || reset) {
+  const bool reset = controls_.TakeReset();
+  if (wasActive && !Active()) {
+    parked_ = cameraOnFreeze && wasFrozen && !Frozen() && !capture_;
+    capture_ = false;
+  } else if (Active() && (!wasActive || reset)) {
+    capture_ = reset || !parked_;
+    parked_ = false;
+  }
+  if (controls_.TakeDetach() || reset || wasActive != Active()) {
     target_ = -1;
     cycle_ = 0;
   }
@@ -227,6 +242,19 @@ bool Session::BlockGameplay(bool held) {
   // Blocked and disconnected pads can both report zero. Wait for a real neutral sample.
   if (inputAvailable_ && !held) releasing_ = false;
   return releasing_;
+}
+
+std::array<int16_t, 2> Session::Movement(int16_t x, int16_t y) const {
+  if (!parked_ || (!x && !y)) return {x, y};
+  // The game still interprets the stick relative to the hidden director camera.
+  auto yaw = [](const Vec3& f) { return std::atan2(f[0], -f[2]); };
+  float right = x, forward = y;
+  Rotate(right, forward, yaw(stockForward_) - yaw(camera_.View().forward));
+  const float scale = std::max({1.f, std::abs(right) / 32768.f, std::abs(forward) / 32768.f});
+  auto axis = [scale](float v) {
+    return static_cast<int16_t>(std::clamp(std::lround(v / scale), -32768L, 32767L));
+  };
+  return {axis(right), axis(forward)};
 }
 
 bool Session::AllowTick() {
@@ -241,6 +269,12 @@ bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, 
         stock.verticalFovDeg > 0 && stock.verticalFovDeg < 180)) {
     EndScene();
     return false;
+  }
+  stockForward_ = stock.forward;
+  if (parked_) {
+    stock = camera_.View();
+    mode_ = mode;
+    return true;
   }
   if (!Active()) return false;
   if (target_ >= 0 && !targets[target_]) target_ = -1;

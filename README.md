@@ -90,13 +90,15 @@ Press **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
 
+Enable **Free camera on freeze** in **F4** to enter free camera when **Back** freezes gameplay. Press **Back** again to leave the camera in place and return control to your wrestler. In a match, player one's left stick follows that view. Push up to move toward the top of the screen. Press **Back** to freeze and adjust that view again. Tap **R3** twice during play to take camera control and return to the game camera. The option defaults to off.
+
 Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
 
 **A** always saves a 1280×720 photo to **Game Snapshot**. By default, it also saves a lossless PNG in `screenshots\` beside `saves\` at the internal render resolution. For example, 3× rendering produces a 3840×2160 PNG even in a smaller window. To keep only the in-game photo, uncheck **Save PNG screenshots** in **F4**. Both copies exclude the HUD.
 
 A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
-Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
+Open Quick settings with **F4** or **Back + Start**. Gameplay keeps running if it was running and stays frozen if it was frozen. Opening the menu or switching windows preserves the camera. During gameplay, **Start** pauses on release so either button can come first in the shortcut. **Back** keeps its normal function in the game's pause menu. Disconnecting the controller releases both freeze and free camera.
 
 ## Settings
 
