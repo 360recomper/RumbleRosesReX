@@ -1711,7 +1711,7 @@ index 001f36b9..0226108d 100644
  
    uint32_t ps_param_gen_pos = UINT32_MAX;
 diff --git a/src/input/input_system.cpp b/src/input/input_system.cpp
-index 813bb1c9..9b24e537 100644
+index 813bb1c9..48724bb1 100644
 --- a/src/input/input_system.cpp
 +++ b/src/input/input_system.cpp
 @@ -10,7 +10,14 @@
@@ -1737,7 +1737,7 @@ index 813bb1c9..9b24e537 100644
 +REXCVAR_DEFINE_STRING(input_script, "", "Input",
 +                      "Virtual pads for unattended self-tests: a text file of timed pad events.\n"
 +                      "Each pad it names (0-3) is connected and driven only by the script, also\n"
-+                      "while the window is unfocused. Empty = off");
++                      "while the window is unfocused. Disables vibration on all pads. Empty = off");
  namespace rex::input {
  
  namespace {
@@ -2029,6 +2029,18 @@ index 813bb1c9..9b24e537 100644
    if (out_state) {
      *out_state = merged;
    }
+@@ -261,6 +524,11 @@ X_RESULT InputSystem::SetState(uint32_t user_index, X_INPUT_VIBRATION* vibration
+   std::vector<DeviceId> ids;
+   assignment_->DevicesForUser(user_index, ids);
+
++  // Unattended tests share physical controllers with the interactive desktop.
++  if (!REXCVAR_GET(input_script).empty()) {
++    return !ids.empty() || ScriptOwnsPad(user_index) ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
++  }
++
+   // Every pad on this user belongs to the same player, so all of them buzz.
+   // Only pads decide the result: synthetic devices accept any vibration and
+   // would otherwise report success for a pad that never rumbled.
 diff --git a/src/kernel/xam/xam_content.cpp b/src/kernel/xam/xam_content.cpp
 index 1fb1e16a..ffd8075e 100644
 --- a/src/kernel/xam/xam_content.cpp
@@ -4086,3 +4098,49 @@ index 03a12cb3..16b5de37 100644
    SECTION("SaveConfig with no modifications creates no file or empty") {
      rex::cvar::testing::ResetAllForTesting();
      rex::cvar::SaveConfig(save_path);
+diff --git a/tests/unit/input/input_assignment_test.cpp b/tests/unit/input/input_assignment_test.cpp
+index 096238d9..5494ec97 100644
+--- a/tests/unit/input/input_assignment_test.cpp
++++ b/tests/unit/input/input_assignment_test.cpp
+@@ -5,6 +5,7 @@
+ #include <memory>
+ #include <vector>
+
++#include <rex/cvar.h>
+ #include <rex/input/device_assignment.h>
+ #include <rex/input/input_system.h>
+
+@@ -93,7 +94,9 @@ class FakeDriver final : public InputDriver {
+     return X_ERROR_SUCCESS;
+   }
+
++  unsigned vibrations = 0;
+   X_RESULT SetDeviceVibration(DeviceId id, X_INPUT_VIBRATION*) override {
++    ++vibrations;
+     return states_.count(id) ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
+   }
+
+@@ -126,6 +129,23 @@ std::unique_ptr<InputSystem> SharedSystem(FakeDriver** out_driver) {
+
+ }  // namespace
+
++TEST_CASE("Scripted runs never vibrate physical pads", "[input]") {
++  FakeDriver* driver;
++  auto system = SharedSystem(&driver);
++  driver->Add(10);
++  driver->Add(11);
++  X_INPUT_VIBRATION rumble{};
++  rumble.left_motor_speed = 100;
++  const auto previous = rex::cvar::GetFlagByName("input_script");
++  REQUIRE(rex::cvar::SetFlagByName("input_script", "singles.txt"));
++  CHECK(system->SetState(0, &rumble) == X_ERROR_SUCCESS);
++  CHECK(driver->vibrations == 0);
++  CHECK(rex::cvar::SetFlagByName("input_script", ""));
++  CHECK(system->SetState(0, &rumble) == X_ERROR_SUCCESS);
++  CHECK(driver->vibrations == 2);
++  CHECK(rex::cvar::SetFlagByName("input_script", previous));
++}
++
+ TEST_CASE("SharedAssignment puts every device on user 0", "[input]") {
+   SharedAssignment shared;
+   shared.OnDevicesChanged({Pad(10, 0), Pad(11, 1)});
