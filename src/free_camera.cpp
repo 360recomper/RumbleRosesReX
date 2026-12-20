@@ -165,6 +165,25 @@ Matrix Encode(const Pose& pose) {
           -dot(r), dot(u), -dot(f), 1, fov};
 }
 
+Matrix Follow(const Matrix& view, const Matrix& stock, const Matrix& moved) {
+  // Row vectors: view * inverse(stock) * moved. The views are rigid, so the inverse is a transpose.
+  Matrix local{}, result{};
+  for (int row = 0; row < 4; ++row) {
+    Vec3 v{view[row*4], view[row*4 + 1], view[row*4 + 2]};
+    if (row == 3) for (int i = 0; i < 3; ++i) v[i] -= stock[12 + i];
+    for (int i = 0; i < 3; ++i) local[row*4 + i] = v[0]*stock[i*4] + v[1]*stock[i*4 + 1] + v[2]*stock[i*4 + 2];
+  }
+  for (int row = 0; row < 4; ++row) {
+    for (int i = 0; i < 3; ++i)
+      result[row*4 + i] = local[row*4]*moved[i] + local[row*4 + 1]*moved[4 + i] + local[row*4 + 2]*moved[8 + i] +
+                          (row == 3 ? moved[12 + i] : 0.f);
+  }
+  result[15] = 1;
+  constexpr float half = std::numbers::pi_v<float> / 360;
+  result[16] = std::atan(std::tan(view[16] * half) * std::tan(moved[16] * half) / std::tan(stock[16] * half)) / half;
+  return result;
+}
+
 void Session::SuspendInput() {
   inputAvailable_ = false;
   controls_.CancelInput();

@@ -3243,6 +3243,8 @@ struct CameraFrame {
   std::array<uint8_t, sizeof(fc::Matrix)> saved{};
   bool seen{}, ready{}, polled{}, redraw{};
   uint32_t managerType{};
+  struct ActorView { uint32_t camera{}; fc::Matrix stock{}, written{}; };
+  std::array<ActorView, 4> actors{};  // Locker Room only: each wrestler has her own camera.
   bool LockerRoom() const { return managerType == 0x820094FC; }
   CameraClock::time_point time{};
   float elapsed{};
@@ -3415,28 +3417,79 @@ bool RRXX_FreeCamRoomRedraw(PPCRegister& r31) {
   return frame.redraw && frame.room == r31.u32;
 }
 
+namespace {
+constexpr float kDegree = std::numbers::pi_v<float> / 180;
+
+fc::Matrix ReadCamera(uint32_t camera) {
+  fc::Matrix matrix;
+  for (int i = 0; i < 16; ++i) matrix[i] = GuestF32(camera + 0xF0 + i * 4);
+  matrix[16] = GuestF32(camera + 0x17C) / kDegree;
+  return matrix;
+}
+
+// The Locker Room draws each wrestler through a camera of her own (room + 0x80), not the room's.
+// Move them together. Without `moved`, put the stock views back.
+void MoveActorCameras(PPCContext& ctx, uint8_t* base, uint32_t room, const fc::Matrix& stock, const fc::Matrix* moved) {
+  for (uint32_t i = 0; i < frame.actors.size(); ++i) {
+    auto& actor = frame.actors[i];
+    const uint32_t camera = room + 0x80 + i * 0x280, slot = GuestU32(camera + 0x260);
+    const uint32_t wrestler = slot < 4 ? GuestU32(kRoster + 4 * slot) : 0;
+    if (!IsLikelyGuestPointer(wrestler) || GuestU32(wrestler + 0x55C) != camera) {
+      actor = {};
+      continue;
+    }
+    // The game rebuilds these views on every tick, but not while frozen.
+    const auto current = ReadCamera(camera);
+    if (actor.camera != camera || current != actor.written) actor = {camera, current, current};
+    const auto view = moved ? fc::Follow(actor.stock, stock, *moved) : actor.stock;
+    if (view == current || !std::ranges::all_of(view, [](float v) { return std::isfinite(v); })) continue;
+    ctx.r3.u64 = camera;
+    ctx.f1.f64 = view[16] * kDegree;
+    RRXX_IMAGE_VALUE(sub_82181AB8, sub_82181F28)(ctx, base);  // Projection from the field of view.
+    for (int k = 0; k < 16; ++k) StoreBE32(base + camera + 0xF0 + k * 4, std::bit_cast<uint32_t>(view[k]));
+    ctx.r3.u64 = camera;
+    ctx.ctr.u64 = GuestU32(GuestU32(camera) + 0x2C);  // Derived matrices, as the game does after each view.
+    REX_CALL_INDIRECT_FUNC(ctx.ctr.u32);
+    actor.written = ReadCamera(camera);
+  }
+  if (!moved) frame.actors = {};
+}
+}  // namespace
+
 void RRXX_FreeCamRoomView(PPCRegister& r3, PPCRegister& r31) {
   if (!XexMatches() || GuestU32(kDirector) || !frame.LockerRoom() ||
       !IsLikelyGuestPointer(r31.u32)) return;
-  if (frame.room != r31.u32 || frame.director) frame.End();
+  if (frame.room != r31.u32 || frame.director) {
+    frame.End();
+    frame.actors = {};
+  }
   frame.director = 0;
   frame.room = r31.u32;
   frame.seen = true;
-  if (!frame.session.Active()) return;
+  const bool restore = std::ranges::any_of(frame.actors, [](const auto& actor) { return actor.camera != 0; });
+  if (!frame.session.Active() && !restore) return;
 
   // This view lives only until the function copies it into the render camera.
   auto* ctx = ContextFromR3(r3, "RRXX_FreeCamRoomView");
   if (!ctx) return;
+  const auto saved = *ctx;
+  if (!frame.session.Active()) {
+    MoveActorCameras(*ctx, GuestBase(), r31.u32, {}, nullptr);
+    *ctx = saved;
+    return;
+  }
   const auto address = ctx->r1.u32 + 0x50;
-  constexpr float degree = std::numbers::pi_v<float> / 180;
   fc::Matrix matrix;
   for (int i = 0; i < 16; ++i) matrix[i] = GuestF32(address + i * 4);
-  matrix[16] = float(ctx->f1.f64) / degree;
+  matrix[16] = float(ctx->f1.f64) / kDegree;
+  const auto stock = matrix;
   auto pose = fc::Decode(matrix);
   if (!frame.session.OverrideView(pose, frame.elapsed, kStandingHeight, 0, CameraTargets())) return;
   matrix = fc::Encode(pose);
   for (int i = 0; i < 16; ++i) StoreBE32(GuestBase() + address + i * 4, std::bit_cast<uint32_t>(matrix[i]));
-  ctx->f1.f64 = pose.verticalFovDeg * degree;
+  MoveActorCameras(*ctx, GuestBase(), r31.u32, stock, &matrix);
+  *ctx = saved;
+  ctx->f1.f64 = pose.verticalFovDeg * kDegree;
 }
 
 namespace {
