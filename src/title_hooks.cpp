@@ -3353,6 +3353,11 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
     const uint16_t reserved = X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB |
                               X_INPUT_GAMEPAD_START | (paused ? 0 : X_INPUT_GAMEPAD_BACK);
     gamepad.buttons = (uint16_t(gamepad.buttons) & ~reserved) | (start ? X_INPUT_GAMEPAD_START : 0);
+    if (frame.director && !paused && session.OverridesView()) {
+      const auto [x, y] = session.Movement(gamepad.thumb_lx, gamepad.thumb_ly);
+      gamepad.thumb_lx = x;
+      gamepad.thumb_ly = y;
+    }
   }
   return true;
 }

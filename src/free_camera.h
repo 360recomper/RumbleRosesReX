@@ -74,12 +74,14 @@ class Session {
   bool WantsTargets() const { return target_ >= 0 || cycle_ != 0; }
   bool Releasing() const { return releasing_; }
   bool BlockGameplay(bool held);
+  std::array<int16_t, 2> Movement(int16_t x, int16_t y) const;
   bool OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, uint32_t mode = 0,
                     const Targets& targets = {});
 
  private:
   Controls controls_;
   Camera camera_;
+  Vec3 stockForward_{};
   Pad pad_{};
   uint32_t mode_{};
   int target_{-1}, cycle_{};

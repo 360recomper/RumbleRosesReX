@@ -225,6 +225,19 @@ bool Session::BlockGameplay(bool held) {
   return releasing_;
 }
 
+std::array<int16_t, 2> Session::Movement(int16_t x, int16_t y) const {
+  if (!parked_ || (!x && !y)) return {x, y};
+  // The game still interprets the stick relative to the hidden director camera.
+  auto yaw = [](const Vec3& f) { return std::atan2(f[0], -f[2]); };
+  float right = x, forward = y;
+  Rotate(right, forward, yaw(stockForward_) - yaw(camera_.View().forward));
+  const float scale = std::max({1.f, std::abs(right) / 32768.f, std::abs(forward) / 32768.f});
+  auto axis = [scale](float v) {
+    return static_cast<int16_t>(std::clamp(std::lround(v / scale), -32768L, 32767L));
+  };
+  return {axis(right), axis(forward)};
+}
+
 bool Session::AllowTick() {
   move_ = true;
   return controls_.AllowTick();
@@ -238,6 +251,7 @@ bool Session::OverrideView(Pose& stock, float elapsedSeconds, float sceneScale, 
     EndScene();
     return false;
   }
+  stockForward_ = stock.forward;
   if (parked_) {
     stock = camera_.View();
     mode_ = mode;

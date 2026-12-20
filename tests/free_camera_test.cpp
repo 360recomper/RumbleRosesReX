@@ -157,6 +157,40 @@ void TestFreeCameraOnFreeze() {
   assert(!s.OverrideView(view, .05f, 1));
 }
 
+void TestParkedMovement() {
+  Session s;
+  using Stick = std::array<int16_t, 2>;
+  const Stick up{0, 16000}, right{16000, 0};
+  assert(s.Movement(0, 16000) == up);
+  s.Poll({.back = true}, 0, true);
+  s.Poll({}, 1, true);
+  Pose view = stock;
+  assert(s.OverrideView(view, .05f, 1));
+  for (int i = 0; i < 20; ++i) {
+    s.Poll({.rx = 1}, 2 + i, true);
+    view = stock;
+    assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  }
+  s.Poll({.back = true}, 22, true);
+  s.Poll({}, 23, true);
+  assert(!s.BlockGameplay(false));
+  assert(s.Movement(0, 16000) == right);
+  assert((s.Movement(16000, 0) == Stick{0, -16000}));
+  assert((s.Movement(-32768, 0) == Stick{0, 32767}));
+
+  // A stock camera cut changes the required input while the parked view stays put.
+  Pose diagonal{{}, {.707107f, 0, -.707107f}, {0, 1, 0}, 60};
+  assert(s.OverrideView(diagonal, .05f, 1, 1));
+  assert((s.Movement(32767, 32767) == Stick{32767, 0}));
+  Pose cut{{}, {-.8f, -.6f, 0}, {-.6f, .8f, 0}, 60};
+  assert(s.OverrideView(cut, .05f, 1, 2));
+  assert((s.Movement(0, 16000) == Stick{0, -16000}));
+  s.Poll({.r3 = true}, 24);
+  s.Poll({}, 25);
+  s.Poll({.r3 = true}, 26);
+  assert(!s.OverridesView() && s.Movement(0, 16000) == up);
+}
+
 void TestCameraHud() {
   for (bool hidden : {false, true}) {
     Session s;
@@ -424,6 +458,7 @@ void TestCameraCut() {
 
 int main() {
   TestFreeCameraOnFreeze();
+  TestParkedMovement();
   TestFocusChange();
   TestQuickSettings();
   TestCameraCut();

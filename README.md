@@ -90,7 +90,7 @@ Press **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
 
-Enable **Free camera on freeze** in **F4** to enter free camera when **Back** freezes gameplay. Press **Back** again to leave the camera in place and return control to your wrestler. Press **Back** to freeze and adjust that view again. Tap **R3** twice during play to take camera control and return to the game camera. The option defaults to off.
+Enable **Free camera on freeze** in **F4** to enter free camera when **Back** freezes gameplay. Press **Back** again to leave the camera in place and return control to your wrestler. In a match, player one's left stick follows that view. Push up to move toward the top of the screen. Press **Back** to freeze and adjust that view again. Tap **R3** twice during play to take camera control and return to the game camera. The option defaults to off.
 
 Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
 
