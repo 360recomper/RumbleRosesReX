@@ -9,6 +9,11 @@
 #include "ufc_native.h"
 #endif
 
+#ifdef _WIN32
+#include "fence_wait.h"
+#include <windows.h>
+#endif
+
 #include "customization_sliders.h"
 #include "free_camera.h"
 #include "screenshot.h"
@@ -2384,6 +2389,52 @@ static uint32_t LoadBE16(const uint8_t* p) {
 static bool OfflineMatch() {
   return XexMatches() && GuestU32(0x828302A8) == 0;
 }
+
+#ifdef _WIN32
+namespace {
+constexpr auto kFenceSites = RRXX_IMAGE_VALUE(rrxx::fence::baseSites, rrxx::fence::tu2Sites);
+thread_local bool inSwapFence = false;
+thread_local bool waitPending = false;
+
+void WaitForFenceWrite(uint32_t progress, uint32_t observed) {
+  // Older SDK builds have no write notification. Keep polling on those builds.
+  using WaitFn = BOOL (*)(void*, uint32_t, DWORD);
+  static const auto wait = reinterpret_cast<WaitFn>(
+      GetProcAddress(GetModuleHandleW(L"rexgpu-xenos.dll"), "RexWaitForShaderWrite"));
+  if (!wait) return;
+
+  // WaitOnAddress must use the same physical alias as EVENT_WRITE_SHD.
+  auto* memory = rex::system::kernel_state()->memory();
+  const auto physical = memory->GetPhysicalAddress(progress);
+  if (physical == UINT32_MAX) return;
+  // Leave room for a full 60 Hz interval when the CPU submits early.
+  wait(memory->TranslatePhysical(physical), std::byteswap(observed), 20);
+}
+}  // namespace
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8206F020, sub_8206F160)) {
+  const bool previous = inSwapFence;
+  inSwapFence = ctx.lr == kFenceSites.swap && XexMatches(false);
+  RRXX_IMAGE_VALUE(__imp__sub_8206F020, __imp__sub_8206F160)(ctx, base);
+  inSwapFence = previous;
+}
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_8206ECA8, sub_8206EDE8)) {
+  const bool previous = waitPending;
+  waitPending = inSwapFence && kFenceSites.frameFence(ctx.lr, ctx.r5.u32);
+  RRXX_IMAGE_VALUE(__imp__sub_8206ECA8, __imp__sub_8206EDE8)(ctx, base);
+  waitPending = previous;
+}
+
+extern "C" REX_FUNC(RRXX_IMAGE_VALUE(sub_82072168, sub_820722A8)) {
+  // Only one bounded wait. The guest rechecks the timeout and fence even on a spurious wake.
+  if (waitPending && ctx.lr == kFenceSites.retry) {
+    waitPending = false;
+    WaitForFenceWrite(REX_LOAD_U32(ctx.r31.u32 + 10384), ctx.r10.u32);
+  }
+  RRXX_IMAGE_VALUE(__imp__sub_82072168, __imp__sub_820722A8)(ctx, base);
+}
+#endif
 
 void RRXX_SkipEntrances(PPCRegister& r8) {
   if (REXCVAR_QUERY(bool, skip_entrances) && OfflineMatch()) {
