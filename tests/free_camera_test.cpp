@@ -456,9 +456,30 @@ void TestCameraCut() {
   assert(s.Active() && !s.AllowTick());
 }
 
+void TestFollow() {
+  // A wrestler's own camera has to keep its place in the scene when the scene camera moves.
+  auto pose = [](Vec3 eye, float yaw, float fov) {
+    return Encode({eye, {std::sin(yaw), 0, -std::cos(yaw)}, {0, 1, 0}, fov});
+  };
+  auto close = [](const Matrix& a, const Matrix& b) {
+    for (size_t i = 0; i < a.size(); ++i) if (std::abs(a[i] - b[i]) > .01f) return false;
+    return true;
+  };
+  const auto stock = pose({0, 12, 20}, 0, 45), moved = pose({-35, 14, 8}, 1.2f, 45);
+  const auto own = pose({3, 10, 25}, .3f, 45);
+  assert(close(Follow(own, stock, stock), own));
+  assert(close(Follow(stock, stock, moved), moved));
+  const auto followed = Follow(own, stock, moved);
+  assert(!close(followed, own) && close(Follow(followed, moved, stock), own));
+  auto zoomed = stock;
+  zoomed[16] = 20;
+  assert(std::abs(Follow(stock, stock, zoomed)[16] - 20) < .01f);
+}
+
 int main() {
   TestFreeCameraOnFreeze();
   TestParkedMovement();
+  TestFollow();
   TestFocusChange();
   TestQuickSettings();
   TestCameraCut();

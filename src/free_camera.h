@@ -57,6 +57,8 @@ class Camera {
 using Matrix = std::array<float, 17>;
 Pose Decode(const Matrix& m);
 Matrix Encode(const Pose& pose);
+// Give a second view (one wrestler's own camera) the move that took the scene from stock to moved.
+Matrix Follow(const Matrix& view, const Matrix& stock, const Matrix& moved);
 
 class Session {
  public:

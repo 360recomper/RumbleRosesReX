@@ -74,12 +74,14 @@ jobs:
             throw 'Update check failed'
           }
 
-      - name: Free camera test
+      - name: Free camera and voice merge tests
         shell: cmd
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           clang++ -std=c++23 -Isrc tests\free_camera_test.cpp src\free_camera.cpp -o "%RUNNER_TEMP%\camera.exe" || exit /b 1
-          "%RUNNER_TEMP%\camera.exe"
+          "%RUNNER_TEMP%\camera.exe" || exit /b 1
+          clang++ -std=c++23 -Isrc tests\voice_merge_test.cpp -o "%RUNNER_TEMP%\voices.exe" || exit /b 1
+          "%RUNNER_TEMP%\voices.exe"
 
       - name: Check ReXGlue patch
         run: |
