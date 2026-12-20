@@ -112,6 +112,10 @@ Back keeps its normal function in the game's pause menu. Back + Start still open
 
 Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpening and the Mods switch are also in the F4 menu. Reset settings stay saved across restarts and later edits. When graphics settings are missing, the launcher and F4 both show 720p and 4× anisotropic filtering. Both preserve a saved 8× filtering setting.
 
+### Frame timing
+
+On Windows, the base game and TU2 automatically reduce CPU use while waiting for a frame to finish. This works with both native and emulated rendering. The game still targets 60 Hz.
+
 ### Game options
 
 Open **F4 → Game options** for customization and offline match shortcuts. Each option starts off and saves independently.
