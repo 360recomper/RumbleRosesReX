@@ -124,13 +124,21 @@ void TestFreeCameraOnFreeze() {
   assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
   const auto moved = view.eye;
   assert(moved != stock.eye);
+  s.SuspendInput();
+  view = stock;
+  assert(s.Active() && !s.AllowTick() && s.OverrideView(view, .05f, 1) && view.eye == moved);
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
   tap({.back = true});
   assert(!s.Active() && !s.Frozen() && !s.Hidden() && s.AllowTick());
   assert(s.BlockGameplay(true) && !s.BlockGameplay(false));
   s.Poll({.a = true, .lx = 1}, time++, true);
   assert(!s.BlockGameplay(true) && !s.TakePhoto());
+  s.SuspendInput();
   view = stock;
-  assert(s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
+  assert(s.AllowTick() && !s.Active() && s.OverrideView(view, .05f, 1, 2) && view.eye == moved);
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
   tap({.back = true});
   assert(s.Active() && s.Hidden() && s.Frozen());
   view = stock;
@@ -362,10 +370,28 @@ void TestFocusChange() {
   }
 }
 
+void TestQuickSettings() {
+  for (Pad first : {Pad{}, Pad{.back = true}, Pad{.start = true}}) {
+    Session s;
+    s.Poll(first, 0, true);
+    assert(!s.TakeStart());
+    s.SuspendInput();  // F4 or the SDK captured Back + Start.
+    assert(s.AllowTick() && !s.Active());
+    s.SetInputAvailable(true);
+    s.Poll(first, 1, true);
+    s.Poll({}, 2, true);
+    assert(!s.TakeStart() && s.AllowTick() && !s.Active());
+    s.Poll({.start = true}, 3);
+    assert(!s.TakeStart());
+    s.Poll({}, 4);
+    assert(s.TakeStart() && !s.TakeStart());
+  }
+}
+
 void TestInputLoss() {
   Session s;
   s.Poll({.back = true}, 0);
-  s.SetInputAvailable(false);  // Overlay supplies a synthetic release.
+  s.SetInputAvailable(false);  // Disconnect during a pending Back press.
   s.Poll({}, 1);
   s.SetInputAvailable(true);
   s.Poll({.back = true}, 2);
@@ -399,6 +425,7 @@ void TestCameraCut() {
 int main() {
   TestFreeCameraOnFreeze();
   TestFocusChange();
+  TestQuickSettings();
   TestCameraCut();
   TestInputLoss();
   TestRelease();

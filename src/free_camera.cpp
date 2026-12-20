@@ -7,10 +7,10 @@
 
 namespace rrxx::freecam {
 void Controls::CancelInput() {
-  reset_ = detach_ = step_ = photo_ = back_ = false;
+  reset_ = detach_ = step_ = photo_ = back_ = start_ = false;
   repeatAt_ = cycle_ = 0;
   // Require release before rearming after an overlay or focus change.
-  previous_ = {.back = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true,
+  previous_ = {.back = true, .start = true, .l3 = true, .r3 = true, .a = true, .b = true, .x = true, .y = true,
                .up = true, .down = true, .left = true, .right = true};
 }
 
@@ -28,7 +28,8 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
     hidden = !hidden;
   }
 
-  // Wait for release so Back + Start still belongs to quick settings.
+  // Wait for either button's release so Quick settings can capture Back + Start in either order.
+  if (pad.start && !previous_.start) start_ = true;
   if (pad.back && !previous_.back) back_ = true;
   if (!pad.back && back_) {
     frozen_ = !frozen_;
@@ -41,6 +42,7 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
     step_ = back_ = false;
     repeatAt_ = 0;
   }
+  if (active_ || frozen_) start_ = false;
   if (active_) {
     if (pad.x && !previous_.x) reset_ = true;
     if (pad.a && !previous_.a) photo_ = true;
@@ -63,6 +65,7 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   previous_ = pad;
 }
 
+bool Controls::TakeStart() { return !previous_.start && std::exchange(start_, false); }
 bool Controls::TakeDetach() { return std::exchange(detach_, false); }
 bool Controls::TakePhoto() { return std::exchange(photo_, false); }
 int Controls::TakeCycle() { return std::exchange(cycle_, 0); }

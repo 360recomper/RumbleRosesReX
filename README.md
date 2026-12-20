@@ -98,7 +98,7 @@ Free camera starts with the HUD hidden. Press **L3** to show it while framing a 
 
 A, B, X and Y control the camera only while it is active. Orbit follows the selected wrestler and keeps the same distance and angle when switching targets. Press Up to stop tracking without moving the camera. Press X to reset or R3 to return to gameplay. Release held controls before resuming play.
 
-Back keeps its normal function in the game's pause menu. Back + Start still opens quick settings. Switching windows preserves the camera and freeze settings. Opening quick settings or disconnecting the controller releases both.
+Open Quick settings with **F4** or **Back + Start**. Gameplay keeps running if it was running and stays frozen if it was frozen. Opening the menu or switching windows preserves the camera. During gameplay, **Start** pauses on release so either button can come first in the shortcut. **Back** keeps its normal function in the game's pause menu. Disconnecting the controller releases both freeze and free camera.
 
 ## Settings
 

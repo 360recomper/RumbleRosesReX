@@ -6,7 +6,7 @@
 
 namespace rrxx::freecam {
 struct Pad {
-  bool back{}, l3{}, r3{}, a{}, b{}, x{}, y{};
+  bool back{}, start{}, l3{}, r3{}, a{}, b{}, x{}, y{};
   bool leftBumper{}, rightBumper{}, up{}, down{}, left{}, right{};
   float lx{}, ly{}, rx{}, ry{}, lt{}, rt{};
 };
@@ -18,6 +18,7 @@ class Controls {
   bool Frozen() const { return frozen_; }
   bool Hidden() const { return active_ ? cameraHudHidden_ : gameplayHudHidden_; }
   bool TakeReset();
+  bool TakeStart();
   bool TakeDetach();
   bool TakePhoto();
   int TakeCycle();
@@ -27,7 +28,7 @@ class Controls {
 
  private:
   bool active_{}, frozen_{}, reset_{}, detach_{}, step_{};
-  bool gameplayHudHidden_{}, cameraHudHidden_{}, photo_{}, back_{};
+  bool gameplayHudHidden_{}, cameraHudHidden_{}, photo_{}, back_{}, start_{};
   int cycle_{};
   Pad previous_{};
   uint64_t repeatAt_{};
@@ -69,6 +70,7 @@ class Session {
   bool AllowTick();
   bool Hidden() const { return controls_.Hidden(); }
   bool TakePhoto() { return controls_.TakePhoto(); }
+  bool TakeStart() { return controls_.TakeStart(); }
   bool WantsTargets() const { return target_ >= 0 || cycle_ != 0; }
   bool Releasing() const { return releasing_; }
   bool BlockGameplay(bool held);

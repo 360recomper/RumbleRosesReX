@@ -3260,7 +3260,8 @@ thread_local CameraFrame frame;
 fc::Pad CameraPad(const rex::input::X_INPUT_GAMEPAD& p) {
   using namespace rex::input;
   auto down = [&](uint16_t mask) { return (p.buttons & mask) != 0; };
-  return {down(X_INPUT_GAMEPAD_BACK), down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
+  return {down(X_INPUT_GAMEPAD_BACK), down(X_INPUT_GAMEPAD_START),
+          down(X_INPUT_GAMEPAD_LEFT_THUMB), down(X_INPUT_GAMEPAD_RIGHT_THUMB),
           down(X_INPUT_GAMEPAD_A), down(X_INPUT_GAMEPAD_B), down(X_INPUT_GAMEPAD_X), down(X_INPUT_GAMEPAD_Y),
           down(X_INPUT_GAMEPAD_LEFT_SHOULDER), down(X_INPUT_GAMEPAD_RIGHT_SHOULDER),
           down(X_INPUT_GAMEPAD_DPAD_UP), down(X_INPUT_GAMEPAD_DPAD_DOWN),
@@ -3319,15 +3320,16 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   r4.u64 = 0;
   __imp__XamInputGetState(*ctx, base);
   auto& session = frame.session;
-  // A focus-blocked pad can look disconnected. Discard pending gestures even
-  // if the window lost and regained focus between two controller polls.
-  if (!cameraFocused.load() || cameraLostFocus.exchange(false)) {
+  using namespace rex::input;
+  const auto status = r3.u32 ? PadStatus::Unavailable : LastPadStatus();
+  // F4 and focus loss interrupt gestures without ending the camera session.
+  if (!cameraFocused.load() || cameraLostFocus.exchange(false) || status == PadStatus::Captured) {
     session.SuspendInput();
     frame.polled = true;
     if (!r3.u32 && session.BlockGameplay(false)) state->gamepad = {};
     return true;
   }
-  const bool available = !r3.u32 && rex::input::PadAvailable();
+  const bool available = status == PadStatus::Available;
   session.SetInputAvailable(available);
   if (!available) return true;
 
@@ -3335,6 +3337,7 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   auto pad = CameraPad(gamepad);
   const bool paused = GuestU32(kMatchPause) != 0 && !session.Active();
   if (paused) pad.back = false;
+  if (session.Releasing()) pad.start = false;
   if (frame.ready) {
     frame.polled = true;
     const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -3343,13 +3346,13 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   }
   const bool held = gamepad.buttons || pad.lt > .05f || pad.rt > .05f ||
                     std::hypot(pad.lx, pad.ly) > .15f || std::hypot(pad.rx, pad.ry) > .15f;
-  using namespace rex::input;
+  const bool start = session.TakeStart();
   if (session.BlockGameplay(held)) {
     gamepad = {};
   } else if (frame.ready) {
     const uint16_t reserved = X_INPUT_GAMEPAD_LEFT_THUMB | X_INPUT_GAMEPAD_RIGHT_THUMB |
-                              (paused ? 0 : X_INPUT_GAMEPAD_BACK);
-    gamepad.buttons = uint16_t(gamepad.buttons) & ~reserved;
+                              X_INPUT_GAMEPAD_START | (paused ? 0 : X_INPUT_GAMEPAD_BACK);
+    gamepad.buttons = (uint16_t(gamepad.buttons) & ~reserved) | (start ? X_INPUT_GAMEPAD_START : 0);
   }
   return true;
 }
