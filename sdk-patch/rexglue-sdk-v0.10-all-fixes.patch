@@ -3150,15 +3150,16 @@ index 53b8c0b4..6d440af6 100644
  
 diff --git a/src/ui/overlay/rrxx_graphics.h b/src/ui/overlay/rrxx_graphics.h
 new file mode 100644
-index 00000000..3e6c5a90
+index 00000000..52e3b218
 --- /dev/null
 +++ b/src/ui/overlay/rrxx_graphics.h
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +#pragma once
 +#include <string_view>
 +
 +namespace rrxx_settings {
 +inline bool showBackend(bool native) { return !native; }
++inline const char* vsyncFlag(bool native) { return native ? "bd_vsync" : "vsync"; }
 +inline bool clearsTemporal(std::string_view mode) { return mode == "fsr"; }
 +inline std::string_view next(std::string_view current, int direction, bool nr) {
 +  if (current == "off") return direction > 0 || !nr ? "dlaa" : "nr";
@@ -3168,7 +3169,7 @@ index 00000000..3e6c5a90
 +}
 +}
 diff --git a/src/ui/overlay/settings_overlay.cpp b/src/ui/overlay/settings_overlay.cpp
-index 4ede1074..95f97ebd 100644
+index 4ede1074..cdc10e9f 100644
 --- a/src/ui/overlay/settings_overlay.cpp
 +++ b/src/ui/overlay/settings_overlay.cpp
 @@ -11,21 +11,77 @@
@@ -3561,7 +3562,7 @@ index 4ede1074..95f97ebd 100644
 +    ImGui::PopID();
 +  }
 +  checkbox("Fullscreen (F11)", "fullscreen");
-+  checkbox("VSync (no screen tearing)", "vsync");
++  checkbox("VSync (no screen tearing)", rrxx_settings::vsyncFlag(native));
 +  combo("Texture sharpness", "anisotropic_override",
 +        {{"Off", 0}, {"4x", 3}, {"8x", 4}, {"16x (best)", 5}});
 +  combo("Glow (bloom)", "bloom", {{"Off", 0}, {"Reduced", 1}, {"Original", 2}});
