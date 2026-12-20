@@ -50,7 +50,8 @@ int main() try {
     if (sound == 128059392)
       Check(fs::equivalent(e->host_path(), (japan ? assets : cache) / "pac/sound.pac"), "source");
     Check(entry("game:\\movies\\movie100.wmv")->size() == (movies ? 109502038 : 13), "opening");
-    Check(entry("game:\\movies\\movie101.wmv")->size() == (movies ? 89206338 : 14), "credits");
+    const bool ownOpening = mod && fs::exists(mods / "movies/movie100.wmv");
+    Check(entry("game:\\movies\\movie101.wmv")->size() == (movies || ownOpening ? 89206338 : 14), "credits");
     Check(entry("d:\\movies\\Tutorial000.wmv")->size() == (mod ? 16 : 15), "tutorial");
   };
 
@@ -60,9 +61,14 @@ int main() try {
   run(true, "", false, 128059392, false);
   run(true, "japan:off", false, 11, false);
   MakeFile(mods / "pac/sound_e.pac", 17);
-  run(false, "usa:on", true, 17, false);
+  run(false, "usa:on", true, 17, true);
   run(true, "japan:on", true, 17, false);
   run(false, "usa:on", false, 128059392, true);
+  fs::remove(mods / "pac/sound_e.pac");
+  MakeFile(mods / "movies/movie100.wmv", 13);
+  run(false, "usa:on", true, 128059392, false);
+  fs::remove(mods / "movies/movie100.wmv");
+  MakeFile(mods / "pac/sound_e.pac", 17);
   _putenv_s("RRXX_SKIP_JAPANESE_MEDIA", "1");
   run(false, "usa:on", false, 11, false);
   _putenv_s("RRXX_SKIP_JAPANESE_MEDIA", "");

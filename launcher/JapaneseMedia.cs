@@ -21,26 +21,14 @@ public static class JapaneseMedia
         return region == DiscRegion.Japan ? line != "japan:off" : line == "usa:on";
     }
 
-    static string? Conflict(DiscRegion region, string? mods)
+    // The game combines these files with any mod that changes the same voice bank.
+    public static string? CheckLaunch(string gameDir, DiscRegion region)
     {
-        if (string.IsNullOrEmpty(mods)) return null;
-        string[] targets = region == DiscRegion.Japan
-            ? ["pac/sound_e.pac"]
-            : ["pac/sound_e.pac", "movies/movie100.wmv", "movies/movie101.wmv"];
-        foreach (var path in targets)
-            if (File.Exists(Path.Combine(mods, path)))
-                return $"Japanese voices unavailable. A mod replaces {path}. Disable the conflicting mod to use Japanese voices.";
-        return null;
+        return Selected(gameDir, region) ? CheckMedia(gameDir, region) : null;
     }
 
-    public static string? CheckLaunch(string gameDir, DiscRegion region, string? enabledModsRoot)
+    static string? CheckMedia(string gameDir, DiscRegion region)
     {
-        return Selected(gameDir, region) ? CheckMedia(gameDir, region, enabledModsRoot) : null;
-    }
-
-    static string? CheckMedia(string gameDir, DiscRegion region, string? enabledModsRoot)
-    {
-        if (Conflict(region, enabledModsRoot) is { } reason) return reason;
         var bank = Files[0];
         if (region == DiscRegion.Japan && !Matches(Path.Combine(gameDir, "assets", bank.Path), bank.Size, bank.Hash))
             return $"Missing or damaged {bank.Path}. Repair the game in Setup with your Japanese ISO.";
@@ -49,9 +37,9 @@ public static class JapaneseMedia
         return null;
     }
 
-    public static void Select(string gameDir, DiscRegion region, bool enabled, string? enabledModsRoot = null)
+    public static void Select(string gameDir, DiscRegion region, bool enabled)
     {
-        if (enabled && CheckMedia(gameDir, region, enabledModsRoot) is { } reason)
+        if (enabled && CheckMedia(gameDir, region) is { } reason)
             throw new InvalidDataException(reason);
         var file = Path.Combine(gameDir, ChoiceFile);
         string temp = file + "." + Guid.NewGuid().ToString("N");

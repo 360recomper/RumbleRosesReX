@@ -18,8 +18,8 @@ It runs the original game code natively. It is not an emulator.
   https://github.com/360recomper/rrxx-native
 - Bloom setting (off / reduced / original) and live background blur control in F4
 - [Quick settings](#quick-settings) with mouse and controller support
-- [Free camera and HUD-free snapshots](#free-camera-base-game) in the base game
-- [Game options](#game-options-base-game) for customization, entrances and Exhibition
+- [Free camera and HUD-free snapshots](#free-camera), with or without Title Update 2
+- [Game options](#game-options) for customization, entrances and Exhibition
 - [Wrestler subdivision and render statistics](#wrestler-subdivision) and [experimental DLAA and DLSS 5](#experimental-d3d12-graphics) in Native D3D12
 - Fixed saving ("Failed saving data" no longer happens)
 - Working DLC costumes (they appear under Others > Locker Room)
@@ -66,13 +66,13 @@ At 4K it normally uses 200%. Try 250% or 300% for a TV. The menu shrinks to fit 
 forgetting your choice. Changes in F4 take effect immediately. You can also restore **Auto** under
 **Settings → F4 menu scale** in the launcher before starting the game.
 
-### Free camera (base game)
+### Free camera
 
 [![Free camera controls in a match, including vertical orbit, zoom, frame stepping and a HUD-free snapshot](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.webp)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
 
 [Watch the 30-second free camera demo (720p MP4)](https://raw.githubusercontent.com/fjdiazt/RumbleRosesReX/54da9b293ccbb25dd02aa8513dda5ebea360d09f/free-camera.mp4)
 
-Press **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
+Press **R3** to take control of a live 3D view in a match, Locker Room or Photo Shoot. Player one's controller drives the camera. Keyboard and mouse can't control it. Gameplay keeps running until you freeze it. Movies and loading screens have no controllable camera.
 
 | Controller | Action |
 |---|---|
@@ -116,7 +116,7 @@ Settings are saved in `game\RumbleRosesReX.toml`. The graphics backend, sharpeni
 
 On Windows, the base game and TU2 automatically reduce CPU use while waiting for a frame to finish. This works with both native and emulated rendering. The game still targets 60 Hz.
 
-### Game options (base game)
+### Game options
 
 Open **F4 → Game options** for customization and offline match shortcuts. Each option starts off and saves independently.
 
@@ -226,7 +226,7 @@ The **Saves** tab opens the folder and makes a one-click backup (`save-backups\`
 
 - **Game won't start:** open the launcher and run setup again. The logs are in `game\logs\`.
 - **Wrong game version** — Use an original supported USA or Japanese disc. Repair with the original region.
-- **Japanese voices** — Changes apply on the next launch. A mod replacing the English voice bank or either redirected movie takes priority and skips the whole override. Disable the conflicting mod to restore Japanese media. If Setup reports damaged media, clear and recheck the box to import again. Original files, mods and saves stay in place.
+- **Japanese voices** — Changes apply on the next launch. They work together with mods: the game combines a mod's changes to the voice bank with the Japanese voices in `game\japanese-voices-mod.pac` (about 130 MB, rebuilt when the mod changes). A mod's own opening or credits movie takes priority over the Japanese one. If Setup reports damaged media, clear and recheck the box to import again. Original files, mods and saves stay in place.
 - **A costume doesn't show:** check the Mods tab. Costumes must contain a `cos.dat` file.
 
 ## For developers

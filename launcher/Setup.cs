@@ -3,20 +3,12 @@ namespace RRXXLauncher;
 /// <summary>First-run work: ISO -> game\assets, DLC packages -> saves\...\00000002 + headers.</summary>
 public static class Setup
 {
-    static string? ModsFolder()
-    {
-        var toml = new Toml();
-        if (!toml.GetBool("mods_enabled", true)) return null;
-        string path = toml.GetStr("mods_root", "");
-        return string.IsNullOrEmpty(path) ? Paths.Mods : Path.GetFullPath(path, Paths.Game);
-    }
-
     public static string? MediaWarning()
     {
         try
         {
             return Paths.InstalledRegion is { } region
-                ? JapaneseMedia.CheckLaunch(Paths.Game, region, ModsFolder()) : null;
+                ? JapaneseMedia.CheckLaunch(Paths.Game, region) : null;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -37,7 +29,7 @@ public static class Setup
         }
         ct.ThrowIfCancellationRequested();
         if (Updater.GameRunning()) throw new InvalidOperationException("Close the game first.");
-        JapaneseMedia.Select(Paths.Game, region, enabled, ModsFolder());
+        JapaneseMedia.Select(Paths.Game, region, enabled);
         return true;
     }
 

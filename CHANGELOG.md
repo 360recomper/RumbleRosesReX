@@ -2,7 +2,18 @@
 
 Changes after [v1.5c, `d43dfce`](https://github.com/360recomper/RumbleRosesReX/commit/d43dfcef3e9890d94c5022b4b0f350b15a6f556d).
 
-## Unreleased
+## v1.8.1
+
+2026-12-20
+
+- **Free camera in the Locker Room:** R3 hid the menu but the view didn't move, with or without Title Update 2. The camera now turns, flies and orbits the wrestler, also while frozen. The room behind her is a flat picture and stays still.
+- **Free camera works with Title Update 2.** R3, freeze, frame step, orbit and snapshots now run in both game versions. In v1.8.0 they did nothing with the update installed.
+- **Game options work with Title Update 2:** skip or swap entrances, Fantasia entrance, Non-Non, Sebastian and the Customize slider options.
+- **Japanese voices work with mods.** A mod that changes the voice bank, such as our mod pack's extra entrance songs, no longer turns off the Japanese voices. The game combines both.
+
+## v1.8.0
+
+2026-12-19
 
 ### Merged from Vholf's fork
 

@@ -645,3 +645,248 @@ address = 0x82096E4C  # BPE call. A handled request supplies the result and resu
 name = "RRXX_FastBpeDecompress"
 registers = ["r3", "r4", "r30", "r31"]
 jump_address_on_true = 0x82096E54
+
+# Free camera and Game options, mapped from the base manifest.
+# Every address was checked against the instructions around it in both images.
+[[entrypoint.midasm_hook]]
+address = 0x8214B3B8  # Copy the entrance setting into this match
+name = "RRXX_SkipEntrances"
+registers = ["r8"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82149868  # Test LT after RT, before participant restrictions
+name = "RRXX_SwapEntrances"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82149854  # Test RT before LT
+name = "RRXX_FantasiaEntrance"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214FD6C  # Test LT for Black Belt Demon before eligibility and ownership
+name = "RRXX_SelectNonNon"
+registers = ["r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8214FD28  # Test LT for Mistress before eligibility and ownership
+name = "RRXX_SelectSebastian"
+registers = ["r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822DE430
+name = "RRXX_FreeCamPad"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E340 # Begin scheduler pass, before input polling.
+name = "RRXX_FreeCamFrame"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208E398 # After pad polling, before scene updates.
+name = "RRXX_FreeCamFreeze"
+registers = ["r3", "r29"]
+jump_address_on_true = 0x8208E45C # Keep render callbacks and cleanup.
+
+[[entrypoint.midasm_hook]]
+address = 0x821D4210 # Main view selected, before reading the matrix.
+name = "RRXX_FreeCamView"
+registers = ["r11", "r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821D4304 # Restore the game's view buffer after publishing the camera.
+name = "RRXX_FreeCamRestore"
+registers = ["r30"]
+
+[[entrypoint.midasm_hook]]
+address = 0x821282BC
+name = "RRXX_FreeCamRoomRedraw"
+registers = ["r31"]
+jump_address_on_true = 0x821282CC # Rebuild without advancing camera animation.
+
+[[entrypoint.midasm_hook]]
+address = 0x82128310
+name = "RRXX_FreeCamRoomView"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8208D7C8 # Render group dispatcher. Match HUD draws in group 19.
+name = "RRXX_FreeCamDraw"
+registers = ["r3", "r4"]
+return_on_true = true
+
+[[entrypoint.midasm_hook]]
+address = 0x822157B8
+name = "RRXX_SliderStats"
+registers = ["r9", "r10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822157F4
+name = "RRXX_SliderStats"
+registers = ["r6", "r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822183D0
+name = "RRXX_SliderBegin"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82224A60
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x82224A6C
+
+[[entrypoint.midasm_hook]]
+address = 0x82224BA8
+name = "RRXX_SliderUnlocked"
+registers = []
+jump_address_on_true = 0x82224BB4
+
+[[entrypoint.midasm_hook]]
+address = 0x8221ED7C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221EDC0
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221EE04
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221EE48
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221EE8C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F908
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F94C
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221F990
+name = "RRXX_SliderBounds"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221D4B4
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221D4E4
+name = "RRXX_SliderStep"
+registers = ["r31", "r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221ECF4
+name = "RRXX_SliderHeight"
+registers = ["r3"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82216244
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82226B04
+name = "RRXX_SliderHeightLayout"
+registers = ["r11"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82224A78
+name = "RRXX_SliderHeightLayout"
+registers = ["r7"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82226B3C
+name = "RRXX_SliderHeightLayout"
+registers = ["r10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82180F1C
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822174F0
+name = "RRXX_SliderModel"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8221A6EC
+name = "RRXX_SliderMusclePreview"
+registers = ["r3", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82216378
+name = "RRXX_SliderBodyPreview"
+registers = ["r8", "r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822130E8
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x822130FC
+name = "RRXX_SliderMuscleSource"
+registers = ["r31", "r29"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82213E90
+name = "RRXX_SliderBodySource"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220ABAC
+name = "RRXX_SliderMuscleCapture"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8220AC20
+name = "RRXX_SliderMuscleRestore"
+registers = ["r31"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8227837C
+name = "RRXX_SliderBodyCapture"
+registers = ["r1"]
+
+[[entrypoint.midasm_hook]]
+address = 0x82278418
+name = "RRXX_SliderBodyRestore"
+registers = ["r1", "f8", "f0", "f7", "f12", "f10"]
+
+[[entrypoint.midasm_hook]]
+address = 0x8227876C
+name = "RRXX_SliderBodyRemap"
+registers = ["r1", "r30", "f30"]
+jump_address_on_true = 0x82278788
+
+[[entrypoint.midasm_hook]]
+address = 0x8220E3C8
+name = "RRXX_SliderBake"
+registers = ["r3", "r5", "f1"]
+jump_address_on_true = 0x8220E3CC
+
+[[entrypoint.midasm_hook]]
+address = 0x8220E3B4
+name = "RRXX_SliderBakeSource"
+registers = ["r4", "r11", "f1"]
