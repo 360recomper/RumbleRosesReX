@@ -1,4 +1,4 @@
-"""Compare emitted cheat calls, registers and control flow across both game builds."""
+"""Compare emitted cheat, camera and game option calls, registers and control flow across both game builds."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -8,6 +8,13 @@ HOOKS = {
     "Reversal", "PreventGrappleEscape", "InstantPinEscape", "PinKickoutLatch",
     "PreventPinEscape", "PreventPinfall", "SubmissionCheats", "PreventSubmissionEscape",
     "PreventSubmission",
+    "FreeCamPad", "FreeCamFrame", "FreeCamFreeze", "FreeCamView", "FreeCamRestore",
+    "FreeCamRoomRedraw", "FreeCamRoomView", "FreeCamDraw",
+    "SkipEntrances", "SwapEntrances", "FantasiaEntrance", "SelectNonNon", "SelectSebastian",
+    "SliderStats", "SliderBegin", "SliderUnlocked", "SliderBounds", "SliderStep", "SliderHeight",
+    "SliderHeightLayout", "SliderModel", "SliderMusclePreview", "SliderBodyPreview",
+    "SliderMuscleSource", "SliderBodySource", "SliderMuscleCapture", "SliderMuscleRestore",
+    "SliderBodyCapture", "SliderBodyRestore", "SliderBodyRemap", "SliderBake", "SliderBakeSource",
 }
 
 
@@ -38,4 +45,4 @@ if __name__ == "__main__":
     missing = HOOKS - {key[0] for key in base}
     if missing or base != tu2:
         raise SystemExit(f"Missing base hooks {sorted(missing)}, missing TU2 calls {base-tu2}, extra TU2 calls {tu2-base}")
-    print(f"Verified {sum(base.values())} cheat calls in each game build")
+    print(f"Verified {sum(base.values())} cheat, camera and game option calls in each game build")

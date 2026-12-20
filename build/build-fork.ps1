@@ -99,6 +99,8 @@ Copy-Item -LiteralPath "$tools\XenosRecomp.exe","$tools\rrxx_shader_cache.exe" -
 Invoke-Tool clang++ @('-std=c++23',"-I$source\src","$source\tests\free_camera_test.cpp",
     "$source\src\free_camera.cpp",'-o',"$base\free_camera_test.exe")
 Invoke-Tool "$base\free_camera_test.exe"
+Invoke-Tool clang++ @('-std=c++23','-D_CRT_SECURE_NO_WARNINGS',"-I$source\src","$source\tests\voice_merge_test.cpp",'-o',"$base\voice_merge_test.exe")
+Invoke-Tool "$base\voice_merge_test.exe"
 Invoke-Tool clang++ @('-std=c++23','-msse4.1','-D_DLL','-D_MT','-Xclang','--dependent-lib=msvcrt',
     '-DNOMINMAX','-DWIN32_LEAN_AND_MEAN','-DSPDLOG_FMT_EXTERNAL',"-I$install\include",
     "$source\tests\input_system_test.cpp","$install\lib\rexruntime.lib",'-o',"$base\input_system_test.exe")

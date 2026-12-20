@@ -75,9 +75,7 @@ foreach (var region in new[] { DiscRegion.Usa, DiscRegion.Japan }) {
             Directory.CreateDirectory(Path.Combine(Paths.Mods, "pac"));
             var mod = Path.Combine(Paths.Mods, "pac/sound_e.pac");
             File.WriteAllText(mod, "keep");
-            Check(Setup.MediaWarning()?.Contains("sound_e.pac") == true, "Missing mod warning");
-            File.WriteAllText(Paths.Toml, "mods_enabled = false");
-            Check(Setup.MediaWarning() == null, "Ignored mods blocked selection");
+            Check(Setup.MediaWarning() == null, "A mod blocked Japanese voices");
             Check(File.ReadAllText(mod) == "keep", "Mod changed");
             File.Delete(mod);
             var credits = Path.Combine(Paths.Game, "japanese-media/movies/movie001.wmv");

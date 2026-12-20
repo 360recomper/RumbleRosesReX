@@ -2382,7 +2382,7 @@ static uint32_t LoadBE16(const uint8_t* p) {
 
 // sub_8216DFB0 returns the match state. Its first word is zero for offline play.
 static bool OfflineMatch() {
-  return XexMatches() && GuestU32(0x828302A8) == 0;
+  return XexMatches() && GuestU32(RRXX_IMAGE_VALUE(0x828302A8, 0x82831498)) == 0;
 }
 
 void RRXX_SkipEntrances(PPCRegister& r8) {
@@ -2399,7 +2399,7 @@ void RRXX_SwapEntrances(PPCRegister& r3) {
 
 // sub_820E9C50 reads the match type. The stage byte can still refer to the previous match at VS.
 void RRXX_FantasiaEntrance(PPCRegister& r3) {
-  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[0x8278D837] == 7) {
+  if (REXCVAR_QUERY(bool, fantasia_entrance) && OfflineMatch() && GuestBase()[RRXX_IMAGE_VALUE(0x8278D837, 0x8278EA27)] == 7) {
     r3.u64 = 1;
   }
 }
@@ -3224,18 +3224,15 @@ void RRXX_SelfTestAct(PPCRegister& r3) {
               REXCVAR_GET(selftest_foe_down) ? " foe downed first" : "");
 }
 
-// The camera hooks and guest functions below use the base game manifest.
-#ifdef RRXX_TU2
-void RRXX_FreeCamFocus(bool) {}
-#else
+// The same camera code runs in both images. Only the addresses move.
 REXCVAR_DECLARE(bool, free_camera_screenshots);
 
 namespace {
 namespace fc = rrxx::freecam;
 using CameraClock = std::chrono::steady_clock;
-constexpr uint32_t kDirector = 0x82A8B0A4;
-constexpr uint32_t kRoster = 0x82720D8C;
-constexpr uint32_t kMatchPause = 0x8271FC48;
+constexpr uint32_t kDirector = RRXX_IMAGE_VALUE(0x82A8B0A4, 0x82A8C294);
+constexpr uint32_t kRoster = RRXX_IMAGE_VALUE(0x82720D8C, 0x82721F7C);
+constexpr uint32_t kMatchPause = RRXX_IMAGE_VALUE(0x8271FC48, 0x82720E38);
 constexpr float kStandingHeight = 17.f;  // Match skeleton from feet to crown in guest units.
 std::atomic_bool cameraFocused{true}, cameraLostFocus{false};
 
@@ -3373,14 +3370,14 @@ bool RRXX_FreeCamFreeze(PPCRegister& r3, PPCRegister& r29) {
   auto saved = *ctx;
   if (frame.director) {
     ctx->r3.u64 = frame.director;
-    sub_821D3D00(*ctx, GuestBase());
+    RRXX_IMAGE_VALUE(sub_821D3D00, sub_821D41C0)(*ctx, GuestBase());
   } else {
     frame.redraw = true;
     ctx->r3.u64 = frame.room;
-    sub_82127F60(*ctx, GuestBase());
+    RRXX_IMAGE_VALUE(sub_82127F60, sub_821282A8)(*ctx, GuestBase());
     frame.redraw = false;
   }
-  sub_821A07C8(*ctx, GuestBase());
+  RRXX_IMAGE_VALUE(sub_821A07C8, sub_821A0C80)(*ctx, GuestBase());
   *ctx = saved;
   return true;
 }
@@ -3450,25 +3447,25 @@ using PhotoHeader = std::array<uint8_t, 540>;
 PhotoHeader PhotoInfo(PPCContext& ctx, uint8_t* base) {
   PhotoHeader header{};
   uint32_t count = 0;
-  sub_82130AA0(ctx, base);  // Photo Shoot selection, null during a match.
+  RRXX_IMAGE_VALUE(sub_82130AA0, sub_82130DB8)(ctx, base);  // Photo Shoot selection, null during a match.
   const uint32_t selection = ctx.r3.u32;
   for (uint32_t i = 0; i < 2; ++i) {
     const uint32_t wrestler = GuestU32(kRoster + 4 * i);
     uint32_t id = 0x100;
     if (IsLikelyGuestPointer(selection)) {
       ctx.r3.u64 = GuestU32(selection + 4 + 4 * i);
-      sub_820E5B30(ctx, base);
+      RRXX_IMAGE_VALUE(sub_820E5B30, sub_820E5E08)(ctx, base);
       id = ctx.r3.u32;
     } else if (IsLikelyGuestPointer(wrestler)) {
       // Match slots store a costume ID (character * 100 + costume).
-      id = LoadBE16(base + 0x828302A8 + 0x6A + 32 * i) / 100;
+      id = LoadBE16(base + RRXX_IMAGE_VALUE(0x828302A8, 0x82831498) + 0x6A + 32 * i) / 100;
       if (id >= 20) id = (id >= 30 && id <= 55) ? id - 30 : 100;
     }
     if (IsLikelyGuestPointer(wrestler)) {
       ++count;
       ctx.r3.u64 = wrestler + 464;
       ctx.r4.u64 = 0x4350524F;  // CPRO
-      sub_820974A0(ctx, base);
+      RRXX_IMAGE_VALUE(sub_820974A0, sub_820975E8)(ctx, base);
       const auto profile = ctx.r3.u32 ? GuestU32(ctx.r3.u32 + 20) : 0;
       if (IsLikelyGuestPointer(profile)) {
         const char* name = reinterpret_cast<const char*>(base + profile + 0x2B4 + 0x1E2);
@@ -3537,7 +3534,7 @@ struct Shutter {
     const auto surface = scratch;
     const auto encoder = scratch + 64;
     if (!wait) {
-      const auto device = GuestU32(0x82A81318);
+      const auto device = GuestU32(RRXX_IMAGE_VALUE(0x82A81318, 0x82A82508));
       if (!IsLikelyGuestPointer(device)) return;
       savePng = REXCVAR_GET(free_camera_screenshots);
       header = PhotoInfo(ctx, base);
@@ -3550,7 +3547,7 @@ struct Shutter {
       ctx.r7.u64 = 0;
       ctx.r8.u64 = 0x18280186;
       ctx.r9.u64 = surface + 24;
-      sub_821EA7B8(ctx, base);
+      RRXX_IMAGE_VALUE(sub_821EA7B8, sub_821EACA0)(ctx, base);
       wait = 1;
       return;
     }
@@ -3559,7 +3556,7 @@ struct Shutter {
     if (wait == 1) {
       StoreBE32(base + surface + 28, 1);
       ctx.r3.u64 = surface;
-      sub_821D3520(ctx, base);
+      RRXX_IMAGE_VALUE(sub_821D3520, sub_821D39E0)(ctx, base);
       wait = 2;
       return;
     }
@@ -3570,7 +3567,7 @@ struct Shutter {
     if (wait < 7) return;
     StoreBE32(base + encoder + 48, surface);
     ctx.r3.u64 = encoder;
-    sub_82154598(ctx, base);
+    RRXX_IMAGE_VALUE(sub_82154598, sub_82154A78)(ctx, base);
     if (savePng && !fc::CaptureFromPresenter()) fc::SaveScreenshot(texture);
     const auto addr = GuestU32(encoder + 52);
     const auto size = GuestU32(encoder + 56);
@@ -3579,10 +3576,10 @@ struct Shutter {
         !SavePhoto(header, base + addr, size))
       REXLOG_ERROR("Game Snapshot capture failed");
     ctx.r3.u64 = encoder;
-    sub_821544D0(ctx, base);
-    ctx.r3.u64 = GuestU32(0x82A81314);
+    RRXX_IMAGE_VALUE(sub_821544D0, sub_821549B0)(ctx, base);
+    ctx.r3.u64 = GuestU32(RRXX_IMAGE_VALUE(0x82A81314, 0x82A82504));
     ctx.r4.u64 = texture;
-    sub_82174AF0(ctx, base);
+    RRXX_IMAGE_VALUE(sub_82174AF0, sub_82174F70)(ctx, base);
     wait = 0;
   }
 };
@@ -3606,9 +3603,6 @@ bool RRXX_FreeCamDraw(PPCRegister& r3, PPCRegister& r4) {
                           fc::CaptureFromPresenter();
   return frame.ready && (frame.session.Hidden() || cleanFrame) && !GuestU32(kMatchPause);
 }
-#endif  // RRXX_TU2
-
-#ifndef RRXX_TU2
 // The title already copied the signed record. Only the stat arguments narrow to bytes.
 void RRXX_SliderStats(PPCRegister& kg, PPCRegister& mean) {
   if (OfflineMatch()) {
@@ -3856,7 +3850,7 @@ bool RRXX_SliderBodyRemap(PPCRegister& stack, PPCRegister& offset, PPCRegister& 
       (offset.u32 & 3) || !OfflineMatch()) {
     return false;
   }
-  return rrxx::sliders::ExtrapolateRemap(GuestU32(0x824B0F68 + offset.u32), factor.f64);
+  return rrxx::sliders::ExtrapolateRemap(GuestU32(RRXX_IMAGE_VALUE(0x824B0F68, 0x824B20F8) + offset.u32), factor.f64);
 }
 
 // At this point r4 still names the part's muscle tuple. The following
@@ -3906,4 +3900,3 @@ bool RRXX_SliderBake(PPCRegister& texture, PPCRegister& size, PPCRegister& facto
   texture.u32 = 0;
   return true;
 }
-#endif  // RRXX_TU2

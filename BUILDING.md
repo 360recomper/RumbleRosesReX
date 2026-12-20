@@ -114,6 +114,8 @@ After building the game, run these checks from the repository root. The input te
 call build\env.bat
 clang++ -std=c++23 -Isrc tests\free_camera_test.cpp src\free_camera.cpp -o ..\game-build\free_camera_test.exe
 ..\game-build\free_camera_test.exe
+clang++ -std=c++23 -D_CRT_SECURE_NO_WARNINGS -Isrc tests\voice_merge_test.cpp -o ..\game-build\voice_merge_test.exe
+..\game-build\voice_merge_test.exe
 clang++ -std=c++23 -msse4.1 -D_DLL -D_MT -Xclang --dependent-lib=msvcrt -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DSPDLOG_FMT_EXTERNAL -Iout\graphics\sdk-install\include tests\input_system_test.cpp out\graphics\sdk-install\lib\rexruntime.lib -o ..\game-build\input_system_test.exe
 ..\game-build\input_system_test.exe
 ```

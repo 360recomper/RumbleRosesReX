@@ -80,11 +80,9 @@ REXCVAR_DEFINE_BOOL(blur, false, "GPU",
                     "Background blur (depth-of-field). false = everything sharp")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
-#ifndef RRXX_TU2
 REXCVAR_DEFINE_BOOL(free_camera_screenshots, true, "Game",
                     "Save a full-resolution PNG in the screenshots folder when taking a free camera snapshot")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
-#endif
 
 REXCVAR_DEFINE_BOOL(team_cheats_enabled, true, "Game",
                     "Apply Player 1 and Player 2 cheats without changing individual selections.")
@@ -103,7 +101,6 @@ REXCVAR_DEFINE_BOOL(infinite_money, false, "Game",
                     "Keep RR money topped up at 9,999,999")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
-#ifndef RRXX_TU2
 REXCVAR_DEFINE_BOOL(unlock_sliders, false, "Game",
                     "Unlock all Customize sliders, including locked tabs and wrestler height")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
@@ -115,7 +112,6 @@ REXCVAR_DEFINE_BOOL(extended_sliders, false, "Game",
 REXCVAR_DEFINE_BOOL(unlock_visual_clamping, false, "Game",
                     "Show extended body and muscle values on the next character load")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
-#endif
 
 REXCVAR_DEFINE_BOOL(skip_entrances, false, "Game",
                     "Skip entrances without changing the saved match rules")
