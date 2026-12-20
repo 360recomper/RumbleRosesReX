@@ -81,6 +81,8 @@ REXCVAR_DEFINE_BOOL(blur, false, "GPU",
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 #ifndef RRXX_TU2
+REXCVAR_DEFINE_BOOL(free_camera_on_freeze, false, "Game",
+                    "Enable free camera when Back freezes gameplay");
 REXCVAR_DEFINE_BOOL(free_camera_screenshots, true, "Game",
                     "Save a full-resolution PNG in the screenshots folder when taking a free camera snapshot")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);

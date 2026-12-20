@@ -3337,8 +3337,9 @@ bool RRXX_FreeCamPad(PPCRegister& r3, PPCRegister& r4) {
   if (paused) pad.back = false;
   if (frame.ready) {
     frame.polled = true;
-    session.Poll(pad, std::chrono::duration_cast<std::chrono::milliseconds>(
-                         frame.time.time_since_epoch()).count());
+    const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        frame.time.time_since_epoch()).count();
+    session.Poll(pad, nowMs, REXCVAR_QUERY(bool, free_camera_on_freeze));
   }
   const bool held = gamepad.buttons || pad.lt > .05f || pad.rt > .05f ||
                     std::hypot(pad.lx, pad.ly) > .15f || std::hypot(pad.rx, pad.ry) > .15f;

@@ -13,7 +13,7 @@ struct Pad {
 
 class Controls {
  public:
-  void Poll(const Pad& pad, uint64_t nowMs);
+  void Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze = false);
   bool Active() const { return active_; }
   bool Frozen() const { return frozen_; }
   bool Hidden() const { return active_ ? cameraHudHidden_ : gameplayHudHidden_; }
@@ -62,7 +62,7 @@ class Session {
   void SuspendInput();
   void SetInputAvailable(bool available);
   void EndScene();
-  void Poll(const Pad& pad, uint64_t nowMs);
+  void Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze = false);
   bool Active() const { return controls_.Active(); }
   bool Frozen() const { return controls_.Frozen(); }
   bool AllowTick();

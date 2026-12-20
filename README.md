@@ -90,6 +90,8 @@ Press **R3** to take control of a live 3D view in a match, Locker Room or Photo 
 | D-pad Down | While frozen, tap to advance one game tick or hold to repeat |
 | D-pad Up | Leave orbit and keep the current view |
 
+Enable **Free camera on freeze** in **F4** to enter free camera when **Back** freezes gameplay. Press **Back** again to resume from the same view and keep camera control. The option defaults to off.
+
 Free camera starts with the HUD hidden. Press **L3** to show it while framing a shot. Press **R3** to exit and restore the HUD setting you had before entering.
 
 **A** always saves a 1280×720 photo to **Game Snapshot**. By default, it also saves a lossless PNG in `screenshots\` beside `saves\` at the internal render resolution. For example, 3× rendering produces a 3840×2160 PNG even in a smaller window. To keep only the in-game photo, uncheck **Save PNG screenshots** in **F4**. Both copies exclude the HUD.

@@ -19,7 +19,7 @@ void Controls::Clear() {
   CancelInput();
 }
 
-void Controls::Poll(const Pad& pad, uint64_t nowMs) {
+void Controls::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   if (pad.r3 && !previous_.r3) {
     active_ = !active_;
     if (active_) cameraHudHidden_ = true;
@@ -32,6 +32,10 @@ void Controls::Poll(const Pad& pad, uint64_t nowMs) {
   if (pad.back && !previous_.back) back_ = true;
   if (!pad.back && back_) {
     frozen_ = !frozen_;
+    if (frozen_ && cameraOnFreeze && !active_) {
+      active_ = true;
+      cameraHudHidden_ = true;
+    }
     step_ = back_ = false;
     repeatAt_ = 0;
   }
@@ -187,12 +191,12 @@ void Session::EndScene() {
   capture_ = move_ = false;
 }
 
-void Session::Poll(const Pad& pad, uint64_t nowMs) {
+void Session::Poll(const Pad& pad, uint64_t nowMs, bool cameraOnFreeze) {
   if (!inputAvailable_) return;
   const bool wasActive = Active();
   const bool owned = wasActive || Frozen();
   pad_ = pad;
-  controls_.Poll(pad, nowMs);
+  controls_.Poll(pad, nowMs, cameraOnFreeze);
   if (owned && !Active() && !Frozen()) releasing_ = true;
   if (const int cycle = controls_.TakeCycle()) cycle_ = cycle;
   const bool reset = controls_.TakeReset() || wasActive != Active();

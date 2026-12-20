@@ -102,6 +102,42 @@ void TestButtons() {
   assert(s.WantsTargets() && !s.AllowTick());
 }
 
+void TestFreeCameraOnFreeze() {
+  Session s;
+  int time = 0;
+  auto tap = [&](Pad pad) {
+    s.Poll(pad, time++, true);
+    s.Poll({}, time++, true);
+  };
+  s.Poll({.back = true}, time++, true);
+  assert(!s.Active() && !s.Frozen());
+  s.SuspendInput();
+  s.SetInputAvailable(true);
+  s.Poll({}, time++, true);
+  assert(!s.Active() && !s.Frozen());
+
+  tap({.back = true});
+  assert(s.Active() && s.Frozen() && s.Hidden());
+  Pose view = stock;
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  s.Poll({.lx = 1}, time++, true);
+  assert(!s.AllowTick() && s.OverrideView(view, .05f, 1));
+  const auto moved = view.eye;
+  assert(moved != stock.eye);
+  tap({.l3 = true});
+  for (bool frozen : {false, true}) {
+    tap({.back = true});
+    assert(s.Active() && !s.Hidden() && s.Frozen() == frozen);
+    view = stock;
+    assert(s.AllowTick() == !frozen);
+    assert(s.OverrideView(view, .05f, 1) && view.eye == moved);
+  }
+  tap({.r3 = true});
+  assert(!s.Active() && s.Frozen());
+  tap({.back = true});
+  assert(!s.Active() && !s.Frozen());
+}
+
 void TestCameraHud() {
   for (bool hidden : {false, true}) {
     Session s;
@@ -350,6 +386,7 @@ void TestCameraCut() {
 }
 
 int main() {
+  TestFreeCameraOnFreeze();
   TestFocusChange();
   TestCameraCut();
   TestInputLoss();
